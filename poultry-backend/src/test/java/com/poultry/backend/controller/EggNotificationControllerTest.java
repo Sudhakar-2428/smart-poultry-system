@@ -156,4 +156,184 @@ class EggNotificationControllerTest {
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.data.totalNotifications", greaterThanOrEqualTo(1)));
     }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void testGetReminderHistory() throws Exception {
+        mockMvc.perform(get("/egg-notifications/history"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data", notNullValue()));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void testGetEscalationDashboard() throws Exception {
+        mockMvc.perform(get("/egg-notifications/escalation-dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data.averageReminderCount", notNullValue()));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void testGetOwnerView() throws Exception {
+        mockMvc.perform(get("/egg-notifications/owner-view"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data.totalPendingHens", notNullValue()));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void testGetWorkerView() throws Exception {
+        mockMvc.perform(get("/egg-notifications/worker-view"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data.totalToday", notNullValue()));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void testExportReminderReport_CSV() throws Exception {
+        mockMvc.perform(get("/egg-notifications/reports/export?format=CSV"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", notNullValue()));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void testAutoEscalationOnMaxReminders() throws Exception {
+        EggNotificationDTOs.RescheduleNotificationRequest req = EggNotificationDTOs.RescheduleNotificationRequest.builder()
+                .durationMinutes(30)
+                .build();
+
+        // 1st Reschedule
+        mockMvc.perform(post("/egg-notifications/{id}/reschedule", notification.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reminderCount", is(1)));
+
+        // 2nd Reschedule
+        mockMvc.perform(post("/egg-notifications/{id}/reschedule", notification.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reminderCount", is(2)));
+
+        // 3rd Reschedule -> Max limit reached -> Auto Escalated!
+        mockMvc.perform(post("/egg-notifications/{id}/reschedule", notification.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reminderCount", is(3)))
+                .andExpect(jsonPath("$.data.status", is("ESCALATED")));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void testRecordOpenEvent() throws Exception {
+        mockMvc.perform(post("/egg-notifications/{id}/open-event", notification.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void testGetNotificationAuditHistory() throws Exception {
+        mockMvc.perform(get("/egg-notifications/audit-history"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data", notNullValue()));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void testGetNotificationTimelineAudit() throws Exception {
+        mockMvc.perform(get("/egg-notifications/{id}/timeline-audit", notification.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void testGetAdvancedAnalytics() throws Exception {
+        mockMvc.perform(get("/egg-notifications/advanced-analytics"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data.averageResponseTimeMinutes", notNullValue()))
+                .andExpect(jsonPath("$.data.eggCollectionSuccessRate", notNullValue()));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void testGetOwnerAnalyticsDashboard() throws Exception {
+        mockMvc.perform(get("/egg-notifications/owner-analytics-dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data.notificationHeatmap", notNullValue()));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void testExportAnalyticsReport_CSV() throws Exception {
+        mockMvc.perform(get("/egg-notifications/analytics-reports/export?format=CSV"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", notNullValue()));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void testGetPredictiveAnalytics() throws Exception {
+        mockMvc.perform(get("/egg-notifications/predictive-analytics"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data.expectedEggsToday", notNullValue()))
+                .andExpect(jsonPath("$.data.todayConfidence", notNullValue()));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void testGetHenRankings() throws Exception {
+        mockMvc.perform(get("/egg-notifications/hen-rankings"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data", notNullValue()));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void testGetWorkerInsights() throws Exception {
+        mockMvc.perform(get("/egg-notifications/worker-insights"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data", notNullValue()));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void testGetFarmProductivityDashboard() throws Exception {
+        mockMvc.perform(get("/egg-notifications/farm-productivity-dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data.bestPerformingBreed", notNullValue()));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void testGetSmartRecommendations() throws Exception {
+        mockMvc.perform(get("/egg-notifications/recommendations"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data", notNullValue()));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void testExportPredictionReport_CSV() throws Exception {
+        mockMvc.perform(get("/egg-notifications/predictions/reports/export?format=CSV"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", notNullValue()));
+    }
 }

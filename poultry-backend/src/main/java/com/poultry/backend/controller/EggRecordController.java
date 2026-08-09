@@ -33,8 +33,8 @@ public class EggRecordController {
     private final EggService eggService;
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    @Operation(summary = "Record daily laid eggs", description = "Lodge egg laying numbers for a specific female hen. Requires ADMIN or MANAGER.")
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'MANAGER', 'ADMIN', 'SUPER_ADMIN')")
+    @Operation(summary = "Record daily laid eggs", description = "Lodge egg laying numbers for a specific female hen.")
     public ResponseEntity<ApiResponse<EggRecordResponse>> recordDailyEggs(@Valid @RequestBody EggRecordRequest request) {
         log.info("REST request to record daily eggs for hen ID: {}", request.getHenId());
         EggRecordResponse response = eggService.recordDailyEggs(request);
@@ -51,7 +51,7 @@ public class EggRecordController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'MANAGER', 'ADMIN', 'SUPER_ADMIN')")
     @Operation(summary = "Update an egg record", description = "Modify details of an egg record. Requires ADMIN or MANAGER.")
     public ResponseEntity<ApiResponse<EggRecordResponse>> updateEggRecord(
             @PathVariable Long id,

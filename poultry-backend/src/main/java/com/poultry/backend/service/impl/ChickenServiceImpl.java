@@ -164,11 +164,22 @@ public class ChickenServiceImpl implements ChickenService {
         Chicken chicken = chickenRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Chicken not found with ID: " + id));
 
-        // Validate chickenCode uniqueness if changed
-        if (request.getChickenCode() != null && !chicken.getChickenCode().equalsIgnoreCase(request.getChickenCode())) {
-            if (chickenRepository.existsByChickenCode(request.getChickenCode().trim())) {
-                throw new DuplicateRecordException("Chicken code '" + request.getChickenCode() + "' is already registered.");
-            }
+        // Protect Registration Code from being changed
+        if (request.getChickenCode() != null && !chicken.getChickenCode().equalsIgnoreCase(request.getChickenCode().trim())) {
+            throw new ValidationException("Chicken registration number (" + chicken.getChickenCode() + ") is protected and cannot be modified.");
+        }
+
+        // Protect Origin
+        if (chicken.getOrigin() != null && request.getOrigin() != null && chicken.getOrigin() != request.getOrigin()) {
+            throw new ValidationException("Chicken origin (" + chicken.getOrigin() + ") is protected and cannot be modified.");
+        }
+
+        // Protect Parentage
+        if (chicken.getMotherId() != null && request.getMotherId() != null && !chicken.getMotherId().equals(request.getMotherId())) {
+            throw new ValidationException("Mother chicken parentage is protected and cannot be modified.");
+        }
+        if (chicken.getFatherId() != null && request.getFatherId() != null && !chicken.getFatherId().equals(request.getFatherId())) {
+            throw new ValidationException("Father chicken parentage is protected and cannot be modified.");
         }
 
         // Validate unique Wing Tag Number
@@ -215,19 +226,129 @@ public class ChickenServiceImpl implements ChickenService {
                     "Weight recorded from " + oldWeight + " kg to " + request.getWeight() + " kg");
         }
         if (oldHealth != updatedChicken.getHealthStatus()) {
+            // Auto-create Health Record history item
+            try {
+                com.poultry.backend.entity.HealthRecord hr = com.poultry.backend.entity.HealthRecord.builder()
+                        .recordCode("HLTH-UPD-" + System.currentTimeMillis())
+                        .chicken(updatedChicken)
+                        .recordDate(LocalDate.now())
+                        .healthType(com.poultry.backend.entity.HealthType.CHECKUP)
+                        .healthStatus(updatedChicken.getHealthStatus())
+                        .diseaseName(request.getRemarks() != null && !request.getRemarks().isBlank() ? request.getRemarks() : "Health Status Update")
+                        .symptoms(request.getRemarks())
+                        .veterinarian("Farm Vet")
+                        .remarks("Health status changed from " + oldHealth + " to " + updatedChicken.getHealthStatus())
+                        .build();
+                healthRecordRepository.save(hr);
+            } catch (Exception e) {
+                log.error("Failed to auto-create health record for chicken ID: {}", id, e);
+            }
+
             recordTimelineEvent(updatedChicken, "HEALTH_UPDATE", "Health Status Updated",
                     "Health status updated to " + updatedChicken.getHealthStatus());
         }
         if (oldStatus != updatedChicken.getStatus()) {
             recordTimelineEvent(updatedChicken, "STATUS_CHANGE", "Status Changed",
                     "Status updated from " + oldStatus + " to " + updatedChicken.getStatus());
-        } else {
+        } else if (oldHealth == updatedChicken.getHealthStatus() && (oldWeight == null || oldWeight.equals(request.getWeight()))) {
             recordTimelineEvent(updatedChicken, "PROFILE_UPDATE", "Profile Updated", "Chicken profile information was updated.");
         }
 
         log.info("AUDIT: Chicken update processed. ID: {}, Code: {}", id, updatedChicken.getChickenCode());
 
         return getChickenById(id);
+    }
+
+    @Override
+    @Transactional
+    @CacheEvict(value = {"chickens", "reports"}, allEntries = true)
+    public ChickenResponse updateChickenProfile(Long id, com.poultry.backend.dto.UpdateChickenRequest request) {
+        log.info("Processing controlled profile update for chicken ID: {}", id);
+
+        Chicken chicken = chickenRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Chicken not found with ID: " + id));
+
+        // Inactive check rule (Requirement 12)
+        boolean isInactive = chicken.getStatus() == ChickenStatus.SOLD
+                || chicken.getStatus() == ChickenStatus.DEAD
+                || chicken.getStatus() == ChickenStatus.INACTIVE;
+
+        if (isInactive) {
+            boolean attemptingOperationalChange = (request.getWeight() != null && !request.getWeight().equals(chicken.getWeight()))
+                    || (request.getHealthStatus() != null && request.getHealthStatus() != chicken.getHealthStatus())
+                    || (request.getStatus() != null && request.getStatus() != chicken.getStatus() && request.getStatus() == ChickenStatus.ACTIVE);
+            if (attemptingOperationalChange) {
+                throw new ValidationException("This chicken is no longer active (Status: " + chicken.getStatus() + "). Operational fields cannot be modified.");
+            }
+        }
+
+        // Validate Weight > 0
+        if (request.getWeight() != null && request.getWeight() <= 0) {
+            throw new ValidationException("Chicken weight must be greater than 0 kg.");
+        }
+
+        Double oldWeight = chicken.getWeight();
+        com.poultry.backend.entity.HealthStatus oldHealth = chicken.getHealthStatus();
+        ChickenStatus oldStatus = chicken.getStatus();
+
+        // Update editable fields
+        if (request.getName() != null) {
+            chicken.setName(request.getName().trim());
+        }
+        if (request.getBreed() != null) {
+            chicken.setBreed(request.getBreed());
+        }
+        if (request.getCategory() != null) {
+            chicken.setCategory(request.getCategory());
+        }
+        if (request.getRemarks() != null && !request.getRemarks().isBlank()) {
+            chicken.setRemarks(request.getRemarks().trim());
+        }
+
+        // Update Weight
+        if (request.getWeight() != null && !request.getWeight().equals(oldWeight)) {
+            chicken.setWeight(request.getWeight());
+            recordTimelineEvent(chicken, "WEIGHT_UPDATE", "Weight Updated",
+                    "Weight recorded from " + (oldWeight != null ? oldWeight + " kg" : "0 kg") + " to " + request.getWeight() + " kg");
+        }
+
+        // Update Health Status & Create Health Record History
+        if (request.getHealthStatus() != null && request.getHealthStatus() != oldHealth) {
+            chicken.setHealthStatus(request.getHealthStatus());
+            try {
+                com.poultry.backend.entity.HealthRecord hr = com.poultry.backend.entity.HealthRecord.builder()
+                        .recordCode("HLTH-UPD-" + System.currentTimeMillis())
+                        .chicken(chicken)
+                        .recordDate(LocalDate.now())
+                        .healthType(com.poultry.backend.entity.HealthType.CHECKUP)
+                        .healthStatus(request.getHealthStatus())
+                        .diseaseName(request.getHealthSymptoms() != null && !request.getHealthSymptoms().isBlank() ? request.getHealthSymptoms() : "Health Status Update")
+                        .symptoms(request.getHealthSymptoms() != null ? request.getHealthSymptoms() : request.getRemarks())
+                        .veterinarian("Farm Vet")
+                        .remarks("Health status changed from " + oldHealth + " to " + request.getHealthStatus() + (request.getRemarks() != null ? " | " + request.getRemarks() : ""))
+                        .build();
+                healthRecordRepository.save(hr);
+            } catch (Exception e) {
+                log.error("Error creating health record history for chicken ID: {}", id, e);
+            }
+
+            recordTimelineEvent(chicken, "HEALTH_UPDATE", "Health Status Updated",
+                    "Health status updated from " + oldHealth + " to " + request.getHealthStatus() + (request.getHealthSymptoms() != null && !request.getHealthSymptoms().isBlank() ? " (Symptoms: " + request.getHealthSymptoms() + ")" : ""));
+        }
+
+        // Update Status
+        if (request.getStatus() != null && request.getStatus() != oldStatus) {
+            chicken.setStatus(request.getStatus());
+            recordTimelineEvent(chicken, "STATUS_CHANGE", "Status Changed",
+                    "Status updated from " + oldStatus + " to " + request.getStatus() + (request.getRemarks() != null ? " (" + request.getRemarks() + ")" : ""));
+        } else if ((request.getWeight() == null || request.getWeight().equals(oldWeight)) && (request.getHealthStatus() == null || request.getHealthStatus() == oldHealth)) {
+            recordTimelineEvent(chicken, "PROFILE_UPDATE", "Profile Updated", "Chicken profile information was updated.");
+        }
+
+        Chicken saved = chickenRepository.save(chicken);
+        log.info("AUDIT: Controlled chicken profile update processed. ID: {}, Code: {}", id, saved.getChickenCode());
+
+        return getChickenById(saved.getId());
     }
 
     @Override

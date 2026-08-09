@@ -76,6 +76,30 @@ public class EggCollectionNotification {
     @Column(name = "assigned_worker_email", length = 100)
     private String assignedWorkerEmail;
 
+    @Column(name = "reminder_count", nullable = false)
+    @Builder.Default
+    private Integer reminderCount = 0;
+
+    @Column(name = "last_rescheduled_by", length = 100)
+    private String lastRescheduledBy;
+
+    @Column(name = "max_reminders_before_escalation")
+    @Builder.Default
+    private Integer maxRemindersBeforeEscalation = 3;
+
+    @Column(name = "first_opened_at")
+    private LocalDateTime firstOpenedAt;
+
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
+
+    @Column(name = "response_time_minutes")
+    private Double responseTimeMinutes;
+
+    @Column(name = "escalation_count")
+    @Builder.Default
+    private Integer escalationCount = 0;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

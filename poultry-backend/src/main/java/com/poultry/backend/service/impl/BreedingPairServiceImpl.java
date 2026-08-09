@@ -422,8 +422,13 @@ public class BreedingPairServiceImpl implements BreedingPairService {
 
         // 1. Check WAITING -> READY_FOR_EGG_LAYING (after 3 days)
         List<BreedingPair> activePairs = breedingPairRepository.findByStatus(PairStatus.ACTIVE);
+        activePairs.addAll(breedingPairRepository.findByStatus(PairStatus.WAITING));
         for (BreedingPair pair : activePairs) {
             if (pair.getStartDate() != null && !pair.getStartDate().plusDays(3).isAfter(today) && pair.getEggLayingStartedAt() == null) {
+                if (pair.getStatus() != PairStatus.READY_FOR_EGG_LAYING) {
+                    pair.setStatus(PairStatus.READY_FOR_EGG_LAYING);
+                    breedingPairRepository.save(pair);
+                }
                 if (pair.getFemaleChicken() != null) {
                     recordTimelineEvent(pair.getFemaleChicken(), "PAIR_READY", "Ready for Egg Laying",
                             "Waiting period of 3 days completed. Hen is ready for Egg Laying.");

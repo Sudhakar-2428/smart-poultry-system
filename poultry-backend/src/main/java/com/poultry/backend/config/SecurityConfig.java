@@ -41,7 +41,7 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
     // CORS properties passed from application.yml
-    @Value("${app.cors.allowed-origins:http://localhost:3000,http://localhost:5173,https://smart-poultry-system.vercel.app}")
+    @Value("${app.cors.allowed-origins:http://localhost:8000,http://127.0.0.1:8000,http://localhost:3000,http://localhost:5173,https://smart-poultry-system.vercel.app}")
     private String allowedOriginsRaw;
 
     @Value("${app.cors.allowed-methods:GET,POST,PUT,DELETE,PATCH,OPTIONS}")

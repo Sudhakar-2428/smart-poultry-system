@@ -240,6 +240,70 @@ class ChickenControllerTest {
 
     @Test
     @WithMockUser(roles = "ADMIN")
+    void testUpdateChickenProfile_ControlledUpdateSuccess() throws Exception {
+        Chicken chicken = Chicken.builder()
+                .chickenCode("UPD-002")
+                .breed(Breed.COBB_500)
+                .category(ChickenCategory.BROILER)
+                .gender(Gender.FEMALE)
+                .dateOfBirth(LocalDate.now().minusDays(60))
+                .weight(1.5)
+                .healthStatus(com.poultry.backend.entity.HealthStatus.HEALTHY)
+                .status(ChickenStatus.ACTIVE)
+                .build();
+        chickenRepository.save(chicken);
+
+        com.poultry.backend.dto.UpdateChickenRequest updateReq = com.poultry.backend.dto.UpdateChickenRequest.builder()
+                .name("Lakshmi Devi")
+                .weight(1.85)
+                .healthStatus(com.poultry.backend.entity.HealthStatus.UNDER_TREATMENT)
+                .healthSymptoms("Slight lethargy")
+                .status(ChickenStatus.ACTIVE)
+                .remarks("Regular weekly weight and health checkup")
+                .build();
+
+        mockMvc.perform(put("/chickens/" + chicken.getId() + "/profile")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data.name", is("Lakshmi Devi")))
+                .andExpect(jsonPath("$.data.weight", is(1.85)))
+                .andExpect(jsonPath("$.data.healthStatus", is("UNDER_TREATMENT")));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void testUpdateChicken_ProtectedCodeViolation() throws Exception {
+        Chicken chicken = Chicken.builder()
+                .chickenCode("ORIG-101")
+                .breed(Breed.COUNTRY_CHICKEN)
+                .category(ChickenCategory.COUNTRY_CHICKEN)
+                .gender(Gender.FEMALE)
+                .dateOfBirth(LocalDate.now().minusDays(30))
+                .status(ChickenStatus.ACTIVE)
+                .build();
+        chickenRepository.save(chicken);
+
+        ChickenRequest request = ChickenRequest.builder()
+                .chickenCode("ATTEMPTED-CHANGE-999")
+                .name("Tampered Code")
+                .breed(Breed.COUNTRY_CHICKEN)
+                .category(ChickenCategory.COUNTRY_CHICKEN)
+                .gender(Gender.FEMALE)
+                .dateOfBirth(LocalDate.now().minusDays(30))
+                .status(ChickenStatus.ACTIVE)
+                .build();
+
+        mockMvc.perform(put("/chickens/" + chicken.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success", is(false)));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
     void testDeleteChicken_SuccessAndConstraintViolations() throws Exception {
         // Case 1: Delete ACTIVE chicken (Success)
         Chicken activeChicken = Chicken.builder()

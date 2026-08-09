@@ -234,4 +234,66 @@ public class ChickenRegistrationIntegrationTest {
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void testRegisterChicken_DuplicateWingTag_ReturnsConflict() throws Exception {
+        Chicken existing = Chicken.builder()
+                .chickenCode("CHK-EXIST-01")
+                .breed(Breed.LEGHORN)
+                .category(ChickenCategory.LAYER)
+                .gender(Gender.FEMALE)
+                .dateOfBirth(LocalDate.now().minusDays(50))
+                .wingTagNumber("WING-DUP-01")
+                .status(ChickenStatus.ACTIVE)
+                .build();
+        chickenRepository.save(existing);
+
+        ChickenRequest request = ChickenRequest.builder()
+                .category(ChickenCategory.LAYER)
+                .breed(Breed.LEGHORN)
+                .gender(Gender.FEMALE)
+                .dateOfBirth(LocalDate.now().minusDays(30))
+                .wingTagNumber("WING-DUP-01")
+                .status(ChickenStatus.ACTIVE)
+                .build();
+
+        mockMvc.perform(post("/api/v1/chickens")
+                .header("Authorization", "Bearer " + managerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success", is(false)))
+                .andExpect(jsonPath("$.message", containsString("Wing tag number")));
+    }
+
+    @Test
+    void testRegisterChicken_DuplicateLegBand_ReturnsConflict() throws Exception {
+        Chicken existing = Chicken.builder()
+                .chickenCode("CHK-EXIST-02")
+                .breed(Breed.LEGHORN)
+                .category(ChickenCategory.LAYER)
+                .gender(Gender.FEMALE)
+                .dateOfBirth(LocalDate.now().minusDays(50))
+                .legBandNumber("LEG-DUP-01")
+                .status(ChickenStatus.ACTIVE)
+                .build();
+        chickenRepository.save(existing);
+
+        ChickenRequest request = ChickenRequest.builder()
+                .category(ChickenCategory.LAYER)
+                .breed(Breed.LEGHORN)
+                .gender(Gender.FEMALE)
+                .dateOfBirth(LocalDate.now().minusDays(30))
+                .legBandNumber("LEG-DUP-01")
+                .status(ChickenStatus.ACTIVE)
+                .build();
+
+        mockMvc.perform(post("/api/v1/chickens")
+                .header("Authorization", "Bearer " + managerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success", is(false)))
+                .andExpect(jsonPath("$.message", containsString("Leg band number")));
+    }
 }

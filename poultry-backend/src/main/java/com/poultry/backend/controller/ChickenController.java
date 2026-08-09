@@ -63,14 +63,25 @@ public class ChickenController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'MANAGER', 'ADMIN')")
-    @Operation(summary = "Update chicken details", description = "Modify values of an existing chicken record. Requires PRIMARY_OWNER, MANAGER, or ADMIN privileges.")
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'MANAGER', 'ADMIN', 'SUPER_ADMIN', 'WORKER')")
+    @Operation(summary = "Update chicken details", description = "Modify values of an existing chicken record.")
     public ResponseEntity<ApiResponse<ChickenResponse>> updateChicken(
             @PathVariable Long id,
             @Valid @RequestBody ChickenRequest request) {
         log.info("REST request to update chicken ID: {}", id);
         ChickenResponse response = chickenService.updateChicken(id, request);
         return ResponseEntity.ok(ApiResponse.success(response, "Chicken details updated successfully"));
+    }
+
+    @PutMapping("/{id}/profile")
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'MANAGER', 'ADMIN', 'SUPER_ADMIN', 'WORKER')")
+    @Operation(summary = "Controlled update chicken profile", description = "Modify allowed operational values of an existing chicken record using controlled DTO.")
+    public ResponseEntity<ApiResponse<ChickenResponse>> updateChickenProfile(
+            @PathVariable Long id,
+            @Valid @RequestBody com.poultry.backend.dto.UpdateChickenRequest request) {
+        log.info("REST request to update controlled chicken profile ID: {}", id);
+        ChickenResponse response = chickenService.updateChickenProfile(id, request);
+        return ResponseEntity.ok(ApiResponse.success(response, "Chicken profile updated successfully"));
     }
 
     @PatchMapping("/{id}/status")

@@ -144,4 +144,66 @@ public class ChickenProfileIntegrationTest {
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.data", is(notNullValue())));
     }
+
+    @Test
+    void testUpdateWeight_Success() throws Exception {
+        com.poultry.backend.dto.ChickenActionDTOs.WeightUpdateRequest weightReq = new com.poultry.backend.dto.ChickenActionDTOs.WeightUpdateRequest();
+        weightReq.setWeight(2.8);
+        weightReq.setMeasuredDate(LocalDate.now());
+        weightReq.setNotes("Quick Action weight check");
+
+        mockMvc.perform(post("/api/v1/chickens/" + testChicken.getId() + "/weight")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(weightReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data.weight", is(2.8)));
+    }
+
+    @Test
+    void testFullProfileReport_Success() throws Exception {
+        mockMvc.perform(get("/api/v1/chickens/" + testChicken.getId() + "/report")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data.chickenProfile.chickenCode", is("CHK-000201")))
+                .andExpect(jsonPath("$.data.chickenProfile.breed", is("LEGHORN")));
+    }
+
+    @Test
+    void testHardDeleteChicken_Success() throws Exception {
+        Chicken deletable = Chicken.builder()
+                .chickenCode("CHK-HARD-01")
+                .breed(Breed.LEGHORN)
+                .category(ChickenCategory.COUNTRY_CHICKEN)
+                .gender(Gender.FEMALE)
+                .dateOfBirth(LocalDate.now().minusDays(30))
+                .status(ChickenStatus.ACTIVE)
+                .build();
+        chickenRepository.save(deletable);
+
+        mockMvc.perform(delete("/api/v1/chickens/" + deletable.getId() + "/hard")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.message", containsString("permanently deleted")));
+
+        org.junit.jupiter.api.Assertions.assertTrue(chickenRepository.findById(deletable.getId()).isEmpty());
+    }
+
+    @Test
+    void testQuickAction_AIAnalysis_And_MarketValue() throws Exception {
+        mockMvc.perform(get("/api/v1/chickens/" + testChicken.getId() + "/ai-analysis")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data", is(notNullValue())));
+
+        mockMvc.perform(get("/api/v1/chickens/" + testChicken.getId() + "/market-value")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data", is(notNullValue())));
+    }
 }
