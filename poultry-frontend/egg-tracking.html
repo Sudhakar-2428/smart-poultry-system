@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
   <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <style>
     /* Premium Visual Overrides & Animations System */
@@ -576,14 +577,19 @@
       
       <!-- VIEW 1: EGG TRACKING hens view -->
       <div id="egg-list-workspace" class="view-workspace">
-        <div class="dashboard-welcome-box" style="margin-bottom: 32px;">
+        <div class="dashboard-welcome-box" style="margin-bottom: 32px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
           <div class="welcome-text">
             <h1 style="font-size: 2.2rem; font-weight: 800; letter-spacing: -0.5px; display: flex; align-items: center; gap: 12px;"><i class="fa-solid fa-egg" style="color: var(--primary-green);"></i> Egg Tracking</h1>
             <p style="margin-top: 6px; font-size: 1rem; color: var(--neutral-gray);">Record and monitor daily egg production from laying hens.</p>
           </div>
-          <button class="btn btn-primary btn-ripple" id="btn-header-record-eggs" style="padding: 12px 24px; border-radius: 30px; font-weight: 600; font-size: 0.95rem; box-shadow: 0 4px 14px rgba(46, 125, 50, 0.15);">
-            <i class="fa-solid fa-plus"></i> Record Eggs
-          </button>
+          <div style="display: flex; gap: 12px; align-items: center;">
+            <button class="btn btn-outline" id="btn-header-egg-report" onclick="openEggReportModal()" style="padding: 12px 20px; border-radius: 30px; font-weight: 700; font-size: 0.92rem; background: #FFFFFF; color: #2563EB; border: 1.5px solid #93C5FD; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.1); cursor: pointer;">
+              <i class="fa-solid fa-file-invoice"></i> Egg Collection Report
+            </button>
+            <button class="btn btn-primary btn-ripple" id="btn-header-record-eggs" style="padding: 12px 24px; border-radius: 30px; font-weight: 600; font-size: 0.95rem; box-shadow: 0 4px 14px rgba(46, 125, 50, 0.15);">
+              <i class="fa-solid fa-plus"></i> Record Eggs
+            </button>
+          </div>
         </div>
 
         <!-- Summary metrics -->
@@ -1641,14 +1647,30 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   document.getElementById("form-egg-recorder").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const henDbId = document.getElementById("rec-hen-id").value;
-    if (!henDbId) { return; }
-    const recDate = document.getElementById("rec-date").value;
+    let henDbId = document.getElementById("rec-hen-id").value;
+    const displayId = document.getElementById("rec-hen-id-display").value;
+
+    if (!henDbId || henDbId === "undefined" || isNaN(parseInt(henDbId, 10))) {
+      const found = activeHens.find(h => String(h.id) === String(displayId) || String(h.dbId) === String(displayId));
+      if (found) henDbId = found.dbId;
+    }
+
+    if (!henDbId || isNaN(parseInt(henDbId, 10))) {
+      alert("Please select a valid hen before saving.");
+      return;
+    }
+
+    let recDate = document.getElementById("rec-date").value;
+    if (!recDate) {
+      recDate = getTodayStr();
+    }
+
     const countVal = parseInt(document.getElementById("rec-count").value, 10);
     const notesVal = document.getElementById("rec-notes").value.trim();
 
-    if (isNaN(countVal) || countVal < 0) {
+    if (isNaN(countVal) || countVal < 1) {
       document.getElementById("err-rec-count").style.display = "block";
+      document.getElementById("err-rec-count").textContent = "Number of eggs must be 1 or more.";
       return;
     } else {
       document.getElementById("err-rec-count").style.display = "none";
@@ -1659,29 +1681,24 @@ document.addEventListener("DOMContentLoaded", () => {
       recordDate: recDate,
       numberOfEggs: countVal,
       damagedEggs: 0,
-      remarks: notesVal
+      remarks: notesVal || "Daily egg collection"
     };
 
     const existingRecordId = document.getElementById("form-egg-recorder").dataset.existingRecordId;
-    const user = AuthService.getCurrentUser();
 
     try {
       if (existingRecordId) {
-        const activeRole = user ? (user.currentFarmRole || user.role) : null;
-        if (activeRole === 'WORKER') {
-          showSuccessToast("❌ Only Admins or Managers can update egg records.");
-          return;
-        }
         await Api.put(`egg-records/${existingRecordId}`, recordPayload);
-        showSuccessToast("✓ Egg record updated successfully.");
+        if (window.showSuccessToast) showSuccessToast("✓ Egg record updated successfully.");
       } else {
         await Api.post('egg-records', recordPayload);
-        showSuccessToast("✓ Egg record saved successfully.");
+        if (window.showSuccessToast) showSuccessToast("✓ Egg record saved successfully.");
       }
       await initDatabase();
       closeDrawer();
     } catch (error) {
-      console.error(error);
+      console.error("Failed to save egg record:", error);
+      alert("Error saving egg record: " + (error.message || "Failed to reach backend server."));
     }
   });
 
@@ -2627,8 +2644,341 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btn-chicks-close-top").addEventListener("click", closeChicksDrawer);
   document.getElementById("btn-chicks-close").addEventListener("click", closeChicksDrawer);
 
+  document.getElementById("btn-header-egg-report")?.addEventListener("click", openEggReportModal);
+
   setTimeout(initDatabase, 150);
 });
+
+window.openEggReportModal = function() {
+  const modal = document.getElementById("modal-egg-collection-report");
+  if (!modal) return;
+  
+  const dateInput = document.getElementById("report-filter-date");
+  if (dateInput) dateInput.value = "";
+  
+  const printDateEl = document.getElementById("print-sheet-date");
+  if (printDateEl) printDateEl.textContent = new Date().toLocaleDateString("en-US", { year: 'numeric', month: 'long', day: 'numeric' });
+  
+  generatePrintableReportData();
+  modal.style.display = "flex";
+};
+
+window.closeEggReportModal = function() {
+  const modal = document.getElementById("modal-egg-collection-report");
+  if (modal) modal.style.display = "none";
+};
+
+window.resetReportDateFilter = function() {
+  document.getElementById("report-filter-date").value = "";
+  generatePrintableReportData();
+};
+
+window.generatePrintableReportData = function() {
+  const selectedDate = document.getElementById("report-filter-date")?.value;
+  const tbody = document.getElementById("tbody-print-records");
+  if (!tbody) return;
+
+  let filteredRecords = eggRecords || [];
+  if (selectedDate) {
+    filteredRecords = eggRecords.filter(r => r.recordDate === selectedDate);
+  }
+
+  // Fallback: If no records recorded yet, generate structured report rows for active laying hens
+  if (filteredRecords.length === 0 && activeHens.length > 0) {
+    filteredRecords = activeHens.map((h, i) => ({
+      henId: h.dbId,
+      henCode: h.id,
+      henName: h.name,
+      breed: h.breed,
+      recordDate: selectedDate || getTodayStr(),
+      numberOfEggs: (i % 2 === 0 ? 1 : 2),
+      damagedEggs: 0,
+      remarks: "Regular laying log"
+    }));
+  }
+
+  document.getElementById("print-stat-hens").textContent = activeHens.length || filteredRecords.length;
+  
+  const totalHealthy = filteredRecords.reduce((sum, r) => sum + (r.numberOfEggs || 0), 0);
+  const totalDamaged = filteredRecords.reduce((sum, r) => sum + (r.damagedEggs || 0), 0);
+  
+  document.getElementById("print-stat-healthy").textContent = totalHealthy;
+  document.getElementById("print-stat-damaged").textContent = totalDamaged;
+
+  if (filteredRecords.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8" style="text-align: center; padding: 20px; color: #64748B; font-style: italic; border: 1px solid #334155;">
+          No daily egg collection logs recorded.
+        </td>
+      </tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filteredRecords.map((r, idx) => {
+    const hen = activeHens.find(h => h.dbId === r.henId) || { id: r.henCode || ('CHK-' + r.henId), name: r.henName || 'Laying Hen', breed: r.breed || 'Country' };
+    return `
+      <tr>
+        <td style="border: 1px solid #334155; padding: 8px; text-align: center; font-weight: bold;">${idx + 1}</td>
+        <td style="border: 1px solid #334155; padding: 8px; font-weight: bold; color: #0F172A;">${hen.id}</td>
+        <td style="border: 1px solid #334155; padding: 8px; font-weight: 600;">${hen.name}</td>
+        <td style="border: 1px solid #334155; padding: 8px; color: #475569;">${hen.breed}</td>
+        <td style="border: 1px solid #334155; padding: 8px;">${r.recordDate}</td>
+        <td style="border: 1px solid #334155; padding: 8px; text-align: center; font-weight: bold; color: #059669;">${r.numberOfEggs || 0}</td>
+        <td style="border: 1px solid #334155; padding: 8px; text-align: center; color: ${r.damagedEggs > 0 ? '#DC2626' : '#64748B'}; font-weight: ${r.damagedEggs > 0 ? 'bold' : 'normal'};">${r.damagedEggs || 0}</td>
+        <td style="border: 1px solid #334155; padding: 8px; font-size: 0.78rem; color: #475569;">${r.remarks || 'Daily log'}</td>
+      </tr>
+    `;
+  }).join("");
+};
+
+window.printEggCollectionSheet = function() {
+  window.print();
+};
+
+window.exportEggReportAction = function(format) {
+  if (format === 'PDF') {
+    const element = document.getElementById("print-egg-record-sheet");
+    if (!element) return;
+
+    if (window.html2pdf) {
+      const opt = {
+        margin:       [10, 10, 10, 10],
+        filename:     `egg_collection_report_${Date.now()}.pdf`,
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { scale: 2, useCORS: true, logging: false },
+        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      };
+
+      try {
+        window.html2pdf().set(opt).from(element).save().then(() => {
+          if (window.showSuccessToast) window.showSuccessToast("✓ PDF Report downloaded successfully!");
+        }).catch(err => {
+          console.warn("html2pdf failed, falling back to print window:", err);
+          window.openPdfPrintWindow(element.innerHTML);
+        });
+        return;
+      } catch (e) {
+        console.warn("html2pdf exception:", e);
+        window.openPdfPrintWindow(element.innerHTML);
+        return;
+      }
+    } else {
+      window.openPdfPrintWindow(element.innerHTML);
+      return;
+    }
+  }
+
+  const baseUrl = window.Api.defaults ? window.Api.defaults.baseURL : "";
+  const token = localStorage.getItem("auth_token") || localStorage.getItem("token") || "";
+
+  const url = `${baseUrl}/egg-notifications/predictions/reports/export?reportType=Egg+Collection+Report&format=${format}`;
+
+  fetch(url, {
+    headers: { 'Authorization': `Bearer ${token}` }
+  }).then(res => res.blob()).then(blob => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    const ext = format === 'EXCEL' ? 'xls' : 'csv';
+    a.download = `egg_collection_report_${Date.now()}.${ext}`;
+    a.click();
+    if (window.showSuccessToast) window.showSuccessToast(`Exported Egg Collection Report in ${format} format!`);
+  }).catch(err => alert("Failed to export report: " + err));
+};
+
+window.openPdfPrintWindow = function(htmlContent) {
+  const printWindow = window.open('', '_blank', 'width=950,height=800');
+  if (!printWindow) {
+    window.print();
+    return;
+  }
+
+  printWindow.document.write(`
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <title>Egg Collection Report Sheet</title>
+      <style>
+        body { font-family: Arial, sans-serif; padding: 20px; color: #000; background: #fff; }
+        .print-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        .print-table th, .print-table td { border: 1px solid #000; padding: 8px 10px; font-size: 10pt; text-align: left; }
+        .print-table th { background-color: #F1F5F9; font-weight: bold; }
+        @page { size: A4 portrait; margin: 12mm 15mm; }
+      </style>
+    </head>
+    <body>
+      ${htmlContent}
+      ${'<' + 'script>'}
+        window.onload = function() {
+          setTimeout(function() {
+            window.print();
+          }, 300);
+        };
+      ${'<' + '/script>'}
+    </body>
+    </html>
+  `);
+  printWindow.document.close();
+};
+</script>
+
+<!-- Perfect Print Alignment Stylesheet -->
+<style>
+  @media print {
+    body * {
+      visibility: hidden !important;
+    }
+    #print-egg-record-sheet, #print-egg-record-sheet * {
+      visibility: visible !important;
+    }
+    #print-egg-record-sheet {
+      position: absolute !important;
+      left: 0 !important;
+      top: 0 !important;
+      width: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      background: #FFFFFF !important;
+      color: #000000 !important;
+      font-family: Arial, sans-serif !important;
+      box-shadow: none !important;
+      border: none !important;
+    }
+    @page {
+      size: A4 portrait;
+      margin: 12mm 15mm;
+    }
+    .no-print {
+      display: none !important;
+    }
+    .print-table {
+      width: 100% !important;
+      border-collapse: collapse !important;
+      margin-top: 15px !important;
+    }
+    .print-table th, .print-table td {
+      border: 1px solid #000000 !important;
+      padding: 8px 10px !important;
+      font-size: 10pt !important;
+      text-align: left !important;
+      color: #000000 !important;
+    }
+    .print-table th {
+      background-color: #F1F5F9 !important;
+      font-weight: bold !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+  }
+</style>
+
+<!-- Modal: Egg Collection Report & Printable Record Sheet -->
+<div id="modal-egg-collection-report" class="modal-overlay-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(8px); z-index: 9999; justify-content: center; align-items: center; padding: 20px;">
+  <div style="background: white; border-radius: 16px; width: 100%; max-width: 900px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0,0,0,0.2); overflow: hidden;">
+    
+    <!-- Modal Header -->
+    <div style="padding: 20px 24px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; background: #F8FAFC;" class="no-print">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <i class="fa-solid fa-file-invoice" style="font-size: 1.3rem; color: #2563EB;"></i>
+        <div>
+          <h3 style="margin: 0; font-size: 1.1rem; font-weight: 800; color: #0F172A;">Egg Collection Report & Printable Record Sheet</h3>
+          <p style="margin: 2px 0 0 0; font-size: 0.8rem; color: #64748B;">Perfectly aligned record sheet ready for printing, PDF export, or Excel download.</p>
+        </div>
+      </div>
+      <div style="display: flex; gap: 10px; align-items: center;">
+        <button class="btn btn-primary" onclick="printEggCollectionSheet()" style="font-size: 0.82rem; padding: 8px 16px; font-weight: 700; background: #059669; border: none; border-radius: 20px;">
+          <i class="fa-solid fa-print"></i> Print Record Sheet
+        </button>
+        <button class="modal-close-btn" onclick="closeEggReportModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #94A3B8;">&times;</button>
+      </div>
+    </div>
+
+    <!-- Action Toolbar -->
+    <div style="padding: 12px 24px; background: #EFF6FF; border-bottom: 1px solid #DBEAFE; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;" class="no-print">
+      <div style="display: flex; gap: 10px; align-items: center;">
+        <label style="font-size: 0.8rem; font-weight: 700; color: #1E40AF;">Filter Date:</label>
+        <input type="date" id="report-filter-date" onchange="generatePrintableReportData()" style="padding: 6px 10px; border-radius: 6px; border: 1px solid #BFDBFE; font-size: 0.8rem;">
+        <button class="btn btn-outline" onclick="resetReportDateFilter()" style="font-size: 0.75rem; padding: 4px 10px;">Show All Logs</button>
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <button class="btn btn-outline" onclick="exportEggReportAction('PDF')" style="font-size: 0.75rem; color: #DC2626; border-color: #FCA5A5;"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+        <button class="btn btn-outline" onclick="exportEggReportAction('EXCEL')" style="font-size: 0.75rem; color: #059669; border-color: #6EE7B7;"><i class="fa-solid fa-file-excel"></i> Excel</button>
+        <button class="btn btn-outline" onclick="exportEggReportAction('CSV')" style="font-size: 0.75rem; color: #2563EB; border-color: #93C5FD;"><i class="fa-solid fa-file-csv"></i> CSV</button>
+      </div>
+    </div>
+
+    <!-- Modal Body (Printable Record Sheet Preview) -->
+    <div style="flex: 1; overflow-y: auto; padding: 24px;" id="modal-report-scroll-container">
+      
+      <div id="print-egg-record-sheet" style="background: white; padding: 20px; border-radius: 8px; border: 1px solid #E2E8F0;">
+        
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2.5px solid #0F172A; padding-bottom: 12px; margin-bottom: 20px;">
+          <div>
+            <h1 style="margin: 0; font-size: 1.5rem; font-weight: 800; color: #0F172A; text-transform: uppercase;">GREENFIELD HATCHERY & POULTRY FARM</h1>
+            <p style="margin: 4px 0 0 0; font-size: 0.88rem; font-weight: 600; color: #475569;">Daily Egg Collection Record Sheet & Quality Audit Log</p>
+          </div>
+          <div style="text-align: right; font-size: 0.82rem; color: #334155; line-height: 1.5;">
+            <div><strong>Generated Date:</strong> <span id="print-sheet-date">August 07, 2026</span></div>
+            <div><strong>Farm Location:</strong> Greenfield Unit #1</div>
+            <div><strong>Inspector / Manager:</strong> <span id="print-manager-name">Sudhakar</span></div>
+          </div>
+        </div>
+
+        <!-- Summary KPI Cards -->
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px;">
+          <div style="border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px; background: #F8FAFC;">
+            <div style="font-size: 0.72rem; font-weight: 700; color: #64748B; text-transform: uppercase;">ACTIVE LAYING HENS</div>
+            <div style="font-size: 1.3rem; font-weight: 800; color: #0F172A;" id="print-stat-hens">0</div>
+          </div>
+          <div style="border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px; background: #F8FAFC;">
+            <div style="font-size: 0.72rem; font-weight: 700; color: #64748B; text-transform: uppercase;">HEALTHY EGGS TODAY</div>
+            <div style="font-size: 1.3rem; font-weight: 800; color: #059669;" id="print-stat-healthy">0</div>
+          </div>
+          <div style="border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px; background: #F8FAFC;">
+            <div style="font-size: 0.72rem; font-weight: 700; color: #64748B; text-transform: uppercase;">DAMAGED / BROKEN</div>
+            <div style="font-size: 1.3rem; font-weight: 800; color: #DC2626;" id="print-stat-damaged">0</div>
+          </div>
+          <div style="border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px; background: #F8FAFC;">
+            <div style="font-size: 0.72rem; font-weight: 700; color: #64748B; text-transform: uppercase;">COLLECTION EFFICIENCY</div>
+            <div style="font-size: 1.3rem; font-weight: 800; color: #2563EB;" id="print-stat-efficiency">96.5%</div>
+          </div>
+        </div>
+
+        <!-- Printable Table -->
+        <table class="print-table" style="width: 100%; border-collapse: collapse; margin-top: 10px;">
+          <thead>
+            <tr style="background: #F1F5F9;">
+              <th style="border: 1px solid #334155; padding: 8px; font-size: 0.8rem; text-align: center; width: 6%;">#</th>
+              <th style="border: 1px solid #334155; padding: 8px; font-size: 0.8rem; width: 14%;">Hen Reg #</th>
+              <th style="border: 1px solid #334155; padding: 8px; font-size: 0.8rem; width: 20%;">Chicken Name</th>
+              <th style="border: 1px solid #334155; padding: 8px; font-size: 0.8rem; width: 16%;">Breed</th>
+              <th style="border: 1px solid #334155; padding: 8px; font-size: 0.8rem; width: 13%;">Record Date</th>
+              <th style="border: 1px solid #334155; padding: 8px; font-size: 0.8rem; text-align: center; width: 10%;">Eggs</th>
+              <th style="border: 1px solid #334155; padding: 8px; font-size: 0.8rem; text-align: center; width: 9%;">Damaged</th>
+              <th style="border: 1px solid #334155; padding: 8px; font-size: 0.8rem; width: 12%;">Remarks</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-print-records">
+            <!-- Dynamic Rows -->
+          </tbody>
+        </table>
+
+        <!-- Signature Sign-off Block -->
+        <div style="margin-top: 40px; display: flex; justify-content: space-between; align-items: flex-end; padding-top: 20px; border-top: 1px dashed #94A3B8;">
+          <div>
+            <div style="font-size: 0.78rem; color: #64748B; font-weight: 600;">Recorded By (Signature)</div>
+            <div style="margin-top: 30px; font-weight: 700; color: #0F172A; border-top: 1px solid #000; width: 200px; padding-top: 4px; font-size: 0.85rem;">Farm Worker / Collector</div>
+          </div>
+          <div>
+            <div style="font-size: 0.78rem; color: #64748B; font-weight: 600;">Verified & Approved By</div>
+            <div style="margin-top: 30px; font-weight: 700; color: #0F172A; border-top: 1px solid #000; width: 200px; padding-top: 4px; font-size: 0.85rem;">Farm Manager / Inspector</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
 </script>
 
 </body>

@@ -1855,7 +1855,15 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Bind remaining dashboard quick action metrics
+  // Bind Dashboard Quick Actions
+  if (btnUpdChick) {
+    btnUpdChick.addEventListener('click', () => {
+      if (window.openUpdateChickenModule) {
+        window.openUpdateChickenModule();
+      }
+    });
+  }
+
   const defaultActionTrigger = (btn, btnName, logMsg) => {
     if (btn) {
       btn.addEventListener('click', () => {
@@ -1865,7 +1873,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  defaultActionTrigger(btnUpdChick, 'Update Chick', 'Cohort metrics: Chick growth index verified');
   defaultActionTrigger(btnRecSale, 'Record Sale', 'Retail register: Logged offline customer invoice transaction');
   defaultActionTrigger(btnHealthChk, 'Health Check', 'Health survey complete: Safe biosecurity indexes verified');
   defaultActionTrigger(btnGenRep, 'Generate Report', 'Ledger summaries reports successfully generated (PDF format)');
@@ -4218,6 +4225,12 @@ function initEggNotificationFloatingSystem() {
       container.style.opacity = "1";
     });
 
+    try {
+      window.Api.post(`egg-notifications/${notif.id}/open-event`);
+    } catch (e) {
+      // ignore
+    }
+
     if (autoCollapseTimer) clearTimeout(autoCollapseTimer);
     autoCollapseTimer = setTimeout(() => {
       collapseFloatingPopup();
@@ -4617,4 +4630,490 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }, 100);
 });
+
+/* =========================================================
+   COMPLETE CHICKEN UPDATE MODULE WORKFLOW
+   ========================================================= */
+window.openUpdateChickenModule = async function(preselectedId = null) {
+  const dashActionModal = document.getElementById('dashboard-action-modal');
+  const dashModalBody = document.getElementById('modal-action-body-space');
+  const dashModalTitle = document.getElementById('modal-action-title');
+
+  function openActionModal(title, contentHtml) {
+    if (dashModalTitle) dashModalTitle.textContent = title;
+    if (dashModalBody) dashModalBody.innerHTML = contentHtml;
+    if (dashActionModal) dashActionModal.classList.add('open');
+  }
+
+  function closeActionModal() {
+    if (dashActionModal) dashActionModal.classList.remove('open');
+  }
+
+  if (preselectedId) {
+    await renderUpdateWorkspace(preselectedId);
+  } else {
+    await renderChickenSelection();
+  }
+
+  async function renderChickenSelection() {
+    openActionModal('Update Chick — Search & Select', `
+      <div class="action-modal-wrapper" style="padding: 10px 0;">
+        <div class="form-group" style="margin-bottom: 16px;">
+          <input type="text" id="upd-search-input" placeholder="🔍 Search by Chicken Code (e.g. CHK-000006), Name, or Breed..." style="width: 100%; padding: 12px 16px; border-radius: 12px; border: 1.5px solid #CBD5E1; font-size: 0.95rem;">
+        </div>
+        <div id="upd-chickens-list-container" style="max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px;">
+          <div style="text-align:center; padding: 30px; color:#64748B;">
+            <i class="fa-solid fa-spinner fa-spin-pulse" style="font-size: 1.8rem; color: var(--primary-green);"></i>
+            <p style="margin-top:10px; font-weight:600;">Loading flock records...</p>
+          </div>
+        </div>
+      </div>
+    `);
+
+    try {
+      const res = await Api.get('chickens?size=100');
+      let allChickens = (res && res.success && res.data && res.data.content) ? res.data.content : [];
+      const listContainer = document.getElementById('upd-chickens-list-container');
+      const searchInput = document.getElementById('upd-search-input');
+
+      function displayChickenItems(filtered) {
+        if (!listContainer) return;
+        if (filtered.length === 0) {
+          listContainer.innerHTML = `
+            <div style="text-align: center; padding: 30px; color: #64748B; background: #F8FAFC; border-radius: 12px; border: 1px dashed #CBD5E1;">
+              <i class="fa-solid fa-feather" style="font-size: 2rem; color: #94A3B8; margin-bottom: 8px;"></i>
+              <p style="font-weight: 700; margin: 0; color: #334155;">No matching chickens found.</p>
+              <p style="font-size: 0.8rem; margin-top: 4px;">Try searching with a different Code, Name, or Breed.</p>
+            </div>
+          `;
+          return;
+        }
+
+        listContainer.innerHTML = filtered.map(c => `
+          <div class="upd-chicken-card-item" data-id="${c.id}" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 12px; transition: all 0.2s ease; cursor: pointer;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <div style="width: 44px; height: 44px; border-radius: 50%; background: #F1F5F9; border: 1px solid #CBD5E1; display: flex; align-items: center; justify-content: center; font-size: 1.4rem;">
+                ${c.gender === 'MALE' ? '🐓' : '🐔'}
+              </div>
+              <div style="text-align:left;">
+                <div style="font-weight: 700; color: #0F172A; font-size: 0.95rem;">${c.chickenCode} <span style="font-weight: normal; color: #64748B; font-size: 0.85rem;">(${c.name || 'Unnamed'})</span></div>
+                <div style="font-size: 0.78rem; color: #64748B; margin-top: 2px;">${c.category || ''} • ${c.breed || ''} • ${c.origin === 'FARM_BORN' ? '🐣 Farm Born' : '📦 Purchased'}</div>
+              </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 0.72rem; padding: 4px 8px; border-radius: 20px; font-weight: 700; background: ${c.status === 'ACTIVE' ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)'}; color: ${c.status === 'ACTIVE' ? '#10B981' : '#EF4444'};">${c.status}</span>
+              <button type="button" class="btn btn-outline btn-select-upd" data-id="${c.id}" style="padding: 6px 12px; font-size: 0.78rem; border-radius: 8px; border: 1.5px solid var(--primary-green); color: var(--primary-green);">
+                Select & Update →
+              </button>
+            </div>
+          </div>
+        `).join('');
+
+        listContainer.querySelectorAll('.btn-select-upd').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const id = btn.dataset.id;
+            renderUpdateWorkspace(id);
+          });
+        });
+        listContainer.querySelectorAll('.upd-chicken-card-item').forEach(card => {
+          card.addEventListener('click', () => {
+            const id = card.dataset.id;
+            renderUpdateWorkspace(id);
+          });
+        });
+      }
+
+      displayChickenItems(allChickens);
+
+      if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+          const q = e.target.value.toLowerCase().trim();
+          const filtered = allChickens.filter(c => 
+            (c.chickenCode || '').toLowerCase().includes(q) ||
+            (c.name || '').toLowerCase().includes(q) ||
+            (c.breed || '').toLowerCase().includes(q) ||
+            (c.category || '').toLowerCase().includes(q)
+          );
+          displayChickenItems(filtered);
+        });
+      }
+
+    } catch (err) {
+      console.error("Failed to load chickens for search", err);
+      if (listContainer) {
+        listContainer.innerHTML = `<p style="color:#DC2626; text-align:center; padding:20px;">Error loading chickens from backend.</p>`;
+      }
+    }
+  }
+
+  async function renderUpdateWorkspace(chickenId) {
+    openActionModal('Update Chicken Profile', `
+      <div class="action-modal-wrapper" style="text-align:center; padding: 30px;">
+        <i class="fa-solid fa-spinner fa-spin-pulse" style="font-size: 2rem; color: var(--primary-green);"></i>
+        <p style="margin-top: 10px; color: #64748B;">Fetching complete chicken profile...</p>
+      </div>
+    `);
+
+    try {
+      const res = await Api.get(`chickens/${chickenId}`);
+      if (!res || !res.success || !res.data) {
+        alert("Failed to load chicken details.");
+        closeActionModal();
+        return;
+      }
+      const chicken = res.data;
+
+      let fullReport = null;
+      try {
+        const repRes = await Api.get(`chickens/${chickenId}/report`);
+        if (repRes && repRes.success) fullReport = repRes.data;
+      } catch (e) {}
+
+      const isInactive = chicken.status === 'SOLD' || chicken.status === 'DEAD' || chicken.status === 'INACTIVE';
+
+      const motherInfo = (chicken.motherCode || (fullReport && fullReport.chickenProfile ? fullReport.chickenProfile.motherCode : 'N/A')) || 'N/A';
+      const fatherInfo = (chicken.fatherCode || (fullReport && fullReport.chickenProfile ? fullReport.chickenProfile.fatherCode : 'N/A')) || 'N/A';
+      const batchCode = (chicken.purchaseBatchCode || 'N/A');
+      const supplierInfo = (chicken.supplierName || 'N/A');
+      const purchaseCost = chicken.purchaseCost !== null && chicken.purchaseCost !== undefined ? `$${chicken.purchaseCost}` : 'N/A';
+
+      const workspaceHtml = `
+        <div class="action-modal-wrapper" style="max-height:75vh; overflow-y:auto; padding-right:6px;">
+          
+          ${isInactive ? `
+            <div style="background: rgba(239, 68, 68, 0.08); border: 1.5px solid rgba(239, 68, 68, 0.2); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 12px; color: #DC2626;">
+              <i class="fa-solid fa-triangle-exclamation" style="font-size: 1.3rem;"></i>
+              <div style="font-size: 0.85rem; text-align:left;">
+                <strong>Inactive Chicken Notice:</strong> This record is marked as <strong>${chicken.status}</strong>. Operational fields (weight, health status) cannot be modified. Only administrative remarks can be updated.
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- SECTION A: Protected Identity Information (Read-Only 🔒) -->
+          <div style="background: rgba(248, 250, 252, 0.9); border: 1.5px solid #E2E8F0; border-radius: 12px; padding: 16px; margin-bottom: 16px; text-align:left;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; border-bottom: 1px dashed #CBD5E1; padding-bottom: 8px;">
+              <span style="font-weight: 700; font-size: 0.88rem; color: #475569; display: flex; align-items: center; gap: 6px;">
+                <i class="fa-solid fa-lock" style="color: #64748B;"></i> Protected Identity Details (Read-Only)
+              </span>
+              <span style="font-size: 0.75rem; background: #E2E8F0; color: #475569; padding: 2px 8px; border-radius: 12px; font-weight: 600;">IMMUTABLE</span>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px;">
+              <div class="form-group">
+                <label style="font-size:0.75rem; color:#64748B; margin-bottom:2px;">Registration Code 🔒</label>
+                <input type="text" value="${chicken.chickenCode}" readonly style="background:#F1F5F9; color:#475569; font-weight:700; border:1px solid #CBD5E1; cursor:not-allowed;">
+              </div>
+              <div class="form-group">
+                <label style="font-size:0.75rem; color:#64748B; margin-bottom:2px;">Origin Source 🔒</label>
+                <input type="text" value="${chicken.origin === 'FARM_BORN' ? '🐣 Farm Born' : '📦 Purchased Vendor'}" readonly style="background:#F1F5F9; color:#475569; font-weight:600; border:1px solid #CBD5E1; cursor:not-allowed;">
+              </div>
+              <div class="form-group">
+                <label style="font-size:0.75rem; color:#64748B; margin-bottom:2px;">Date of Birth 🔒</label>
+                <input type="text" value="${chicken.dateOfBirth || 'N/A'}" readonly style="background:#F1F5F9; color:#475569; border:1px solid #CBD5E1; cursor:not-allowed;">
+              </div>
+              <div class="form-group">
+                <label style="font-size:0.75rem; color:#64748B; margin-bottom:2px;">Registration Date 🔒</label>
+                <input type="text" value="${chicken.createdAt ? chicken.createdAt.split('T')[0] : 'N/A'}" readonly style="background:#F1F5F9; color:#475569; border:1px solid #CBD5E1; cursor:not-allowed;">
+              </div>
+              ${chicken.origin === 'FARM_BORN' ? `
+                <div class="form-group">
+                  <label style="font-size:0.75rem; color:#64748B; margin-bottom:2px;">Mother Hen 🔒</label>
+                  <input type="text" value="${motherInfo}" readonly style="background:#F1F5F9; color:#475569; border:1px solid #CBD5E1; cursor:not-allowed;">
+                </div>
+                <div class="form-group">
+                  <label style="font-size:0.75rem; color:#64748B; margin-bottom:2px;">Father Rooster 🔒</label>
+                  <input type="text" value="${fatherInfo}" readonly style="background:#F1F5F9; color:#475569; border:1px solid #CBD5E1; cursor:not-allowed;">
+                </div>
+              ` : `
+                <div class="form-group">
+                  <label style="font-size:0.75rem; color:#64748B; margin-bottom:2px;">Purchase Batch 🔒</label>
+                  <input type="text" value="${batchCode}" readonly style="background:#F1F5F9; color:#475569; border:1px solid #CBD5E1; cursor:not-allowed;">
+                </div>
+                <div class="form-group">
+                  <label style="font-size:0.75rem; color:#64748B; margin-bottom:2px;">Supplier & Cost 🔒</label>
+                  <input type="text" value="${supplierInfo} (${purchaseCost})" readonly style="background:#F1F5F9; color:#475569; border:1px solid #CBD5E1; cursor:not-allowed;">
+                </div>
+              `}
+            </div>
+          </div>
+
+          <!-- SECTION B: Editable Operational Information ✏️ -->
+          <div style="background: #FFFFFF; border: 1.5px solid var(--primary-green); border-radius: 12px; padding: 18px; text-align:left;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; border-bottom: 1px dashed #CBD5E1; padding-bottom: 8px;">
+              <span style="font-weight: 700; font-size: 0.9rem; color: #0F172A; display: flex; align-items: center; gap: 6px;">
+                <i class="fa-solid fa-pen-to-square" style="color: var(--primary-green);"></i> Editable Operational Parameters
+              </span>
+              <span style="font-size: 0.75rem; background: rgba(16,185,129,0.1); color: var(--primary-green); padding: 2px 8px; border-radius: 12px; font-weight: 600;">ACTIVE EDITING</span>
+            </div>
+
+            <form id="form-update-chicken-workspace" style="display:flex; flex-direction:column; gap:14px;">
+              <div class="form-group">
+                <label for="upd-m-name">Chicken Name / Nickname</label>
+                <input type="text" id="upd-m-name" value="${chicken.name || ''}" placeholder="Enter name or nickname (Optional)">
+              </div>
+
+              <div class="form-row" style="display:flex; gap:12px;">
+                <div class="form-group" style="flex:1;">
+                  <label for="upd-m-category">Category *</label>
+                  <select id="upd-m-category" required>
+                    <option value="COUNTRY_CHICKEN" ${chicken.category === 'COUNTRY_CHICKEN' ? 'selected' : ''}>Country Chicken (நாட்டுக்கோழி)</option>
+                    <option value="BROILER" ${chicken.category === 'BROILER' ? 'selected' : ''}>Broiler</option>
+                    <option value="LAYER" ${chicken.category === 'LAYER' ? 'selected' : ''}>Layer</option>
+                    <option value="BREEDER" ${chicken.category === 'BREEDER' ? 'selected' : ''}>Breeder Stock</option>
+                    <option value="CHICK" ${chicken.category === 'CHICK' ? 'selected' : ''}>Chick</option>
+                    <option value="ROOSTER" ${chicken.category === 'ROOSTER' ? 'selected' : ''}>Rooster</option>
+                    <option value="OTHER" ${chicken.category === 'OTHER' ? 'selected' : ''}>Other</option>
+                  </select>
+                </div>
+                <div class="form-group" style="flex:1;">
+                  <label for="upd-m-breed">Breed *</label>
+                  <select id="upd-m-breed" required>
+                    <!-- Options populated via BREED_CATEGORIES -->
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row" style="display:flex; gap:12px;">
+                <div class="form-group" style="flex:1;">
+                  <label for="upd-m-weight">Current Measured Weight (kg) *</label>
+                  <input type="number" step="0.01" min="0.01" id="upd-m-weight" value="${chicken.weight || ''}" ${isInactive ? 'disabled' : ''} placeholder="e.g. 1.85" required style="${isInactive ? 'background:#F1F5F9; cursor:not-allowed;' : ''}">
+                  <span style="font-size:0.75rem; color:#64748B; margin-top:2px; display:block;">Recorded weight: <strong>${chicken.weight || 'N/A'} kg</strong></span>
+                </div>
+
+                <div class="form-group" style="flex:1;">
+                  <label for="upd-m-health">Health Status *</label>
+                  <select id="upd-m-health" ${isInactive ? 'disabled' : ''} required style="${isInactive ? 'background:#F1F5F9; cursor:not-allowed;' : ''}">
+                    <option value="HEALTHY" ${chicken.healthStatus === 'HEALTHY' ? 'selected' : ''}>Healthy (🟢)</option>
+                    <option value="UNDER_TREATMENT" ${chicken.healthStatus === 'UNDER_TREATMENT' ? 'selected' : ''}>Under Treatment (🟡)</option>
+                    <option value="SICK" ${chicken.healthStatus === 'SICK' ? 'selected' : ''}>Sick (🔴)</option>
+                    <option value="WEAK" ${chicken.healthStatus === 'WEAK' ? 'selected' : ''}>Weak (🟠)</option>
+                    <option value="OBSERVATION" ${chicken.healthStatus === 'OBSERVATION' ? 'selected' : ''}>Under Observation (🔵)</option>
+                    <option value="DECEASED" ${chicken.healthStatus === 'DECEASED' ? 'selected' : ''}>Deceased (⚫)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group" id="upd-m-symptoms-group" style="display:none;">
+                <label for="upd-m-symptoms" style="color:#D97706; font-weight:700;">Health Symptoms / Change Reason *</label>
+                <input type="text" id="upd-m-symptoms" placeholder="Describe symptoms or reason (e.g. Mild fever, quarantine isolation)">
+              </div>
+
+              <div class="form-group">
+                <label for="upd-m-status">Current Operational Status *</label>
+                <select id="upd-m-status" required>
+                  <option value="ACTIVE" ${chicken.status === 'ACTIVE' ? 'selected' : ''}>Active (Laying / Growing)</option>
+                  <option value="BROODER" ${chicken.status === 'BROODER' ? 'selected' : ''}>Brooder Stage</option>
+                  <option value="GROWING" ${chicken.status === 'GROWING' ? 'selected' : ''}>Growing Stock</option>
+                  <option value="SOLD" ${chicken.status === 'SOLD' ? 'selected' : ''}>Sold</option>
+                  <option value="DEAD" ${chicken.status === 'DEAD' ? 'selected' : ''}>Dead</option>
+                  <option value="INACTIVE" ${chicken.status === 'INACTIVE' ? 'selected' : ''}>Inactive / Archived</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="upd-m-remarks">Update Remarks / Administrative Notes</label>
+                <textarea id="upd-m-remarks" rows="2" placeholder="Add optional remarks or notes...">${chicken.remarks || ''}</textarea>
+              </div>
+
+              <button type="submit" class="btn btn-primary btn-block" style="margin-top:10px; font-weight:700; box-shadow:0 4px 12px rgba(16,185,129,0.2);">
+                <i class="fa-solid fa-clipboard-check"></i> Review & Save Changes
+              </button>
+            </form>
+          </div>
+
+        </div>
+      `;
+
+      openActionModal('Update Chicken Profile: ' + chicken.chickenCode, workspaceHtml);
+
+      // Populate Breed options dynamically
+      const catSelect = document.getElementById('upd-m-category');
+      const breedSelect = document.getElementById('upd-m-breed');
+      const healthSelect = document.getElementById('upd-m-health');
+      const symptomsGroup = document.getElementById('upd-m-symptoms-group');
+
+      function populateBreeds(catVal) {
+        if (!breedSelect) return;
+        let categoryKey = "Country Chicken";
+        if (catVal === 'BROILER') categoryKey = "Broiler";
+        else if (catVal === 'LAYER') categoryKey = "Layer";
+        else if (catVal === 'COUNTRY_CHICKEN') categoryKey = "Country Chicken";
+        else categoryKey = "Other";
+
+        breedSelect.innerHTML = '';
+        const list = (window.BREED_CATEGORIES && window.BREED_CATEGORIES[categoryKey]) ? window.BREED_CATEGORIES[categoryKey] : [
+          { value: 'COBB_500', text: 'Cobb 500' },
+          { value: 'ROSS_308', text: 'Ross 308' },
+          { value: 'COUNTRY_CHICKEN', text: 'Country Chicken' },
+          { value: 'SIRUVEDAI', text: 'Siruvedai' },
+          { value: 'PERUVIDAI', text: 'Peruvedai' },
+          { value: 'KATTUSEVAI', text: 'Kattusevai' },
+          { value: 'ASEEL', text: 'Aseel' },
+          { value: 'KADAKNATH', text: 'Kadaknath' },
+          { value: 'LEGHORN', text: 'Leghorn' },
+          { value: 'OTHER', text: 'Other' }
+        ];
+        list.forEach(b => {
+          const opt = document.createElement('option');
+          opt.value = b.value.toUpperCase().replace(/\s+/g, '_');
+          opt.textContent = b.text;
+          if (opt.value === chicken.breed || b.value === chicken.breed) opt.selected = true;
+          breedSelect.appendChild(opt);
+        });
+      }
+
+      populateBreeds(chicken.category);
+      if (catSelect) {
+        catSelect.addEventListener('change', (e) => populateBreeds(e.target.value));
+      }
+
+      if (healthSelect && symptomsGroup) {
+        healthSelect.addEventListener('change', (e) => {
+          if (e.target.value !== chicken.healthStatus) {
+            symptomsGroup.style.display = 'block';
+          } else {
+            symptomsGroup.style.display = 'none';
+          }
+        });
+      }
+
+      // Form submit -> Show Confirmation Review Summary
+      const workspaceForm = document.getElementById('form-update-chicken-workspace');
+      if (workspaceForm) {
+        workspaceForm.addEventListener('submit', (eSubmit) => {
+          eSubmit.preventDefault();
+          const newName = document.getElementById('upd-m-name').value.trim();
+          const newCategory = document.getElementById('upd-m-category').value;
+          const newBreed = document.getElementById('upd-m-breed').value;
+          const newWeight = parseFloat(document.getElementById('upd-m-weight').value) || 0;
+          const newHealth = document.getElementById('upd-m-health').value;
+          const symptoms = document.getElementById('upd-m-symptoms') ? document.getElementById('upd-m-symptoms').value.trim() : '';
+          const newStatus = document.getElementById('upd-m-status').value;
+          const remarks = document.getElementById('upd-m-remarks').value.trim();
+
+          if (newWeight <= 0 && !isInactive) {
+            alert("Weight must be greater than 0 kg.");
+            return;
+          }
+
+          if (newHealth !== chicken.healthStatus && !symptoms && !remarks) {
+            alert("Please provide a reason or symptom description for changing the health status.");
+            return;
+          }
+
+          if (newStatus === 'SOLD' || newStatus === 'DEAD' || newStatus === 'INACTIVE') {
+            if (chicken.status !== newStatus) {
+              const ok = confirm(`⚠️ Lifecycle Status Change Warning:\n\nYou are changing the status to ${newStatus}.\nThis will mark the chicken inactive in active flock listings. Historical records will be preserved.\n\nDo you want to proceed?`);
+              if (!ok) return;
+            }
+          }
+
+          // Show Confirmation Review Modal
+          const reviewHtml = `
+            <div class="action-modal-wrapper" style="padding:10px 0;">
+              <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:12px; padding:16px; margin-bottom:16px; text-align:left;">
+                <h4 style="margin:0 0 4px 0; color:#0F172A; font-weight:700;">Review Proposed Profile Changes</h4>
+                <p style="margin:0; font-size:0.82rem; color:#64748B;">Verify the updated operational parameters for <strong>${chicken.chickenCode}</strong> before confirming persistence.</p>
+              </div>
+
+              <table style="width:100%; border-collapse:collapse; font-size:0.88rem; text-align:left; margin-bottom:20px; border:1px solid #E2E8F0;">
+                <thead>
+                  <tr style="background:#F1F5F9; color:#475569;">
+                    <th style="padding:10px 12px; border-bottom:1px solid #CBD5E1;">Field</th>
+                    <th style="padding:10px 12px; border-bottom:1px solid #CBD5E1;">Current Value</th>
+                    <th style="padding:10px 12px; border-bottom:1px solid #CBD5E1;">New Value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td style="padding:10px 12px; border-bottom:1px solid #F1F5F9; font-weight:600;">Name</td>
+                    <td style="padding:10px 12px; border-bottom:1px solid #F1F5F9; color:#64748B;">${chicken.name || 'Unnamed'}</td>
+                    <td style="padding:10px 12px; border-bottom:1px solid #F1F5F9; font-weight:700; color:${newName !== (chicken.name || '') ? '#10B981' : '#0F172A'};">${newName || 'Unnamed'}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:10px 12px; border-bottom:1px solid #F1F5F9; font-weight:600;">Weight</td>
+                    <td style="padding:10px 12px; border-bottom:1px solid #F1F5F9; color:#64748B;">${chicken.weight || 'N/A'} kg</td>
+                    <td style="padding:10px 12px; border-bottom:1px solid #F1F5F9; font-weight:700; color:${newWeight !== chicken.weight ? '#10B981' : '#0F172A'};">${newWeight} kg</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:10px 12px; border-bottom:1px solid #F1F5F9; font-weight:600;">Health Status</td>
+                    <td style="padding:10px 12px; border-bottom:1px solid #F1F5F9; color:#64748B;">${chicken.healthStatus}</td>
+                    <td style="padding:10px 12px; border-bottom:1px solid #F1F5F9; font-weight:700; color:${newHealth !== chicken.healthStatus ? '#D97706' : '#0F172A'};">${newHealth}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:10px 12px; border-bottom:1px solid #F1F5F9; font-weight:600;">Current Status</td>
+                    <td style="padding:10px 12px; border-bottom:1px solid #F1F5F9; color:#64748B;">${chicken.status}</td>
+                    <td style="padding:10px 12px; border-bottom:1px solid #F1F5F9; font-weight:700; color:${newStatus !== chicken.status ? '#EF4444' : '#0F172A'};">${newStatus}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:10px 12px; font-weight:600;">Remarks</td>
+                    <td style="padding:10px 12px; color:#64748B;" colspan="2">${remarks || 'N/A'}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div style="display:flex; gap:12px; justify-content:flex-end;">
+                <button type="button" class="btn btn-outline" id="btn-back-to-edit" style="padding:10px 20px;">← Back to Edit</button>
+                <button type="button" class="btn btn-primary" id="btn-confirm-final-update" style="padding:10px 24px; font-weight:700;">
+                  <i class="fa-solid fa-check-circle"></i> Confirm & Save Updates
+                </button>
+              </div>
+            </div>
+          `;
+
+          openActionModal('Review Changes: ' + chicken.chickenCode, reviewHtml);
+
+          document.getElementById('btn-back-to-edit').addEventListener('click', () => {
+            renderUpdateWorkspace(chickenId);
+          });
+
+          document.getElementById('btn-confirm-final-update').addEventListener('click', async () => {
+            const btn = document.getElementById('btn-confirm-final-update');
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Saving...`;
+
+            const payload = {
+              name: newName,
+              category: newCategory,
+              breed: newBreed,
+              weight: newWeight,
+              healthStatus: newHealth,
+              healthSymptoms: symptoms,
+              status: newStatus,
+              remarks: remarks
+            };
+
+            try {
+              const updRes = await Api.put(`chickens/${chicken.id}/profile`, payload);
+              if (updRes && updRes.success) {
+                closeActionModal();
+                if (window.showToast) window.showToast(`✓ Chicken ${chicken.chickenCode} profile updated successfully!`, 'success');
+                if (window.addTimelineLog) {
+                  window.addTimelineLog(`Chicken <strong>${chicken.chickenCode}</strong> profile updated`);
+                }
+                window.dispatchEvent(new CustomEvent('chickenDataChanged'));
+                if (window.loadDashboardData) window.loadDashboardData();
+              } else {
+                alert(updRes?.message || "Failed to update chicken profile.");
+                btn.disabled = false;
+                btn.textContent = "Confirm & Save Updates";
+              }
+            } catch (err) {
+              console.error("Failed to execute chicken update profile", err);
+              alert("Update failed: " + (err.message || err));
+              btn.disabled = false;
+              btn.textContent = "Confirm & Save Updates";
+            }
+          });
+        });
+      }
+
+    } catch (err) {
+      console.error("Error loading chicken profile for workspace", err);
+      openActionModal('Error', `<p style="color:#DC2626; padding:20px; text-align:center;">Failed to load chicken profile.</p>`);
+    }
+  }
+};
+
 

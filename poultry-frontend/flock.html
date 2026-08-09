@@ -1104,10 +1104,10 @@
           </div>
           <div style="display: flex; align-items: center; gap: 10px;">
             <button type="button" class="btn-profile-action" id="btn-detail-edit-lnk" style="color: #10B981; border-color: #10B981; background: #FFFFFF;"><i class="fa-solid fa-pen-to-square"></i> Edit Chicken</button>
-            <button type="button" class="btn-profile-action" style="color: #10B981; border-color: #E2E8F0; background: #FFFFFF;" onclick="window.location.href='health-records.html';"><i class="fa-solid fa-heart" style="color:#10B981;"></i> Health Record</button>
+            <button type="button" class="btn-profile-action" style="color: #10B981; border-color: #E2E8F0; background: #FFFFFF;" onclick="const btnH = document.querySelector('.erp-tab-btn[data-tab=\'health\']'); if(btnH) btnH.click(); else window.location.href='health-records.html';"><i class="fa-solid fa-heart" style="color:#10B981;"></i> Health Record</button>
             <button type="button" class="btn-profile-action" onclick="if(window.triggerReportExport) window.triggerReportExport();"><i class="fa-solid fa-file-pdf"></i> Export PDF</button>
             <button type="button" class="btn-profile-action" id="btn-profile-change-status" title="More Options"><i class="fa-solid fa-ellipsis"></i></button>
-            <button type="button" class="btn-profile-action btn-action-primary" style="background:#10B981; border-color:#10B981;"><i class="fa-solid fa-bolt"></i> Quick Actions <i class="fa-solid fa-chevron-down" style="font-size:0.7rem; margin-left:4px;"></i></button>
+            <button type="button" class="btn-profile-action btn-action-primary" style="background:#10B981; border-color:#10B981;" onclick="const qa = document.getElementById('btn-health-check-tile'); if(qa) qa.scrollIntoView({behavior:'smooth'});"><i class="fa-solid fa-bolt"></i> Quick Actions <i class="fa-solid fa-chevron-down" style="font-size:0.7rem; margin-left:4px;"></i></button>
           </div>
         </div>
 

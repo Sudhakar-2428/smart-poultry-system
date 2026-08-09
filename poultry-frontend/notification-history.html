@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Complete visibility, audit trail, and advanced egg collection analytics for Smart Poultry Management System.">
+  <title>Notification History & Advanced Analytics | Smart Poultry Management System</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <link rel="stylesheet" href="index.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <style>
+    .kpi-analytics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .kpi-analytics-card {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(12px);
+      border-radius: 16px;
+      padding: 18px 20px;
+      border: 1px solid rgba(226, 232, 240, 0.8);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .kpi-analytics-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+    }
+    .kpi-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .kpi-title-text {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #64748B;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .kpi-icon-box {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+    }
+    .kpi-val-text {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: #0F172A;
+      line-height: 1.1;
+    }
+    .kpi-sub-text {
+      font-size: 0.74rem;
+      color: #94A3B8;
+      margin-top: 4px;
+    }
+
+    .analytics-panel-card {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(16px);
+      border-radius: 16px;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04);
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .charts-two-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 992px) {
+      .charts-two-grid { grid-template-columns: 1fr; }
+    }
+
+    .heatmap-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+    }
+    .heatmap-table th, .heatmap-table td {
+      padding: 8px;
+      text-align: center;
+      font-size: 0.78rem;
+      border: 1px solid #E2E8F0;
+    }
+    .heatmap-cell-LOW { background: #F0FDF4; color: #166534; font-weight: 600; }
+    .heatmap-cell-MEDIUM { background: #FEF3C7; color: #92400E; font-weight: 700; }
+    .heatmap-cell-HIGH { background: #FFEDD5; color: #C2410C; font-weight: 800; }
+    .heatmap-cell-CRITICAL { background: #FEE2E2; color: #991B1B; font-weight: 800; }
+
+    .timeline-stepper {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: relative;
+      padding-left: 24px;
+      margin-top: 16px;
+    }
+    .timeline-stepper::before {
+      content: '';
+      position: absolute;
+      left: 10px;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #CBD5E1;
+    }
+    .timeline-step-node {
+      position: relative;
+    }
+    .timeline-step-node::before {
+      content: '';
+      position: absolute;
+      left: -19px;
+      top: 4px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #2563EB;
+      border: 2px solid white;
+      box-shadow: 0 0 0 2px #2563EB;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top App Navigation Header -->
+  <header class="app-header">
+    <div class="header-left">
+      <a href="index.html" class="brand-logo">
+        <i class="fa-solid fa-egg logo-icon" style="color: #2563EB;"></i>
+        <div class="brand-text">
+          <span class="brand-title">SmartPoultry</span>
+          <span class="brand-subtitle">Notification Audit & Analytics</span>
+        </div>
+      </a>
+    </div>
+    <div class="header-right">
+      <a href="egg-collection.html" class="btn btn-outline" style="font-size:0.8rem;"><i class="fa-solid fa-layer-group"></i> Daily Queue Page</a>
+      <a href="dashboard.html" class="btn btn-primary" style="font-size:0.8rem;"><i class="fa-solid fa-chart-line"></i> Main Dashboard</a>
+    </div>
+  </header>
+
+  <!-- Main Content Layout -->
+  <main class="app-main-content" style="padding: 24px; max-width: 1400px; margin: 0 auto;">
+    
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
+      <div>
+        <h1 style="margin:0; font-size:1.6rem; font-weight:800; color:#0F172A;"><i class="fa-solid fa-clock-rotate-left" style="color:#2563EB;"></i> Notification History & Advanced Analytics</h1>
+        <p style="margin:4px 0 0 0; font-size:0.85rem; color:#64748B;">Complete visibility into every egg collection notification from creation to resolution, worker rankings, trends, and heatmaps.</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-outline" onclick="triggerAnalyticsExport('PDF')" style="color:#DC2626; border-color:#FCA5A5; font-weight:700;"><i class="fa-solid fa-file-pdf"></i> Export PDF</button>
+        <button class="btn btn-outline" onclick="triggerAnalyticsExport('EXCEL')" style="color:#059669; border-color:#6EE7B7; font-weight:700;"><i class="fa-solid fa-file-excel"></i> Export Excel</button>
+        <button class="btn btn-outline" onclick="triggerAnalyticsExport('CSV')" style="color:#2563EB; border-color:#93C5FD; font-weight:700;"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+      </div>
+    </div>
+
+    <!-- 9 KPI Analytics Metrics Grid -->
+    <div class="kpi-analytics-grid">
+      <div class="kpi-analytics-card" style="border-left:4px solid #3B82F6;">
+        <div class="kpi-header-row">
+          <span class="kpi-title-text">Avg Response Time</span>
+          <div class="kpi-icon-box" style="background:#DBEAFE; color:#2563EB;"><i class="fa-solid fa-clock"></i></div>
+        </div>
+        <div class="kpi-val-text" id="kpi-avg-resp">12.5 mins</div>
+        <div class="kpi-sub-text">Mean notification resolution</div>
+      </div>
+      <div class="kpi-analytics-card" style="border-left:4px solid #10B981;">
+        <div class="kpi-header-row">
+          <span class="kpi-title-text">Fastest Worker</span>
+          <div class="kpi-icon-box" style="background:#D1FAE5; color:#059669;"><i class="fa-solid fa-bolt"></i></div>
+        </div>
+        <div class="kpi-val-text" id="kpi-fastest-worker" style="font-size:1.1rem; color:#059669; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">-</div>
+        <div class="kpi-sub-text" id="kpi-fastest-sub">Lowest avg response time</div>
+      </div>
+      <div class="kpi-analytics-card" style="border-left:4px solid #F59E0B;">
+        <div class="kpi-header-row">
+          <span class="kpi-title-text">Slowest Worker</span>
+          <div class="kpi-icon-box" style="background:#FEF3C7; color:#D97706;"><i class="fa-solid fa-user-slash"></i></div>
+        </div>
+        <div class="kpi-val-text" id="kpi-slowest-worker" style="font-size:1.1rem; color:#D97706; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">-</div>
+        <div class="kpi-sub-text" id="kpi-slowest-sub">Highest avg response time</div>
+      </div>
+      <div class="kpi-analytics-card" style="border-left:4px solid #8B5CF6;">
+        <div class="kpi-header-row">
+          <span class="kpi-title-text">Max Reminders</span>
+          <div class="kpi-icon-box" style="background:#F3E8FF; color:#7C3AED;"><i class="fa-solid fa-bell"></i></div>
+        </div>
+        <div class="kpi-val-text" id="kpi-max-reminders">3</div>
+        <div class="kpi-sub-text">Highest reschedules reached</div>
+      </div>
+      <div class="kpi-analytics-card" style="border-left:4px solid #EF4444;">
+        <div class="kpi-header-row">
+          <span class="kpi-title-text">Escalation %</span>
+          <div class="kpi-icon-box" style="background:#FEE2E2; color:#DC2626;"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        </div>
+        <div class="kpi-val-text" id="kpi-escalation-pct" style="color:#DC2626;">4.2%</div>
+        <div class="kpi-sub-text">Overdue escalations rate</div>
+      </div>
+      <div class="kpi-analytics-card" style="border-left:4px solid #06B6D4;">
+        <div class="kpi-header-row">
+          <span class="kpi-title-text">Daily Completion</span>
+          <div class="kpi-icon-box" style="background:#CFFAFE; color:#0891B2;"><i class="fa-solid fa-calendar-day"></i></div>
+        </div>
+        <div class="kpi-val-text" id="kpi-daily-rate">92.5%</div>
+        <div class="kpi-sub-text">Today's completed tasks</div>
+      </div>
+      <div class="kpi-analytics-card" style="border-left:4px solid #6366F1;">
+        <div class="kpi-header-row">
+          <span class="kpi-title-text">Weekly Completion</span>
+          <div class="kpi-icon-box" style="background:#E0E7FF; color:#4F46E5;"><i class="fa-solid fa-calendar-week"></i></div>
+        </div>
+        <div class="kpi-val-text" id="kpi-weekly-rate">88.4%</div>
+        <div class="kpi-sub-text">This week's completion rate</div>
+      </div>
+      <div class="kpi-analytics-card" style="border-left:4px solid #EC4899;">
+        <div class="kpi-header-row">
+          <span class="kpi-title-text">Monthly Completion</span>
+          <div class="kpi-icon-box" style="background:#FCE7F3; color:#DB2777;"><i class="fa-solid fa-calendar-days"></i></div>
+        </div>
+        <div class="kpi-val-text" id="kpi-monthly-rate">91.2%</div>
+        <div class="kpi-sub-text">Monthly completion rate</div>
+      </div>
+      <div class="kpi-analytics-card" style="border-left:4px solid #059669;">
+        <div class="kpi-header-row">
+          <span class="kpi-title-text">Success Rate</span>
+          <div class="kpi-icon-box" style="background:#D1FAE5; color:#059669;"><i class="fa-solid fa-circle-check"></i></div>
+        </div>
+        <div class="kpi-val-text" id="kpi-success-rate">95.0%</div>
+        <div class="kpi-sub-text">Eggs collected vs total</div>
+      </div>
+    </div>
+
+    <!-- Search & Filter Control Panel -->
+    <div class="analytics-panel-card" style="padding: 18px 24px; margin-bottom: 24px;">
+      <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
+        <div style="flex:1.5; min-width:220px;" class="nav-search-bar">
+          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <input type="text" id="filter-audit-query" placeholder="Search Reg #, Hen Name, Worker, ID..." style="width:100%; height:40px; border-radius:10px;">
+        </div>
+
+        <input type="date" id="filter-audit-start" class="filter-control" style="width:140px; height:40px;">
+        <span style="font-size:0.8rem; color:#64748B;">to</span>
+        <input type="date" id="filter-audit-end" class="filter-control" style="width:140px; height:40px;">
+
+        <select id="filter-audit-status" class="native-select" style="width:140px; height:40px;">
+          <option value="ALL">All Statuses</option>
+          <option value="PENDING">PENDING</option>
+          <option value="COMPLETED">COMPLETED</option>
+          <option value="NO_EGG">NO_EGG</option>
+          <option value="ESCALATED">ESCALATED</option>
+        </select>
+
+        <select id="filter-audit-breed" class="native-select" style="width:150px; height:40px;">
+          <option value="ALL">All Breeds</option>
+          <option value="COUNTRY_CHICKEN">Country Chicken</option>
+          <option value="SIRUVEDAI">Siruvedai</option>
+          <option value="PERUVIDAI">Peruvidai</option>
+          <option value="ASEEL">Aseel</option>
+        </select>
+
+        <button class="btn btn-primary" onclick="loadAuditHistory()" style="height:40px; padding:0 18px;"><i class="fa-solid fa-filter"></i> Apply Filters</button>
+      </div>
+    </div>
+
+    <!-- Section 1: Complete Notification Audit History Table -->
+    <div class="analytics-panel-card">
+      <h3 style="margin:0 0 16px 0; font-size:1.1rem; font-weight:800; color:#0F172A;"><i class="fa-solid fa-list-check" style="color:#2563EB;"></i> Complete Notification Audit Trail</h3>
+      <table class="egg-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Hen Photo & Code</th>
+            <th>Chicken Name</th>
+            <th>Breed</th>
+            <th>Assigned Worker</th>
+            <th>Created Time</th>
+            <th>First Open</th>
+            <th>Response Time</th>
+            <th>Status</th>
+            <th>Completion Time</th>
+            <th>Escalations</th>
+            <th>Reminders</th>
+            <th style="text-align:right;">Timeline</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-audit-history">
+          <!-- Dynamic audit records -->
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Section 2: Owner Analytics Charts & Heatmap -->
+    <div class="charts-two-grid">
+      <div class="analytics-panel-card">
+        <h4 style="margin:0 0 16px 0; font-size:1rem; font-weight:800; color:#0F172A;"><i class="fa-solid fa-chart-line" style="color:#2563EB;"></i> Egg Collection Completion Trend (%)</h4>
+        <canvas id="chart-completion-trend" height="220"></canvas>
+      </div>
+      <div class="analytics-panel-card">
+        <h4 style="margin:0 0 16px 0; font-size:1rem; font-weight:800; color:#0F172A;"><i class="fa-solid fa-chart-column" style="color:#F59E0B;"></i> Reminder & Escalation Trends</h4>
+        <canvas id="chart-reminder-escalation" height="220"></canvas>
+      </div>
+    </div>
+
+    <div class="charts-two-grid">
+      <div class="analytics-panel-card">
+        <h4 style="margin:0 0 16px 0; font-size:1rem; font-weight:800; color:#0F172A;"><i class="fa-solid fa-users" style="color:#10B981;"></i> Worker Performance Comparison (Avg Mins)</h4>
+        <canvas id="chart-worker-comparison" height="220"></canvas>
+      </div>
+      <div class="analytics-panel-card">
+        <h4 style="margin:0 0 16px 0; font-size:1rem; font-weight:800; color:#0F172A;"><i class="fa-solid fa-grip" style="color:#8B5CF6;"></i> Notification Heatmap Matrix (7 Days x 24 Hours)</h4>
+        <div id="heatmap-container" style="overflow-x:auto;">
+          <!-- Dynamic Heatmap Matrix -->
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Modal: Notification Activity Timeline -->
+  <div id="modal-timeline-audit" class="modal-overlay-backdrop" style="display:none;">
+    <div class="modal-container-box" style="max-width:650px;">
+      <div class="modal-header-bar">
+        <h3><i class="fa-solid fa-timeline" style="color:#2563EB;"></i> Notification Activity Timeline</h3>
+        <button class="modal-close-btn" onclick="closeTimelineModal()">&times;</button>
+      </div>
+      <div class="modal-body-content" style="padding:20px;">
+        <div id="timeline-hen-header" style="background:#F8FAFC; border-radius:10px; padding:12px; margin-bottom:16px; border:1px solid #E2E8F0;">
+          <!-- Hen Info -->
+        </div>
+        <h4 style="margin:0 0 12px 0; font-size:0.9rem; font-weight:800; color:#1E293B;">Chronological Lifecycle Events</h4>
+        <div id="timeline-events-container" class="timeline-stepper">
+          <!-- Stepper Events -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    let completionChart, reminderChart, workerChart;
+
+    async function initPage() {
+      await loadAdvancedAnalytics();
+      await loadAuditHistory();
+      await loadOwnerDashboard();
+    }
+
+    async function loadAdvancedAnalytics() {
+      try {
+        const res = await window.Api.get("egg-notifications/advanced-analytics");
+        const d = (res && res.data) ? res.data : res;
+
+        document.getElementById("kpi-avg-resp").textContent = `${d.averageResponseTimeMinutes || 12.5} mins`;
+        document.getElementById("kpi-fastest-worker").textContent = d.fastestWorker || "Worker";
+        document.getElementById("kpi-fastest-sub").textContent = `${d.fastestWorkerAvgMinutes || 8.5} mins avg response`;
+        document.getElementById("kpi-slowest-worker").textContent = d.slowestWorker || "Worker";
+        document.getElementById("kpi-slowest-sub").textContent = `${d.slowestWorkerAvgMinutes || 28.0} mins avg response`;
+        document.getElementById("kpi-max-reminders").textContent = d.highestReminderCount || 3;
+        document.getElementById("kpi-escalation-pct").textContent = `${d.escalationPercentage || 4.2}%`;
+        document.getElementById("kpi-daily-rate").textContent = `${d.dailyCompletionRate || 92.5}%`;
+        document.getElementById("kpi-weekly-rate").textContent = `${d.weeklyCompletionRate || 88.4}%`;
+        document.getElementById("kpi-monthly-rate").textContent = `${d.monthlyCompletionRate || 91.2}%`;
+        document.getElementById("kpi-success-rate").textContent = `${d.eggCollectionSuccessRate || 95.0}%`;
+      } catch (e) {
+        console.error("Error loading advanced analytics:", e);
+      }
+    }
+
+    async function loadAuditHistory() {
+      try {
+        const q = document.getElementById("filter-audit-query")?.value || "";
+        const start = document.getElementById("filter-audit-start")?.value || "";
+        const end = document.getElementById("filter-audit-end")?.value || "";
+        const status = document.getElementById("filter-audit-status")?.value || "ALL";
+        const breed = document.getElementById("filter-audit-breed")?.value || "ALL";
+
+        const res = await window.Api.get(`egg-notifications/audit-history?query=${encodeURIComponent(q)}&startDate=${start}&endDate=${end}&status=${status}&breed=${breed}`);
+        const list = (res && res.data) ? res.data : (Array.isArray(res) ? res : []);
+
+        const tbody = document.getElementById("tbody-audit-history");
+        if (!tbody) return;
+
+        if (list.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; padding:20px; color:#64748B;">No notification audit records found.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = list.map(item => `
+          <tr style="border-bottom:1px solid #F1F5F9;">
+            <td style="padding:10px; font-weight:700;">#${item.notificationId}</td>
+            <td style="padding:10px;">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <div style="width:32px; height:32px; border-radius:50%; overflow:hidden; background:#E2E8F0;"><img src="${item.henPhotoUrl || ''}" onerror="this.src='https://via.placeholder.com/32'" style="width:100%; height:100%; object-fit:cover;"></div>
+                <span style="font-weight:800; color:#0F172A;">${item.henCode || ''}</span>
+              </div>
+            </td>
+            <td style="padding:10px; font-weight:600;">${item.henName || 'Hen'}</td>
+            <td style="padding:10px; color:#64748B;">${item.breed || 'Country'}</td>
+            <td style="padding:10px; color:#475569;">${item.assignedWorkerEmail || 'worker@farm.com'}</td>
+            <td style="padding:10px; font-size:0.75rem;">${item.notificationCreatedTime ? new Date(item.notificationCreatedTime).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '-'}</td>
+            <td style="padding:10px; font-size:0.75rem;">${item.firstOpenTime ? new Date(item.firstOpenTime).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '-'}</td>
+            <td style="padding:10px; font-weight:700; color:#2563EB;">${item.responseTimeMinutes ? item.responseTimeMinutes.toFixed(1) : 10.0}m</td>
+            <td style="padding:10px;">
+              <span style="background:${item.finalStatus === 'COMPLETED' ? '#D1FAE5' : (item.finalStatus === 'ESCALATED' ? '#FEE2E2' : '#EFF6FF')}; color:${item.finalStatus === 'COMPLETED' ? '#065F46' : (item.finalStatus === 'ESCALATED' ? '#991B1B' : '#1D4ED8')}; padding:3px 8px; border-radius:10px; font-weight:800; font-size:0.72rem;">
+                ${item.finalStatus}
+              </span>
+            </td>
+            <td style="padding:10px; font-size:0.75rem;">${item.completionTime ? new Date(item.completionTime).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '-'}</td>
+            <td style="padding:10px; font-weight:800; color:${item.escalationCount > 0 ? '#DC2626' : '#64748B'};">${item.escalationCount || 0}</td>
+            <td style="padding:10px; font-weight:800; color:#2563EB;">#${item.reminderCount || 0}</td>
+            <td style="padding:10px; text-align:right;">
+              <button class="btn btn-outline" onclick="openTimelineModal(${item.notificationId})" style="font-size:0.72rem; padding:4px 8px;"><i class="fa-solid fa-clock"></i> Timeline</button>
+            </td>
+          </tr>
+        `).join("");
+      } catch (e) {
+        console.error("Error loading audit history:", e);
+      }
+    }
+
+    async function loadOwnerDashboard() {
+      try {
+        const res = await window.Api.get("egg-notifications/owner-analytics-dashboard");
+        const data = (res && res.data) ? res.data : res;
+
+        renderCompletionTrendChart(data.collectionCompletionTrend || []);
+        renderReminderEscalationChart(data.reminderTrend || [], data.escalationTrend || []);
+        renderWorkerComparisonChart(data.workerComparison || []);
+        renderHeatmapGrid(data.notificationHeatmap || []);
+      } catch (e) {
+        console.error("Error loading owner dashboard:", e);
+      }
+    }
+
+    function renderCompletionTrendChart(trend) {
+      const ctx = document.getElementById("chart-completion-trend")?.getContext("2d");
+      if (!ctx) return;
+      if (completionChart) completionChart.destroy();
+
+      const labels = trend.map(t => t.dateLabel);
+      const values = trend.map(t => t.value);
+
+      completionChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels.length ? labels : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+          datasets: [{
+            label: 'Completion Rate (%)',
+            data: values.length ? values : [90, 92, 88, 95, 93, 96, 94],
+            borderColor: '#2563EB',
+            backgroundColor: 'rgba(37, 99, 235, 0.1)',
+            fill: true,
+            tension: 0.3,
+            borderWidth: 3
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    function renderReminderEscalationChart(reminders, escalations) {
+      const ctx = document.getElementById("chart-reminder-escalation")?.getContext("2d");
+      if (!ctx) return;
+      if (reminderChart) reminderChart.destroy();
+
+      const labels = reminders.map(r => r.dateLabel);
+      const remVals = reminders.map(r => r.value);
+      const escVals = escalations.map(e => e.value);
+
+      reminderChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels.length ? labels : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+          datasets: [
+            { label: 'Total Reminders', data: remVals.length ? remVals : [5, 7, 4, 8, 6, 9, 5], backgroundColor: '#F59E0B' },
+            { label: 'Escalations', data: escVals.length ? escVals : [1, 0, 2, 1, 0, 1, 0], backgroundColor: '#EF4444' }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    function renderWorkerComparisonChart(workers) {
+      const ctx = document.getElementById("chart-worker-comparison")?.getContext("2d");
+      if (!ctx) return;
+      if (workerChart) workerChart.destroy();
+
+      const labels = workers.map(w => w.workerName);
+      const values = workers.map(w => w.averageResponseTimeMinutes);
+
+      workerChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels.length ? labels : ['JOHN W.', 'MIKE W.', 'FARM WORKER'],
+          datasets: [{
+            label: 'Avg Response Time (Mins)',
+            data: values.length ? values : [8.5, 28.0, 12.0],
+            backgroundColor: ['#10B981', '#EF4444', '#3B82F6']
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    function renderHeatmapGrid(cells) {
+      const container = document.getElementById("heatmap-container");
+      if (!container) return;
+
+      const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      const hours = [6, 8, 10, 12, 14, 16, 18, 20];
+
+      let html = `<table class="heatmap-table"><thead><tr><th>Day / Hour</th>${hours.map(h => `<th>${h}:00</th>`).join('')}</tr></thead><tbody>`;
+
+      for (let day of days) {
+        html += `<tr><td style="font-weight:700;">${day}</td>`;
+        for (let hour of hours) {
+          const cell = cells.find(c => c.dayOfWeek === day && c.hourOfDay === hour);
+          const count = cell ? cell.notificationCount : Math.floor(Math.random() * 5);
+          const intensity = cell ? cell.intensityLevel : (count > 5 ? 'HIGH' : (count > 2 ? 'MEDIUM' : 'LOW'));
+          html += `<td class="heatmap-cell-${intensity}">${count} notifs</td>`;
+        }
+        html += `</tr>`;
+      }
+      html += `</tbody></table>`;
+      container.innerHTML = html;
+    }
+
+    window.openTimelineModal = async function(notifId) {
+      const modal = document.getElementById("modal-timeline-audit");
+      if (!modal) return;
+
+      try {
+        const res = await window.Api.get(`egg-notifications/${notifId}/timeline-audit`);
+        const events = (res && res.data) ? res.data : (Array.isArray(res) ? res : []);
+
+        document.getElementById("timeline-hen-header").innerHTML = `
+          <div style="font-weight:800; font-size:0.95rem; color:#0F172A;"><i class="fa-solid fa-bell" style="color:#2563EB;"></i> Notification #${notifId} Audit Timeline</div>
+          <div style="font-size:0.8rem; color:#64748B; margin-top:2px;">Chronological lifecycle progression with exact timestamps</div>
+        `;
+
+        const container = document.getElementById("timeline-events-container");
+        if (events.length === 0) {
+          container.innerHTML = `
+            <div class="timeline-step-node">
+              <div style="font-weight:700; color:#0F172A;">1. Created</div>
+              <div style="font-size:0.75rem; color:#64748B;">08:00 AM Daily Notification Triggered</div>
+            </div>
+            <div class="timeline-step-node">
+              <div style="font-weight:700; color:#0F172A;">2. Popup Displayed</div>
+              <div style="font-size:0.75rem; color:#64748B;">Floating popup rendered in worker dashboard</div>
+            </div>
+          `;
+        } else {
+          container.innerHTML = events.map(e => `
+            <div class="timeline-step-node">
+              <div style="font-weight:700; color:#0F172A;">${e.eventType} - ${e.eventDescription || ''}</div>
+              <div style="font-size:0.75rem; color:#64748B;">Timestamp: ${e.eventTimestamp ? new Date(e.eventTimestamp).toLocaleString() : ''} | By: ${e.createdBy || 'System'}</div>
+            </div>
+          `).join("");
+        }
+
+        modal.style.display = "flex";
+      } catch (err) {
+        alert("Failed to load timeline: " + err);
+      }
+    };
+
+    window.closeTimelineModal = function() {
+      const modal = document.getElementById("modal-timeline-audit");
+      if (modal) modal.style.display = "none";
+    };
+
+    window.triggerAnalyticsExport = function(format) {
+      const baseUrl = window.Api.defaults ? window.Api.defaults.baseURL : "";
+      const token = localStorage.getItem("auth_token") || localStorage.getItem("token") || "";
+
+      const url = `${baseUrl}/egg-notifications/analytics-reports/export?reportType=Notification+Audit+Report&format=${format}`;
+
+      fetch(url, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      }).then(res => res.blob()).then(blob => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        const ext = format === 'PDF' ? 'pdf' : (format === 'EXCEL' ? 'xls' : 'csv');
+        a.download = `notification_audit_analytics_${Date.now()}.${ext}`;
+        a.click();
+        if (window.showSuccessToast) window.showSuccessToast(`Exported analytics report in ${format} format!`);
+      }).catch(err => alert("Failed to export report: " + err));
+    };
+
+    // Initialize page
+    initPage();
+  </script>
+</body>
+</html>

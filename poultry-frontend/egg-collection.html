@@ -348,11 +348,16 @@
     <div class="egg-data-table-container">
 
       <!-- Navigation Tabs -->
-      <div class="egg-tabs-header">
-        <button class="tab-btn-item active" id="tab-btn-queue"><i class="fa-solid fa-layer-group"></i> 08:00 AM Daily Collection Queue</button>
-        <button class="tab-btn-item" id="tab-btn-hens"><i class="fa-solid fa-feather"></i> Active Laying Hens</button>
-        <button class="tab-btn-item" id="tab-btn-eggs"><i class="fa-solid fa-egg"></i> Tracked Egg List (Individual IDs)</button>
-        <button class="tab-btn-item" id="tab-btn-batches"><i class="fa-solid fa-boxes-stacked"></i> Egg Batches & History</button>
+      <div class="egg-tabs-header" style="flex-wrap: wrap; gap: 8px;">
+        <button class="tab-btn-item active" id="tab-btn-queue"><i class="fa-solid fa-layer-group"></i> 08:00 AM Queue</button>
+        <button class="tab-btn-item" id="tab-btn-escalation"><i class="fa-solid fa-triangle-exclamation" style="color:#EF4444;"></i> Escalation Dashboard</button>
+        <button class="tab-btn-item" id="tab-btn-owner-view"><i class="fa-solid fa-user-tie" style="color:#2563EB;"></i> Owner View</button>
+        <button class="tab-btn-item" id="tab-btn-worker-view"><i class="fa-solid fa-clipboard-user" style="color:#10B981;"></i> Worker View</button>
+        <button class="tab-btn-item" id="tab-btn-history"><i class="fa-solid fa-clock-rotate-left" style="color:#8B5CF6;"></i> Reminder History</button>
+        <button class="tab-btn-item" id="tab-btn-reports"><i class="fa-solid fa-file-export"></i> Reports & Export</button>
+        <button class="tab-btn-item" id="tab-btn-hens"><i class="fa-solid fa-feather"></i> Laying Hens</button>
+        <button class="tab-btn-item" id="tab-btn-eggs"><i class="fa-solid fa-egg"></i> Tracked Eggs</button>
+        <button class="tab-btn-item" id="tab-btn-batches"><i class="fa-solid fa-boxes-stacked"></i> Egg Batches</button>
       </div>
 
       <!-- Action & Filter Bar Row -->
@@ -518,6 +523,237 @@
             <!-- Dynamic Batches Data -->
           </tbody>
         </table>
+      </div>
+
+      <!-- Workspace 4: Escalation Dashboard Widget -->
+      <div id="workspace-escalation" style="display:none;">
+        <div class="kpi-cards-grid" style="margin-top: 10px;">
+          <div class="kpi-metric-card" style="border-left: 4px solid #EF4444;">
+            <div class="kpi-card-header">
+              <span class="kpi-card-title">Total Escalated Today</span>
+              <div class="kpi-card-icon" style="background:#FEE2E2; color:#DC2626;"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            </div>
+            <div class="kpi-card-value" id="esc-stat-total-today" style="color:#DC2626;">0</div>
+            <div class="kpi-card-subtext">Overdue / Unresolved tasks</div>
+          </div>
+          <div class="kpi-metric-card" style="border-left: 4px solid #F59E0B;">
+            <div class="kpi-card-header">
+              <span class="kpi-card-title">Worker with Most Escalations</span>
+              <div class="kpi-card-icon" style="background:#FEF3C7; color:#D97706;"><i class="fa-solid fa-user-gear"></i></div>
+            </div>
+            <div class="kpi-card-value" id="esc-stat-top-worker" style="font-size:1.1rem; color:#D97706; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">-</div>
+            <div class="kpi-card-subtext" id="esc-stat-top-worker-sub">Highest escalation count</div>
+          </div>
+          <div class="kpi-metric-card" style="border-left: 4px solid #3B82F6;">
+            <div class="kpi-card-header">
+              <span class="kpi-card-title">Longest Pending Notification</span>
+              <div class="kpi-card-icon" style="background:#DBEAFE; color:#2563EB;"><i class="fa-solid fa-clock"></i></div>
+            </div>
+            <div class="kpi-card-value" id="esc-stat-longest-pending" style="font-size:1.2rem; color:#1D4ED8;">0h 0m</div>
+            <div class="kpi-card-subtext" id="esc-stat-longest-hen">No pending notifications</div>
+          </div>
+          <div class="kpi-metric-card" style="border-left: 4px solid #8B5CF6;">
+            <div class="kpi-card-header">
+              <span class="kpi-card-title">Average Reminder Count</span>
+              <div class="kpi-card-icon" style="background:#F3E8FF; color:#7C3AED;"><i class="fa-solid fa-calculator"></i></div>
+            </div>
+            <div class="kpi-card-value" id="esc-stat-avg-reminders" style="color:#7C3AED;">1.0</div>
+            <div class="kpi-card-subtext">Avg reschedules per hen</div>
+          </div>
+        </div>
+
+        <div style="background: rgba(255,255,255,0.95); border:1px solid #E2E8F0; border-radius:14px; padding:20px; margin-top:20px;">
+          <h4 style="margin:0 0 16px 0; font-size:1rem; font-weight:700; color:#0F172A;"><i class="fa-solid fa-users-slash" style="color:#EF4444;"></i> Workers Escalation Breakdown</h4>
+          <table class="egg-table">
+            <thead>
+              <tr>
+                <th>Worker Name</th>
+                <th>Worker Email</th>
+                <th>Escalations Count</th>
+                <th>Status Alert</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-worker-escalations">
+              <!-- Dynamic content -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Workspace 5: Owner View -->
+      <div id="workspace-owner-view" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+          <div>
+            <h3 style="margin:0; font-size:1.2rem; font-weight:800; color:#0F172A;"><i class="fa-solid fa-user-tie" style="color:#2563EB;"></i> Primary Owner Overview Dashboard</h3>
+            <p style="margin:4px 0 0 0; font-size:0.82rem; color:#64748B;">Complete visibility into overdue responses, pending hens, reminder history, and escalations.</p>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px; margin-bottom:20px;">
+          <div style="background:white; border:1px solid #FCA5A5; border-radius:14px; padding:18px;">
+            <h4 style="margin:0 0 12px 0; font-size:0.95rem; font-weight:700; color:#991B1B;"><i class="fa-solid fa-user-clock"></i> Workers with Overdue Responses</h4>
+            <div id="container-owner-overdue-workers">
+              <!-- Overdue Workers List -->
+            </div>
+          </div>
+          <div style="background:white; border:1px solid #FDE68A; border-radius:14px; padding:18px;">
+            <h4 style="margin:0 0 12px 0; font-size:0.95rem; font-weight:700; color:#92400E;"><i class="fa-solid fa-feather"></i> Pending Hens (Awaiting Collection)</h4>
+            <div id="container-owner-pending-hens">
+              <!-- Pending Hens List -->
+            </div>
+          </div>
+        </div>
+
+        <div style="background:white; border:1px solid #E2E8F0; border-radius:14px; padding:18px; margin-bottom:20px;">
+          <h4 style="margin:0 0 12px 0; font-size:0.95rem; font-weight:700; color:#0F172A;"><i class="fa-solid fa-triangle-exclamation" style="color:#EF4444;"></i> Active Escalations Status</h4>
+          <table class="egg-table">
+            <thead>
+              <tr>
+                <th>Hen Code</th>
+                <th>Hen Name</th>
+                <th>Breed</th>
+                <th>Assigned Worker</th>
+                <th>Escalated At</th>
+                <th>Reminder Count</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-owner-escalations">
+              <!-- Active Escalations -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Workspace 6: Worker View -->
+      <div id="workspace-worker-view" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
+          <div>
+            <h3 style="margin:0; font-size:1.2rem; font-weight:800; color:#0F172A;"><i class="fa-solid fa-clipboard-user" style="color:#10B981;"></i> Worker Reminder Task Center</h3>
+            <p style="margin:4px 0 0 0; font-size:0.82rem; color:#64748B;">Track today's reminders, rescheduled upcoming reminders, missed tasks, and completed items.</p>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-outline active" id="wsub-btn-today" onclick="switchWorkerSubTab('today')" style="font-size:0.8rem; padding:6px 12px;"><i class="fa-solid fa-calendar-day"></i> Today (<span id="wcnt-today">0</span>)</button>
+            <button class="btn btn-outline" id="wsub-btn-upcoming" onclick="switchWorkerSubTab('upcoming')" style="font-size:0.8rem; padding:6px 12px;"><i class="fa-solid fa-clock"></i> Upcoming (<span id="wcnt-upcoming">0</span>)</button>
+            <button class="btn btn-outline" id="wsub-btn-missed" onclick="switchWorkerSubTab('missed')" style="font-size:0.8rem; padding:6px 12px;"><i class="fa-solid fa-triangle-exclamation" style="color:#EF4444;"></i> Missed (<span id="wcnt-missed">0</span>)</button>
+            <button class="btn btn-outline" id="wsub-btn-completed" onclick="switchWorkerSubTab('completed')" style="font-size:0.8rem; padding:6px 12px;"><i class="fa-solid fa-circle-check" style="color:#10B981;"></i> Completed (<span id="wcnt-completed">0</span>)</button>
+          </div>
+        </div>
+
+        <table class="egg-table">
+          <thead>
+            <tr>
+              <th>Photo</th>
+              <th>Hen Code</th>
+              <th>Hen Name</th>
+              <th>Breed</th>
+              <th>Notification Date</th>
+              <th>Reminder Count</th>
+              <th>Status</th>
+              <th style="text-align:right;">Action</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-worker-tasks">
+            <!-- Dynamic Worker Tasks -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Workspace 7: Reminder History -->
+      <div id="workspace-history" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
+          <div>
+            <h3 style="margin:0; font-size:1.2rem; font-weight:800; color:#0F172A;"><i class="fa-solid fa-clock-rotate-left" style="color:#8B5CF6;"></i> Complete Reminder History Audit Log</h3>
+            <p style="margin:4px 0 0 0; font-size:0.82rem; color:#64748B;">Audit trail of all reminder creations, rescheduling choices, count progression, and resolutions.</p>
+          </div>
+          <div style="display:flex; gap:10px; align-items:center;">
+            <input type="date" id="hist-start-date" class="filter-control" style="width:140px; height:38px;">
+            <span style="font-size:0.8rem; color:#64748B;">to</span>
+            <input type="date" id="hist-end-date" class="filter-control" style="width:140px; height:38px;">
+            <button class="btn btn-primary" onclick="loadReminderHistory()" style="height:38px; font-size:0.8rem;"><i class="fa-solid fa-filter"></i> Filter</button>
+          </div>
+        </div>
+
+        <table class="egg-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Hen Code</th>
+              <th>Hen Name</th>
+              <th>Worker</th>
+              <th>Original Time</th>
+              <th>Reminder Time</th>
+              <th>Count</th>
+              <th>Duration</th>
+              <th>Status</th>
+              <th>Remarks</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-reminder-history">
+            <!-- Dynamic History Records -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Workspace 8: Escalation & Reminder Reports -->
+      <div id="workspace-reports" style="display:none;">
+        <div style="background: white; border:1px solid #E2E8F0; border-radius:16px; padding:24px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:16px;">
+            <div>
+              <h3 style="margin:0; font-size:1.2rem; font-weight:800; color:#0F172A;"><i class="fa-solid fa-file-export" style="color:#2563EB;"></i> Reminder & Escalation Report Generator</h3>
+              <p style="margin:4px 0 0 0; font-size:0.82rem; color:#64748B;">Generate detailed reports and export in PDF, Excel (.xlsx), or CSV format.</p>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button class="btn btn-outline" onclick="triggerReportExport('PDF')" style="font-weight:700; color:#DC2626; border-color:#FCA5A5;"><i class="fa-solid fa-file-pdf"></i> Export PDF</button>
+              <button class="btn btn-outline" onclick="triggerReportExport('EXCEL')" style="font-weight:700; color:#059669; border-color:#6EE7B7;"><i class="fa-solid fa-file-excel"></i> Export Excel</button>
+              <button class="btn btn-outline" onclick="triggerReportExport('CSV')" style="font-weight:700; color:#2563EB; border-color:#93C5FD;"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:16px; margin-bottom:20px; flex-wrap:wrap; background:#F8FAFC; padding:16px; border-radius:12px; border:1px solid #E2E8F0;">
+            <div style="flex:1; min-width:200px;">
+              <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:6px;">Report Type</label>
+              <select id="rpt-type-select" class="native-select" style="width:100%; height:40px;">
+                <option value="Reminder History Report">Reminder History Report</option>
+                <option value="Escalation Report">Escalation Report</option>
+                <option value="Worker Reminder Report">Worker Reminder Report</option>
+                <option value="Pending Reminder Report">Pending Reminder Report</option>
+              </select>
+            </div>
+            <div style="flex:1; min-width:140px;">
+              <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:6px;">Start Date</label>
+              <input type="date" id="rpt-start-date" class="filter-control" style="width:100%; height:40px;">
+            </div>
+            <div style="flex:1; min-width:140px;">
+              <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:6px;">End Date</label>
+              <input type="date" id="rpt-end-date" class="filter-control" style="width:100%; height:40px;">
+            </div>
+            <div style="display:flex; align-items:flex-end;">
+              <button class="btn btn-primary" onclick="loadReportPreview()" style="height:40px; padding:0 20px;"><i class="fa-solid fa-rotate"></i> Generate Preview</button>
+            </div>
+          </div>
+
+          <div id="report-preview-container">
+            <h4 style="margin:0 0 12px 0; font-size:0.95rem; font-weight:700; color:#1E293B;">Report Preview Data</h4>
+            <table class="egg-table">
+              <thead>
+                <tr>
+                  <th>Hen Code</th>
+                  <th>Hen Name</th>
+                  <th>Worker</th>
+                  <th>Reminder Time</th>
+                  <th>Count</th>
+                  <th>Duration</th>
+                  <th>Status</th>
+                  <th>Remarks</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-report-preview">
+                <!-- Preview Data -->
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
     </div>
@@ -1352,26 +1588,286 @@
 
     // Workspace Tab Switching
     const tabBtnQueue = document.getElementById("tab-btn-queue");
+    const tabBtnEscalation = document.getElementById("tab-btn-escalation");
+    const tabBtnOwnerView = document.getElementById("tab-btn-owner-view");
+    const tabBtnWorkerView = document.getElementById("tab-btn-worker-view");
+    const tabBtnHistory = document.getElementById("tab-btn-history");
+    const tabBtnReports = document.getElementById("tab-btn-reports");
     const tabBtnHens = document.getElementById("tab-btn-hens");
     const tabBtnEggs = document.getElementById("tab-btn-eggs");
     const tabBtnBatches = document.getElementById("tab-btn-batches");
 
     const wsQueue = document.getElementById("workspace-queue");
+    const wsEscalation = document.getElementById("workspace-escalation");
+    const wsOwnerView = document.getElementById("workspace-owner-view");
+    const wsWorkerView = document.getElementById("workspace-worker-view");
+    const wsHistory = document.getElementById("workspace-history");
+    const wsReports = document.getElementById("workspace-reports");
     const wsHens = document.getElementById("workspace-hens");
     const wsEggs = document.getElementById("workspace-eggs");
     const wsBatches = document.getElementById("workspace-batches");
 
+    const allTabs = [tabBtnQueue, tabBtnEscalation, tabBtnOwnerView, tabBtnWorkerView, tabBtnHistory, tabBtnReports, tabBtnHens, tabBtnEggs, tabBtnBatches];
+    const allWorkspaces = [wsQueue, wsEscalation, wsOwnerView, wsWorkerView, wsHistory, wsReports, wsHens, wsEggs, wsBatches];
+
     function switchWorkspaceTab(activeTab, activeWs) {
-      [tabBtnQueue, tabBtnHens, tabBtnEggs, tabBtnBatches].forEach(t => t?.classList.remove("active"));
-      [wsQueue, wsHens, wsEggs, wsBatches].forEach(w => { if (w) w.style.display = "none"; });
+      allTabs.forEach(t => t?.classList.remove("active"));
+      allWorkspaces.forEach(w => { if (w) w.style.display = "none"; });
       activeTab?.classList.add("active");
       if (activeWs) activeWs.style.display = "block";
     }
 
-    tabBtnQueue?.addEventListener("click", () => switchWorkspaceTab(tabBtnQueue, wsQueue));
+    tabBtnQueue?.addEventListener("click", () => { switchWorkspaceTab(tabBtnQueue, wsQueue); loadQueueData(); });
+    tabBtnEscalation?.addEventListener("click", () => { switchWorkspaceTab(tabBtnEscalation, wsEscalation); loadEscalationDashboard(); });
+    tabBtnOwnerView?.addEventListener("click", () => { switchWorkspaceTab(tabBtnOwnerView, wsOwnerView); loadOwnerView(); });
+    tabBtnWorkerView?.addEventListener("click", () => { switchWorkspaceTab(tabBtnWorkerView, wsWorkerView); loadWorkerView(); });
+    tabBtnHistory?.addEventListener("click", () => { switchWorkspaceTab(tabBtnHistory, wsHistory); loadReminderHistory(); });
+    tabBtnReports?.addEventListener("click", () => { switchWorkspaceTab(tabBtnReports, wsReports); loadReportPreview(); });
     tabBtnHens?.addEventListener("click", () => switchWorkspaceTab(tabBtnHens, wsHens));
     tabBtnEggs?.addEventListener("click", () => switchWorkspaceTab(tabBtnEggs, wsEggs));
     tabBtnBatches?.addEventListener("click", () => switchWorkspaceTab(tabBtnBatches, wsBatches));
+
+    // Data Loaders for Escalation, Owner, Worker, History & Reports
+    async function loadEscalationDashboard() {
+      try {
+        const res = await window.Api.get("egg-notifications/escalation-dashboard");
+        const data = (res && res.data) ? res.data : res;
+        document.getElementById("esc-stat-total-today").textContent = data.totalEscalatedToday || 0;
+        
+        const topWorker = data.workersWithMostEscalations && data.workersWithMostEscalations.length > 0 ? data.workersWithMostEscalations[0] : null;
+        document.getElementById("esc-stat-top-worker").textContent = topWorker ? topWorker.workerName : "None";
+        document.getElementById("esc-stat-top-worker-sub").textContent = topWorker ? `${topWorker.escalationCount} Escalations (${topWorker.workerEmail})` : "No escalations today";
+
+        document.getElementById("esc-stat-longest-pending").textContent = data.longestPendingDuration || "0h 0m";
+        document.getElementById("esc-stat-longest-hen").textContent = data.longestPendingNotification ? `Hen: ${data.longestPendingNotification.henCode}` : "No pending tasks";
+        document.getElementById("esc-stat-avg-reminders").textContent = data.averageReminderCount || 1.0;
+
+        const tbody = document.getElementById("tbody-worker-escalations");
+        if (tbody) {
+          const list = data.workersWithMostEscalations || [];
+          if (list.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:16px; color:#64748B;">No worker escalations recorded today.</td></tr>`;
+          } else {
+            tbody.innerHTML = list.map(w => `
+              <tr>
+                <td style="font-weight:700;">${w.workerName || 'Worker'}</td>
+                <td style="color:#64748B;">${w.workerEmail || '-'}</td>
+                <td style="font-weight:800; color:#DC2626;">${w.escalationCount} Escalations</td>
+                <td><span style="background:#FEE2E2; color:#991B1B; padding:3px 10px; border-radius:10px; font-weight:700; font-size:0.75rem;">HIGH ALERT</span></td>
+              </tr>
+            `).join("");
+          }
+        }
+      } catch (e) {
+        console.error("Error loading escalation dashboard:", e);
+      }
+    }
+
+    async function loadOwnerView() {
+      try {
+        const res = await window.Api.get("egg-notifications/owner-view");
+        const data = (res && res.data) ? res.data : res;
+
+        const cOverdue = document.getElementById("container-owner-overdue-workers");
+        if (cOverdue) {
+          const workers = data.workersWithOverdueResponses || [];
+          if (workers.length === 0) {
+            cOverdue.innerHTML = `<p style="color:#059669; font-weight:600; margin:0;"><i class="fa-solid fa-circle-check"></i> All workers responded on time! No overdue tasks.</p>`;
+          } else {
+            cOverdue.innerHTML = workers.map(w => `
+              <div style="background:#FFF5F5; border:1px solid #FECDD3; border-radius:10px; padding:10px; margin-bottom:8px;">
+                <div style="display:flex; justify-content:space-between; font-weight:700; color:#991B1B; font-size:0.85rem;">
+                  <span><i class="fa-solid fa-user"></i> ${w.workerName}</span>
+                  <span>${w.overdueCount} Overdue</span>
+                </div>
+                <div style="font-size:0.75rem; color:#7F1D1D; margin-top:4px;">${w.workerEmail}</div>
+              </div>
+            `).join("");
+          }
+        }
+
+        const cPending = document.getElementById("container-owner-pending-hens");
+        if (cPending) {
+          const hens = data.pendingHens || [];
+          if (hens.length === 0) {
+            cPending.innerHTML = `<p style="color:#059669; font-weight:600; margin:0;"><i class="fa-solid fa-circle-check"></i> No pending hens today!</p>`;
+          } else {
+            cPending.innerHTML = hens.map(h => `
+              <div style="background:#FFFBEB; border:1px solid #FDE68A; border-radius:10px; padding:10px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                  <div style="font-weight:700; color:#92400E; font-size:0.85rem;">${h.henName || 'Hen ' + h.henCode} (${h.henCode})</div>
+                  <div style="font-size:0.75rem; color:#B45309;">Reminders Sent: ${h.reminderCount || 0}</div>
+                </div>
+                <span style="background:#FEF3C7; color:#92400E; padding:3px 8px; border-radius:8px; font-weight:800; font-size:0.75rem;">${h.status}</span>
+              </div>
+            `).join("");
+          }
+        }
+
+        const tbodyEsc = document.getElementById("tbody-owner-escalations");
+        if (tbodyEsc) {
+          const escList = data.escalationStatus || [];
+          if (escList.length === 0) {
+            tbodyEsc.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:16px; color:#64748B;">No active escalations.</td></tr>`;
+          } else {
+            tbodyEsc.innerHTML = escList.map(item => `
+              <tr>
+                <td style="font-weight:800;">${item.henCode}</td>
+                <td>${item.henName || 'Hen'}</td>
+                <td>${item.breed || 'Country'}</td>
+                <td>${item.assignedWorkerEmail || 'worker@farm.com'}</td>
+                <td style="color:#DC2626; font-weight:700;">${item.createdAt ? new Date(item.createdAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : 'Today'}</td>
+                <td style="font-weight:800;">${item.reminderCount || 0}</td>
+                <td><span style="background:#FEE2E2; color:#991B1B; padding:3px 10px; border-radius:12px; font-weight:800; font-size:0.75rem;">ESCALATED</span></td>
+              </tr>
+            `).join("");
+          }
+        }
+      } catch (e) {
+        console.error("Error loading owner view:", e);
+      }
+    }
+
+    let currentWorkerSubTab = 'today';
+    window.switchWorkerSubTab = function(sub) {
+      currentWorkerSubTab = sub;
+      ['today', 'upcoming', 'missed', 'completed'].forEach(s => {
+        const btn = document.getElementById(`wsub-btn-${s}`);
+        if (btn) {
+          if (s === sub) btn.classList.add("active");
+          else btn.classList.remove("active");
+        }
+      });
+      loadWorkerView();
+    };
+
+    async function loadWorkerView() {
+      try {
+        const res = await window.Api.get("egg-notifications/worker-view");
+        const data = (res && res.data) ? res.data : res;
+
+        document.getElementById("wcnt-today").textContent = data.totalToday || 0;
+        document.getElementById("wcnt-upcoming").textContent = data.totalUpcoming || 0;
+        document.getElementById("wcnt-missed").textContent = data.totalMissed || 0;
+        document.getElementById("wcnt-completed").textContent = data.totalCompleted || 0;
+
+        let items = [];
+        if (currentWorkerSubTab === 'today') items = data.todaysReminders || [];
+        else if (currentWorkerSubTab === 'upcoming') items = data.upcomingReminders || [];
+        else if (currentWorkerSubTab === 'missed') items = data.missedReminders || [];
+        else if (currentWorkerSubTab === 'completed') items = data.completedReminders || [];
+
+        const tbody = document.getElementById("tbody-worker-tasks");
+        if (tbody) {
+          if (items.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:20px; color:#64748B;">No tasks found for ${currentWorkerSubTab}.</td></tr>`;
+          } else {
+            tbody.innerHTML = items.map(item => `
+              <tr>
+                <td><div style="width:36px; height:36px; border-radius:50%; overflow:hidden; background:#E2E8F0;"><img src="${item.photoUrl || ''}" onerror="this.src='https://via.placeholder.com/36'" style="width:100%; height:100%; object-fit:cover;"></div></td>
+                <td style="font-weight:800;">${item.henCode}</td>
+                <td>${item.henName || 'Hen'}</td>
+                <td>${item.breed || 'Country'}</td>
+                <td>${item.notificationDate || ''}</td>
+                <td style="font-weight:800; color:#2563EB;">${item.reminderCount || 0}</td>
+                <td><span style="background:#EFF6FF; color:#1D4ED8; padding:3px 10px; border-radius:10px; font-size:0.75rem; font-weight:800;">${item.status}</span></td>
+                <td style="text-align:right;">
+                  ${item.status === 'COMPLETED' ? '<span style="color:#059669; font-weight:700;"><i class="fa-solid fa-check"></i> Done</span>' : `<button class="btn btn-primary" onclick="handleQueueCollect(${item.id})" style="font-size:0.75rem; padding:4px 8px;">Action</button>`}
+                </td>
+              </tr>
+            `).join("");
+          }
+        }
+      } catch (e) {
+        console.error("Error loading worker view:", e);
+      }
+    }
+
+    window.loadReminderHistory = async function() {
+      try {
+        const start = document.getElementById("hist-start-date")?.value || "";
+        const end = document.getElementById("hist-end-date")?.value || "";
+        const res = await window.Api.get(`egg-notifications/history?startDate=${start}&endDate=${end}`);
+        const list = (res && res.data) ? res.data : (Array.isArray(res) ? res : []);
+
+        const tbody = document.getElementById("tbody-reminder-history");
+        if (tbody) {
+          if (list.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:20px; color:#64748B;">No reminder history logs found.</td></tr>`;
+          } else {
+            tbody.innerHTML = list.map(r => `
+              <tr>
+                <td>#${r.id}</td>
+                <td style="font-weight:800;">${r.henCode || ''}</td>
+                <td>${r.henName || 'Hen'}</td>
+                <td style="color:#475569;">${r.workerEmail || 'worker@farm.com'}</td>
+                <td style="font-size:0.75rem;">${r.originalNotificationTime ? new Date(r.originalNotificationTime).toLocaleString() : ''}</td>
+                <td style="font-size:0.75rem;">${r.reminderTime ? new Date(r.reminderTime).toLocaleString() : '-'}</td>
+                <td style="font-weight:800; color:#2563EB;">#${r.reminderCount || 1}</td>
+                <td>${r.selectedDuration || 'N/A'}</td>
+                <td><span style="background:${r.reminderStatus === 'ESCALATED' ? '#FEE2E2' : '#F1F5F9'}; color:${r.reminderStatus === 'ESCALATED' ? '#991B1B' : '#0F172A'}; padding:3px 8px; border-radius:8px; font-weight:800; font-size:0.75rem;">${r.reminderStatus}</span></td>
+                <td style="font-size:0.78rem; color:#64748B;">${r.remarks || ''}</td>
+              </tr>
+            `).join("");
+          }
+        }
+      } catch (e) {
+        console.error("Error loading reminder history:", e);
+      }
+    };
+
+    window.loadReportPreview = async function() {
+      try {
+        const type = document.getElementById("rpt-type-select")?.value || "Reminder History Report";
+        const start = document.getElementById("rpt-start-date")?.value || "";
+        const end = document.getElementById("rpt-end-date")?.value || "";
+
+        const res = await window.Api.get(`egg-notifications/history?startDate=${start}&endDate=${end}`);
+        const list = (res && res.data) ? res.data : (Array.isArray(res) ? res : []);
+
+        const tbody = document.getElementById("tbody-report-preview");
+        if (tbody) {
+          tbody.innerHTML = list.slice(0, 20).map(r => `
+            <tr>
+              <td style="font-weight:800;">${r.henCode || ''}</td>
+              <td>${r.henName || 'Hen'}</td>
+              <td>${r.workerEmail || 'worker@farm.com'}</td>
+              <td style="font-size:0.75rem;">${r.reminderTime ? new Date(r.reminderTime).toLocaleString() : '-'}</td>
+              <td style="font-weight:800;">${r.reminderCount || 1}</td>
+              <td>${r.selectedDuration || 'N/A'}</td>
+              <td><span style="font-weight:700; font-size:0.75rem;">${r.reminderStatus}</span></td>
+              <td style="font-size:0.78rem; color:#64748B;">${r.remarks || ''}</td>
+            </tr>
+          `).join("");
+        }
+      } catch (e) {
+        console.error("Error loading report preview:", e);
+      }
+    };
+
+    window.triggerReportExport = function(format) {
+      const type = document.getElementById("rpt-type-select")?.value || "Reminder History Report";
+      const start = document.getElementById("rpt-start-date")?.value || "";
+      const end = document.getElementById("rpt-end-date")?.value || "";
+
+      const baseUrl = window.Api.defaults ? window.Api.defaults.baseURL : "";
+      const token = localStorage.getItem("auth_token") || localStorage.getItem("token") || "";
+
+      const url = `${baseUrl}/egg-notifications/reports/export?reportType=${encodeURIComponent(type)}&format=${format}&startDate=${start}&endDate=${end}`;
+
+      fetch(url, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      }).then(res => res.blob()).then(blob => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        const ext = format === 'PDF' ? 'pdf' : (format === 'EXCEL' ? 'xls' : 'csv');
+        a.download = `reminder_report_${Date.now()}.${ext}`;
+        a.click();
+        if (window.showSuccessToast) window.showSuccessToast(`Report exported in ${format} format!`);
+      }).catch(err => alert("Failed to export report: " + err));
+    };
 
     let queueData = [];
 

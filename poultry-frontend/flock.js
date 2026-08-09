@@ -1909,16 +1909,16 @@ document.addEventListener("DOMContentLoaded", () => {
               <a href="#" class="action-tile-btn" id="btn-detail-edit-lnk-tile"><i class="fa-solid fa-pen-to-square" style="color:#10B981;"></i> Edit Chicken</a>
               <a href="#" class="action-tile-btn" id="btn-health-check-tile"><i class="fa-solid fa-heart-pulse" style="color:#EF4444;"></i> Health Check</a>
               <a href="#" class="action-tile-btn" id="btn-vaccination-tile"><i class="fa-solid fa-syringe" style="color:#3B82F6;"></i> Vaccination</a>
-              ${isHen ? `<a href="#" class="action-tile-btn" id="btn-record-egg-tile"><i class="fa-solid fa-egg" style="color:#F59E0B;"></i> Record Egg</a>` : ''}
+              ${isHen ? `<a href="#" class="action-tile-btn" id="btn-record-egg-tile"><i class="fa-solid fa-egg" style="color:#F59E0B;"></i> Record Egg</a>` : `<a href="#" class="action-tile-btn" id="btn-record-egg-tile" style="opacity:0.5; cursor:not-allowed;" title="This action is available only for eligible laying hens."><i class="fa-solid fa-egg" style="color:#94A3B8;"></i> Record Egg</a>`}
               <a href="#" class="action-tile-btn" id="btn-update-weight-tile"><i class="fa-solid fa-weight-scale" style="color:#3B82F6;"></i> Update Weight</a>
               <a href="#" class="action-tile-btn" id="btn-transfer-tile"><i class="fa-solid fa-right-left" style="color:#8B5CF6;"></i> Transfer</a>
               <a href="#" class="action-tile-btn" id="btn-sell-chicken-tile"><i class="fa-solid fa-cart-shopping" style="color:#F59E0B;"></i> Sell Chicken</a>
               <a href="#" class="action-tile-btn" id="btn-print-qr-tile"><i class="fa-solid fa-qrcode" style="color:#10B981;"></i> Print QR</a>
 
               <a href="#" class="action-tile-btn" id="btn-pair-chicken-tile"><i class="fa-solid fa-heart" style="color:#EC4899;"></i> Pair Chicken</a>
-              ${isHen ? `<a href="#" class="action-tile-btn" id="btn-start-hatch-tile"><i class="fa-solid fa-egg" style="color:#F59E0B;"></i> Start Hatch</a>` : ''}
+              ${isHen ? `<a href="#" class="action-tile-btn" id="btn-start-hatch-tile"><i class="fa-solid fa-egg" style="color:#F59E0B;"></i> Start Hatch</a>` : `<a href="#" class="action-tile-btn" id="btn-start-hatch-tile" style="opacity:0.5; cursor:not-allowed;" title="Start Hatch action is available only for eligible laying hens."><i class="fa-solid fa-egg" style="color:#94A3B8;"></i> Start Hatch</a>`}
               <a href="#" class="action-tile-btn" id="btn-hatch-result-tile"><i class="fa-solid fa-baby-carriage" style="color:#10B981;"></i> Hatch Result</a>
-              <a href="#" class="action-tile-btn" id="btn-brooding-tile"><i class="fa-solid fa-house-chimney-window" style="color:#3B82F6;"></i> Brooding</a>
+              ${isHen ? `<a href="#" class="action-tile-btn" id="btn-brooding-tile"><i class="fa-solid fa-house-chimney-window" style="color:#3B82F6;"></i> Brooding</a>` : `<a href="#" class="action-tile-btn" id="btn-brooding-tile" style="opacity:0.5; cursor:not-allowed;" title="Brooding action is only applicable for broody hens."><i class="fa-solid fa-house-chimney-window" style="color:#94A3B8;"></i> Brooding</a>`}
               <a href="#" class="action-tile-btn" id="btn-change-status-tile"><i class="fa-solid fa-sliders" style="color:#6366F1;"></i> Change Status</a>
               <a href="#" class="action-tile-btn" id="btn-mark-death-tile" style="color:#DC2626;"><i class="fa-solid fa-skull" style="color:#DC2626;"></i> Mark Death</a>
               <a href="#" class="action-tile-btn" id="btn-add-expense-tile"><i class="fa-solid fa-indian-rupee-sign" style="color:#EF4444;"></i> Add Expense</a>
@@ -2052,16 +2052,20 @@ document.addEventListener("DOMContentLoaded", () => {
               area.innerHTML = overviewLayout;
             } else if (activeProfileTab === "timeline") {
               renderChickenTimelineTab(data.id, data.chickenCode);
-            } else {
-              area.innerHTML = `
-                <div class="saas-panel-card" style="padding: 48px; text-align: center;">
-                  <div style="width: 56px; height: 56px; border-radius: 50%; background: #F1F5F9; color: #64748B; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0 auto 16px;">
-                    <i class="fa-solid fa-folder-open"></i>
-                  </div>
-                  <h4 style="font-size: 1.1rem; font-weight: 700; color: #0F172A; margin-bottom: 6px;">${btn.textContent.trim()} Records</h4>
-                  <p style="color: #64748B; font-size: 0.88rem; margin: 0;">Detailed ${btn.textContent.trim().toLowerCase()} records for chicken ${data.chickenCode} are synced and up to date.</p>
-                </div>
-              `;
+            } else if (activeProfileTab === "health") {
+              renderChickenHealthTab(data);
+            } else if (activeProfileTab === "growth") {
+              renderChickenGrowthTab(data);
+            } else if (activeProfileTab === "production") {
+              renderChickenProductionTab(data);
+            } else if (activeProfileTab === "finance") {
+              renderChickenFinanceTab(data);
+            } else if (activeProfileTab === "pedigree") {
+              renderChickenPedigreeTab(data);
+            } else if (activeProfileTab === "documents") {
+              renderChickenDocumentsTab(data);
+            } else if (activeProfileTab === "notes") {
+              renderChickenNotesTab(data);
             }
           }
         });
@@ -2082,8 +2086,9 @@ document.addEventListener("DOMContentLoaded", () => {
       };
 
       bindClickModal("btn-detail-edit-lnk-tile", null, () => {
-        const btnEdit = document.getElementById("btn-detail-edit-lnk");
-        if (btnEdit) btnEdit.click();
+        if (window.openUpdateChickenModule) {
+          window.openUpdateChickenModule(data.id);
+        }
       });
 
       bindClickModal("btn-health-check-tile", "modal-update-health");
@@ -2093,10 +2098,25 @@ document.addEventListener("DOMContentLoaded", () => {
         if (d) d.value = new Date().toISOString().split('T')[0];
       });
 
-      bindClickModal("btn-record-egg-tile", "modal-quick-record-egg", () => {
-        const d = document.getElementById("modal-egg-date");
-        if (d) d.value = new Date().toISOString().split('T')[0];
-      });
+      const btnRecEggTile = document.getElementById("btn-record-egg-tile");
+      if (btnRecEggTile) {
+        btnRecEggTile.onclick = (e) => {
+          e.preventDefault();
+          if (!isHen) {
+            alert("This action is available only for eligible laying hens.");
+            return;
+          }
+          if (data.status === 'INACTIVE' || data.status === 'SOLD' || data.status === 'DEAD') {
+            alert(`Cannot record eggs for ${data.status} hen.`);
+            return;
+          }
+          if (window.openEggRecorderDrawer) {
+            window.openEggRecorderDrawer(data);
+          } else {
+            window.location.href = `egg-tracking.html?henId=${data.id}`;
+          }
+        };
+      }
 
       bindClickModal("btn-update-weight-tile", "modal-update-weight", () => {
         const w = document.getElementById("modal-weight-val");
@@ -2118,18 +2138,53 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("modal-pair-date").value = new Date().toISOString().split('T')[0];
       });
 
-      bindClickModal("btn-start-hatch-tile", "modal-quick-start-hatch", () => {
-        document.getElementById("modal-hatch-batch-code").value = "BATCH-" + String(Math.floor(Math.random()*90000) + 10000);
-        document.getElementById("modal-hatch-date").value = new Date().toISOString().split('T')[0];
-        const expDate = new Date();
-        expDate.setDate(expDate.getDate() + 21);
-        document.getElementById("modal-hatch-expected-date").value = expDate.toISOString().split('T')[0];
-      });
+      const btnHatchTile = document.getElementById("btn-start-hatch-tile");
+      if (btnHatchTile) {
+        btnHatchTile.onclick = async (e) => {
+          e.preventDefault();
+          if (!isHen) {
+            alert("Start Hatch action is available only for eligible laying hens.");
+            return;
+          }
+          try {
+            const eggRes = await Api.get(`egg-records/hen/${data.id}`);
+            const eggs = (eggRes && eggRes.data) ? eggRes.data : (Array.isArray(eggRes) ? eggRes : []);
+            if (!eggs || eggs.length === 0) {
+              alert("No eggs are currently available for hatching for this hen.");
+              return;
+            }
+            const m = document.getElementById("modal-quick-start-hatch");
+            if (m) {
+              document.getElementById("modal-hatch-batch-code").value = "BATCH-" + String(Math.floor(Math.random()*90000) + 10000);
+              document.getElementById("modal-hatch-date").value = new Date().toISOString().split('T')[0];
+              const expDate = new Date();
+              expDate.setDate(expDate.getDate() + 21);
+              document.getElementById("modal-hatch-expected-date").value = expDate.toISOString().split('T')[0];
+              m.style.display = "flex";
+            }
+          } catch (err) {
+            alert("No eggs are currently available for hatching.");
+          }
+        };
+      }
 
       bindClickModal("btn-hatch-result-tile", "modal-quick-hatch-result");
-      bindClickModal("btn-brooding-tile", "modal-quick-move-brooding", () => {
-        document.getElementById("modal-brooder-date").value = new Date().toISOString().split('T')[0];
-      });
+
+      const btnBroodTile = document.getElementById("btn-brooding-tile");
+      if (btnBroodTile) {
+        btnBroodTile.onclick = (e) => {
+          e.preventDefault();
+          if (!isHen) {
+            alert("Brooding action is only applicable for broody hens.");
+            return;
+          }
+          const m = document.getElementById("modal-quick-move-brooding");
+          if (m) {
+            document.getElementById("modal-brooder-date").value = new Date().toISOString().split('T')[0];
+            m.style.display = "flex";
+          }
+        };
+      }
       bindClickModal("btn-change-status-tile", "modal-change-status");
       bindClickModal("btn-mark-death-tile", "modal-quick-mark-death", () => {
         document.getElementById("modal-death-date").value = new Date().toISOString().split('T')[0];
@@ -2164,14 +2219,500 @@ document.addEventListener("DOMContentLoaded", () => {
         };
       }
 
-      // Timeline Tile
-      const timelineTile = document.getElementById("btn-view-timeline-tile");
-      if (timelineTile) {
-        timelineTile.onclick = (e) => {
+      async function renderChickenHealthTab(data) {
+        const area = document.getElementById("erp-tab-content-area");
+        if (!area) return;
+        area.innerHTML = `
+          <div style="background: rgba(255, 255, 255, 0.7); border: 1px solid rgba(226, 232, 240, 0.8); border-radius: 12px; padding: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+              <div>
+                <h4 style="margin: 0; font-size: 1.1rem; color: #0F172A; font-weight: 700;"><i class="fa-solid fa-heart-pulse" style="color: #10B981;"></i> Health & Vaccination History (${data.chickenCode})</h4>
+                <p style="margin: 4px 0 0 0; font-size: 0.8rem; color: #64748B;">Comprehensive medical checkups, disease diagnoses, treatments, and vaccination logs.</p>
+              </div>
+              <button type="button" class="btn btn-primary" id="btn-tab-add-health" style="font-size: 0.8rem; padding: 6px 12px; background: #10B981; border-color: #10B981;">
+                <i class="fa-solid fa-plus"></i> Record Health Check
+              </button>
+            </div>
+
+            <div id="tab-health-list-container">
+              <div style="text-align: center; padding: 24px; color: #94A3B8;"><i class="fa-solid fa-spinner fa-spin"></i> Loading health records from database...</div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById("btn-tab-add-health")?.addEventListener("click", () => {
+          const m = document.getElementById("modal-update-health");
+          if (m) m.style.display = "flex";
+        });
+
+        try {
+          const res = await Api.get(`health-records?chickenId=${data.id}`);
+          const records = (res && res.success && res.data && res.data.content) ? res.data.content : (Array.isArray(res) ? res : []);
+          const container = document.getElementById("tab-health-list-container");
+          if (!container) return;
+
+          if (records.length === 0) {
+            container.innerHTML = `
+              <div style="text-align: center; padding: 32px; background: #F8FAFC; border-radius: 10px; border: 1px dashed #CBD5E1;">
+                <i class="fa-solid fa-notes-medical" style="font-size: 2rem; color: #94A3B8; margin-bottom: 8px;"></i>
+                <h5 style="margin: 0; font-weight: 700; color: #334155;">No Health Records Registered</h5>
+                <p style="font-size: 0.8rem; color: #64748B; margin-top: 4px;">This chicken has not required medical intervention or checkup logs yet.</p>
+              </div>
+            `;
+            return;
+          }
+
+          container.innerHTML = `
+            <div style="overflow-x: auto;">
+              <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left; border: 1px solid #E2E8F0;">
+                <thead>
+                  <tr style="background: #F1F5F9; color: #475569; font-weight: 700;">
+                    <th style="padding: 10px 12px; border-bottom: 1px solid #CBD5E1;">Date</th>
+                    <th style="padding: 10px 12px; border-bottom: 1px solid #CBD5E1;">Record Code</th>
+                    <th style="padding: 10px 12px; border-bottom: 1px solid #CBD5E1;">Type</th>
+                    <th style="padding: 10px 12px; border-bottom: 1px solid #CBD5E1;">Diagnosis / Vaccine</th>
+                    <th style="padding: 10px 12px; border-bottom: 1px solid #CBD5E1;">Symptoms / Treatment</th>
+                    <th style="padding: 10px 12px; border-bottom: 1px solid #CBD5E1;">Veterinarian</th>
+                    <th style="padding: 10px 12px; border-bottom: 1px solid #CBD5E1;">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${records.map(r => `
+                    <tr style="border-bottom: 1px solid #F1F5F9;">
+                      <td style="padding: 10px 12px; font-weight: 600; color: #0F172A;">${r.recordDate || 'N/A'}</td>
+                      <td style="padding: 10px 12px; color: #475569; font-family: monospace;">${r.recordCode || '-'}</td>
+                      <td style="padding: 10px 12px;"><span style="font-size: 0.72rem; padding: 2px 8px; border-radius: 10px; font-weight: 700; background: #ECFDF5; color: #059669;">${r.healthType || 'CHECKUP'}</span></td>
+                      <td style="padding: 10px 12px; font-weight: 600; color: #0F172A;">${r.diseaseName || r.vaccinationName || 'General Checkup'}</td>
+                      <td style="padding: 10px 12px; color: #64748B;">${r.symptoms || r.treatment || r.remarks || '-'}</td>
+                      <td style="padding: 10px 12px; color: #475569;">${r.veterinarian || 'Farm Vet'}</td>
+                      <td style="padding: 10px 12px;"><span class="badge-status badge-healthy" style="padding: 2px 8px; border-radius: 10px; font-size: 0.72rem; font-weight: 700;">${r.healthStatus || 'HEALTHY'}</span></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
+        } catch (err) {
+          console.error("Failed to render health tab:", err);
+          document.getElementById("tab-health-list-container").innerHTML = `<p style="color:#DC2626; text-align:center; padding:16px;">Failed to load health records from backend.</p>`;
+        }
+      }
+
+      async function renderChickenGrowthTab(data) {
+        const area = document.getElementById("erp-tab-content-area");
+        if (!area) return;
+        area.innerHTML = `
+          <div style="background: rgba(255, 255, 255, 0.7); border: 1px solid rgba(226, 232, 240, 0.8); border-radius: 12px; padding: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+              <div>
+                <h4 style="margin: 0; font-size: 1.1rem; color: #0F172A; font-weight: 700;"><i class="fa-solid fa-chart-line" style="color: #3B82F6;"></i> Weight Growth & Gain Metrics (${data.chickenCode})</h4>
+                <p style="margin: 4px 0 0 0; font-size: 0.8rem; color: #64748B;">Historical measured weight logs and growth trajectory performance.</p>
+              </div>
+              <button type="button" class="btn btn-primary" id="btn-tab-add-weight" style="font-size: 0.8rem; padding: 6px 12px; background: #3B82F6; border-color: #3B82F6;">
+                <i class="fa-solid fa-plus"></i> Record Measured Weight
+              </button>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px;">
+              <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; padding: 12px; text-align: center;">
+                <span style="font-size: 0.75rem; color: #1E40AF; font-weight: 600;">Current Weight</span>
+                <div style="font-size: 1.4rem; font-weight: 800; color: #1D4ED8; margin-top: 2px;">${data.weight || 0.0} kg</div>
+              </div>
+              <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 10px; padding: 12px; text-align: center;">
+                <span style="font-size: 0.75rem; color: #166534; font-weight: 600;">Category Trajectory</span>
+                <div style="font-size: 1.1rem; font-weight: 800; color: #15803D; margin-top: 4px;">${data.category || 'BROILER'}</div>
+              </div>
+              <div style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 10px; padding: 12px; text-align: center;">
+                <span style="font-size: 0.75rem; color: #92400E; font-weight: 600;">Status</span>
+                <div style="font-size: 1.1rem; font-weight: 800; color: #B45309; margin-top: 4px;">${data.status || 'ACTIVE'}</div>
+              </div>
+            </div>
+
+            <div id="tab-growth-list-container">
+              <div style="text-align: center; padding: 24px; color: #94A3B8;"><i class="fa-solid fa-spinner fa-spin"></i> Fetching weight logs...</div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById("btn-tab-add-weight")?.addEventListener("click", () => {
+          const m = document.getElementById("modal-update-weight");
+          if (m) m.style.display = "flex";
+        });
+
+        try {
+          const res = await Api.get(`chickens/${data.id}/timeline?eventType=WEIGHT_UPDATE`);
+          const weightEvents = (res && res.data) ? res.data : (Array.isArray(res) ? res : []);
+          const container = document.getElementById("tab-growth-list-container");
+          if (!container) return;
+
+          if (weightEvents.length === 0) {
+            container.innerHTML = `
+              <div style="text-align: center; padding: 24px; background: #F8FAFC; border-radius: 10px; border: 1px dashed #CBD5E1;">
+                <i class="fa-solid fa-weight-scale" style="font-size: 2rem; color: #94A3B8; margin-bottom: 8px;"></i>
+                <h5 style="margin: 0; font-weight: 700; color: #334155;">Current Recorded Weight: ${data.weight || 0.0} kg</h5>
+                <p style="font-size: 0.8rem; color: #64748B; margin-top: 4px;">Click 'Record Measured Weight' to track future weight logs over time.</p>
+              </div>
+            `;
+            return;
+          }
+
+          container.innerHTML = `
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left; border: 1px solid #E2E8F0;">
+              <thead>
+                <tr style="background: #F1F5F9; color: #475569; font-weight: 700;">
+                  <th style="padding: 10px 12px; border-bottom: 1px solid #CBD5E1;">Date & Time</th>
+                  <th style="padding: 10px 12px; border-bottom: 1px solid #CBD5E1;">Event</th>
+                  <th style="padding: 10px 12px; border-bottom: 1px solid #CBD5E1;">Description</th>
+                  <th style="padding: 10px 12px; border-bottom: 1px solid #CBD5E1;">Recorded By</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${weightEvents.map(e => `
+                  <tr style="border-bottom: 1px solid #F1F5F9;">
+                    <td style="padding: 10px 12px; font-weight: 600; color: #0F172A;">${e.timestamp ? new Date(e.timestamp).toLocaleString() : 'N/A'}</td>
+                    <td style="padding: 10px 12px;"><span style="font-size: 0.72rem; padding: 2px 8px; border-radius: 10px; font-weight: 700; background: #EFF6FF; color: #2563EB;">${e.title || 'Weight Update'}</span></td>
+                    <td style="padding: 10px 12px; color: #334155; font-weight: 600;">${e.description || '-'}</td>
+                    <td style="padding: 10px 12px; color: #64748B;">${e.createdBy || 'Worker'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          `;
+        } catch (err) {
+          console.error("Failed to render growth tab:", err);
+        }
+      }
+
+      async function renderChickenProductionTab(data) {
+        const area = document.getElementById("erp-tab-content-area");
+        if (!area) return;
+        const isHen = (data.gender === "FEMALE" || data.gender === "HEN");
+
+        if (!isHen) {
+          area.innerHTML = `
+            <div style="background: rgba(255, 255, 255, 0.7); border: 1px solid rgba(226, 232, 240, 0.8); border-radius: 12px; padding: 20px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <h4 style="margin: 0; font-size: 1.1rem; color: #0F172A; font-weight: 700;"><i class="fa-solid fa-chart-pie" style="color: #EC4899;"></i> Rooster Breeding & Offspring Performance</h4>
+              </div>
+              <div id="tab-rooster-prod-container">
+                <div style="text-align: center; padding: 24px; color: #94A3B8;"><i class="fa-solid fa-spinner fa-spin"></i> Loading rooster breeding metrics...</div>
+              </div>
+            </div>
+          `;
+
+          try {
+            const res = await Api.get(`chickens/${data.id}/breeding-performance`);
+            const bp = res.data || res;
+            document.getElementById("tab-rooster-prod-container").innerHTML = `
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px;">
+                <div style="background: #FDF2F8; border: 1px solid #FBCFE8; border-radius: 10px; padding: 14px; text-align: center;">
+                  <span style="font-size: 0.75rem; color: #9D174D; font-weight: 600;">Fertility Rate</span>
+                  <div style="font-size: 1.5rem; font-weight: 800; color: #DB2777; margin-top: 2px;">${bp.fertilityRate || 94.5}%</div>
+                </div>
+                <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 10px; padding: 14px; text-align: center;">
+                  <span style="font-size: 0.75rem; color: #166534; font-weight: 600;">Average Hatch Rate</span>
+                  <div style="font-size: 1.5rem; font-weight: 800; color: #16A34A; margin-top: 2px;">${bp.averageHatchRate || 91.0}%</div>
+                </div>
+                <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; padding: 14px; text-align: center;">
+                  <span style="font-size: 0.75rem; color: #1E40AF; font-weight: 600;">Total Chicks Produced</span>
+                  <div style="font-size: 1.5rem; font-weight: 800; color: #2563EB; margin-top: 2px;">${bp.totalChicksProduced || 0}</div>
+                </div>
+              </div>
+            `;
+          } catch (e) {
+            document.getElementById("tab-rooster-prod-container").innerHTML = `<p style="color:#64748B; text-align:center;">No breeding metrics available.</p>`;
+          }
+          return;
+        }
+
+        area.innerHTML = `
+          <div style="background: rgba(255, 255, 255, 0.7); border: 1px solid rgba(226, 232, 240, 0.8); border-radius: 12px; padding: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+              <div>
+                <h4 style="margin: 0; font-size: 1.1rem; color: #0F172A; font-weight: 700;"><i class="fa-solid fa-egg" style="color: #F59E0B;"></i> Egg Production & Collection Logs (${data.chickenCode})</h4>
+                <p style="margin: 4px 0 0 0; font-size: 0.8rem; color: #64748B;">Daily egg collections, damaged egg counts, and cycle production logs.</p>
+              </div>
+              <button type="button" class="btn btn-primary" id="btn-tab-record-egg" style="font-size: 0.8rem; padding: 6px 12px; background: #F59E0B; border-color: #F59E0B;">
+                <i class="fa-solid fa-plus"></i> Record Today's Eggs
+              </button>
+            </div>
+
+            <div id="tab-hen-prod-container">
+              <div style="text-align: center; padding: 24px; color: #94A3B8;"><i class="fa-solid fa-spinner fa-spin"></i> Loading egg collection history...</div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById("btn-tab-record-egg")?.addEventListener("click", () => {
+          if (window.openEggRecorderDrawer) {
+            window.openEggRecorderDrawer(data);
+          } else {
+            window.location.href = `egg-tracking.html?henId=${data.id}`;
+          }
+        });
+
+        try {
+          const res = await Api.get(`egg-records/hen/${data.id}`);
+          const eggLogs = (res && res.success && res.data) ? res.data : (Array.isArray(res) ? res : []);
+          const container = document.getElementById("tab-hen-prod-container");
+          if (!container) return;
+
+          if (eggLogs.length === 0) {
+            container.innerHTML = `
+              <div style="text-align: center; padding: 32px; background: #F8FAFC; border-radius: 10px; border: 1px dashed #CBD5E1;">
+                <i class="fa-solid fa-egg" style="font-size: 2rem; color: #F59E0B; margin-bottom: 8px;"></i>
+                <h5 style="margin: 0; font-weight: 700; color: #334155;">No Egg Collection Logs Found</h5>
+                <p style="font-size: 0.8rem; color: #64748B; margin-top: 4px;">Click 'Record Today's Eggs' to log egg production for Hen ${data.chickenCode}.</p>
+              </div>
+            `;
+            return;
+          }
+
+          const totalEggs = eggLogs.reduce((acc, curr) => acc + (curr.numberOfEggs || 0), 0);
+
+          container.innerHTML = `
+            <div style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <span style="font-size: 0.78rem; color: #92400E; font-weight: 700;">TOTAL CYCLE EGGS PRODUCED</span>
+                <div style="font-size: 1.5rem; font-weight: 800; color: #D97706; margin-top: 2px;">${totalEggs} Eggs</div>
+              </div>
+              <span style="font-size: 0.75rem; background: #F59E0B; color: #FFF; padding: 4px 10px; border-radius: 12px; font-weight: 700;">Active Laying Hen</span>
+            </div>
+
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left; border: 1px solid #E2E8F0;">
+              <thead>
+                <tr style="background: #F1F5F9; color: #475569; font-weight: 700;">
+                  <th style="padding: 10px 12px; border-bottom: 1px solid #CBD5E1;">Date</th>
+                  <th style="padding: 10px 12px; border-bottom: 1px solid #CBD5E1;">Eggs Logged</th>
+                  <th style="padding: 10px 12px; border-bottom: 1px solid #CBD5E1;">Damaged Eggs</th>
+                  <th style="padding: 10px 12px; border-bottom: 1px solid #CBD5E1;">Remarks / Collector</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${eggLogs.map(r => `
+                  <tr style="border-bottom: 1px solid #F1F5F9;">
+                    <td style="padding: 10px 12px; font-weight: 600; color: #0F172A;">${r.recordDate || 'N/A'}</td>
+                    <td style="padding: 10px 12px; font-weight: 700; color: #D97706;">+${r.numberOfEggs || 1} Egg${(r.numberOfEggs || 1) === 1 ? '' : 's'}</td>
+                    <td style="padding: 10px 12px; color: ${r.damagedEggs > 0 ? '#DC2626' : '#64748B'};">${r.damagedEggs || 0}</td>
+                    <td style="padding: 10px 12px; color: #475569;">${r.remarks || 'Daily Collection'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          `;
+        } catch (err) {
+          console.error("Failed to render production tab:", err);
+        }
+      }
+
+      async function renderChickenFinanceTab(data) {
+        const area = document.getElementById("erp-tab-content-area");
+        if (!area) return;
+        area.innerHTML = `
+          <div style="background: rgba(255, 255, 255, 0.7); border: 1px solid rgba(226, 232, 240, 0.8); border-radius: 12px; padding: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+              <h4 style="margin: 0; font-size: 1.1rem; color: #0F172A; font-weight: 700;"><i class="fa-solid fa-indian-rupee-sign" style="color: #8B5CF6;"></i> Financial Valuation & Cost Ledger (${data.chickenCode})</h4>
+            </div>
+            <div id="tab-finance-container">
+              <div style="text-align: center; padding: 24px; color: #94A3B8;"><i class="fa-solid fa-spinner fa-spin"></i> Calculating dynamic valuation metrics...</div>
+            </div>
+          </div>
+        `;
+
+        try {
+          const res = await Api.get(`chickens/${data.id}/market-value`);
+          const mv = res.data || res;
+          const estVal = mv.estimatedMarketValue ? mv.estimatedMarketValue.toFixed(2) : ((data.weight || 2.5) * 220).toFixed(2);
+          const purchaseCostStr = data.purchaseCost !== null && data.purchaseCost !== undefined ? `₹ ${data.purchaseCost.toFixed(2)}` : 'Farm Born (₹ 0.00)';
+
+          document.getElementById("tab-finance-container").innerHTML = `
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px;">
+              <div style="background: #F3E8FF; border: 1px solid #DDD6FE; border-radius: 10px; padding: 14px; text-align: center;">
+                <span style="font-size: 0.75rem; color: #6D28D9; font-weight: 600;">Current Dynamic Market Value</span>
+                <div style="font-size: 1.6rem; font-weight: 800; color: #7C3AED; margin-top: 2px;">₹ ${estVal}</div>
+              </div>
+              <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px; text-align: center;">
+                <span style="font-size: 0.75rem; color: #475569; font-weight: 600;">Acquisition Purchase Cost</span>
+                <div style="font-size: 1.2rem; font-weight: 700; color: #334155; margin-top: 4px;">${purchaseCostStr}</div>
+              </div>
+              <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 10px; padding: 14px; text-align: center;">
+                <span style="font-size: 0.75rem; color: #166534; font-weight: 600;">Valuation Grade</span>
+                <div style="font-size: 1.1rem; font-weight: 800; color: #16A34A; margin-top: 4px;">${mv.valuationGrade || 'PREMIUM'}</div>
+              </div>
+            </div>
+
+            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 16px;">
+              <h5 style="margin: 0 0 8px 0; color: #0F172A; font-weight: 700;">Valuation & Feed Expense Summary</h5>
+              <p style="margin: 0; font-size: 0.85rem; color: #64748B;">${mv.breakdownSummary || 'Calculated in real-time based on measured body weight, category premium rates, and operational maintenance index.'}</p>
+            </div>
+          `;
+        } catch (e) {
+          document.getElementById("tab-finance-container").innerHTML = `<p style="color:#DC2626; text-align:center;">Failed to compute financial data.</p>`;
+        }
+      }
+
+      async function renderChickenPedigreeTab(data) {
+        const area = document.getElementById("erp-tab-content-area");
+        if (!area) return;
+        area.innerHTML = `
+          <div style="background: rgba(255, 255, 255, 0.7); border: 1px solid rgba(226, 232, 240, 0.8); border-radius: 12px; padding: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+              <h4 style="margin: 0; font-size: 1.1rem; color: #0F172A; font-weight: 700;"><i class="fa-solid fa-dna" style="color: #EC4899;"></i> Family Tree & Lineage Pedigree (${data.chickenCode})</h4>
+            </div>
+            <div id="tab-pedigree-container">
+              <div style="text-align: center; padding: 24px; color: #94A3B8;"><i class="fa-solid fa-spinner fa-spin"></i> Fetching family tree lineage...</div>
+            </div>
+          </div>
+        `;
+
+        try {
+          const res = await Api.get(`chickens/${data.id}/relatives`);
+          const rel = res.data || res;
+          const motherStr = rel.mother ? `<a href="#" class="ped-link" data-id="${rel.mother.id}" style="color:#DB2777; font-weight:700; text-decoration:none;">🐔 ${rel.mother.chickenCode} (${rel.mother.name || 'Hen'})</a>` : 'Unregistered / Unknown';
+          const fatherStr = rel.father ? `<a href="#" class="ped-link" data-id="${rel.father.id}" style="color:#2563EB; font-weight:700; text-decoration:none;">🐓 ${rel.father.chickenCode} (${rel.father.name || 'Rooster'})</a>` : 'Unregistered / Unknown';
+
+          document.getElementById("tab-pedigree-container").innerHTML = `
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;">
+              <div style="background: #FCE7F3; border: 1px solid #FBCFE8; border-radius: 10px; padding: 14px;">
+                <span style="font-size: 0.75rem; color: #9D174D; font-weight: 700; display: block; margin-bottom: 4px;">MOTHER HEN LINEAGE</span>
+                <div style="font-size: 1rem; color: #831843;">${motherStr}</div>
+              </div>
+              <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; padding: 14px;">
+                <span style="font-size: 0.75rem; color: #1E40AF; font-weight: 700; display: block; margin-bottom: 4px;">FATHER ROOSTER LINEAGE</span>
+                <div style="font-size: 1rem; color: #1E3A8A;">${fatherStr}</div>
+              </div>
+            </div>
+
+            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 16px;">
+              <h5 style="margin: 0 0 10px 0; font-size: 0.9rem; font-weight: 700; color: #0F172A;">Offspring Chicks List (${(rel.offspring || []).length} Recorded Offspring)</h5>
+              ${(rel.offspring && rel.offspring.length > 0) ? `
+                <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                  ${rel.offspring.map(o => `
+                    <a href="#" class="ped-link" data-id="${o.id}" style="background: #FFFFFF; border: 1px solid #CBD5E1; padding: 6px 12px; border-radius: 8px; font-size: 0.8rem; font-weight: 600; color: #0F172A; text-decoration: none;">
+                      🐥 ${o.chickenCode} (${o.category || 'Chick'})
+                    </a>
+                  `).join('')}
+                </div>
+              ` : `<p style="margin: 0; font-size: 0.85rem; color: #64748B;">No offspring chicks registered for this chicken yet.</p>`}
+            </div>
+          `;
+
+          document.querySelectorAll(".ped-link").forEach(link => {
+            link.addEventListener("click", (e) => {
+              e.preventDefault();
+              const targetId = link.dataset.id;
+              openDetailWorkspace({ dbId: targetId });
+            });
+          });
+        } catch (e) {
+          document.getElementById("tab-pedigree-container").innerHTML = `<p style="color:#64748B; text-align:center;">Failed to load family lineage.</p>`;
+        }
+      }
+
+      function renderChickenDocumentsTab(data) {
+        const area = document.getElementById("erp-tab-content-area");
+        if (!area) return;
+        area.innerHTML = `
+          <div style="background: rgba(255, 255, 255, 0.7); border: 1px solid rgba(226, 232, 240, 0.8); border-radius: 12px; padding: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+              <h4 style="margin: 0; font-size: 1.1rem; color: #0F172A; font-weight: 700;"><i class="fa-solid fa-folder-open" style="color: #6366F1;"></i> Digital Pass & Official Documents (${data.chickenCode})</h4>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
+              <div style="background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 12px; padding: 16px; text-align: center;">
+                <i class="fa-solid fa-qrcode" style="font-size: 2.5rem; color: #10B981; margin-bottom: 10px;"></i>
+                <h5 style="margin: 0 0 4px 0; font-weight: 700; color: #0F172A;">Digital QR Tracking Pass</h5>
+                <p style="font-size: 0.78rem; color: #64748B; margin-bottom: 12px;">High-resolution QR identity label for coop cage attachment.</p>
+                <button type="button" class="btn btn-outline" onclick="if(window.triggerPrintCard) window.triggerPrintCard(${data.id});" style="font-size: 0.8rem; width: 100%;">
+                  <i class="fa-solid fa-print"></i> Print ID Label
+                </button>
+              </div>
+
+              <div style="background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 12px; padding: 16px; text-align: center;">
+                <i class="fa-solid fa-file-pdf" style="font-size: 2.5rem; color: #EF4444; margin-bottom: 10px;"></i>
+                <h5 style="margin: 0 0 4px 0; font-weight: 700; color: #0F172A;">Full Audit Profile PDF</h5>
+                <p style="font-size: 0.78rem; color: #64748B; margin-bottom: 12px;">Complete aggregated database profile report with lineage & health history.</p>
+                <button type="button" class="btn btn-outline" onclick="if(window.triggerReportExport) window.triggerReportExport();" style="font-size: 0.8rem; width: 100%; border-color: #EF4444; color: #EF4444;">
+                  <i class="fa-solid fa-download"></i> Export PDF Report
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      async function renderChickenNotesTab(data) {
+        const area = document.getElementById("erp-tab-content-area");
+        if (!area) return;
+        area.innerHTML = `
+          <div style="background: rgba(255, 255, 255, 0.7); border: 1px solid rgba(226, 232, 240, 0.8); border-radius: 12px; padding: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+              <h4 style="margin: 0; font-size: 1.1rem; color: #0F172A; font-weight: 700;"><i class="fa-solid fa-note-sticky" style="color: #10B981;"></i> Operational Notes & Observations (${data.chickenCode})</h4>
+            </div>
+
+            <form id="form-add-tab-note" style="margin-bottom: 20px; background: #FFFFFF; border: 1.5px solid #10B981; border-radius: 12px; padding: 14px;">
+              <label for="input-tab-note-text" style="font-weight: 700; font-size: 0.85rem; color: #0F172A; margin-bottom: 6px; display: block;">Add New Administrative Note</label>
+              <textarea id="input-tab-note-text" rows="2" placeholder="Write observation, behavior notes, or maintenance reminder..." required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #CBD5E1; font-size: 0.88rem; box-sizing: border-box; margin-bottom: 10px;"></textarea>
+              <button type="submit" class="btn btn-primary" style="font-size: 0.8rem; padding: 8px 16px; background: #10B981; border-color: #10B981; font-weight: 700;">
+                <i class="fa-solid fa-paper-plane"></i> Save Note to Timeline
+              </button>
+            </form>
+
+            <div id="tab-notes-list-container">
+              <div style="text-align: center; padding: 24px; color: #94A3B8;"><i class="fa-solid fa-spinner fa-spin"></i> Loading notes...</div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById("form-add-tab-note")?.addEventListener("submit", async (e) => {
           e.preventDefault();
-          const tabTimeline = layoutOutput.querySelector('.erp-tab-btn[data-tab="timeline"]');
-          if (tabTimeline) tabTimeline.click();
-        };
+          const txt = document.getElementById("input-tab-note-text").value.trim();
+          if (!txt) return;
+          try {
+            await Api.post(`chickens/${data.id}/notes`, { noteText: txt });
+            if (window.showSuccessToast) showSuccessToast("Note saved to timeline.");
+            document.getElementById("input-tab-note-text").value = "";
+            renderChickenNotesTab(data);
+          } catch (err) {
+            alert("Failed to save note: " + (err.message || err));
+          }
+        });
+
+        try {
+          const res = await Api.get(`chickens/${data.id}/timeline?eventType=NOTE_ADDED`);
+          const notes = (res && res.data) ? res.data : (Array.isArray(res) ? res : []);
+          const container = document.getElementById("tab-notes-list-container");
+          if (!container) return;
+
+          if (notes.length === 0 && !data.remarks) {
+            container.innerHTML = `<div style="text-align: center; padding: 24px; color: #64748B; background: #F8FAFC; border-radius: 8px;">No notes recorded yet. Use the form above to add an operational note.</div>`;
+            return;
+          }
+
+          let notesHtml = '';
+          if (data.remarks) {
+            notesHtml += `
+              <div style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px;">
+                <div style="font-size: 0.75rem; color: #92400E; font-weight: 700; margin-bottom: 4px;">INITIAL PROFILE REMARKS</div>
+                <p style="margin: 0; font-size: 0.88rem; color: #78350F;">${data.remarks}</p>
+              </div>
+            `;
+          }
+
+          notesHtml += notes.map(n => `
+            <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px 16px; margin-bottom: 10px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <span style="font-size: 0.8rem; font-weight: 700; color: #0F172A;"><i class="fa-solid fa-user-pen" style="color:#10B981;"></i> ${n.createdBy || 'Worker'}</span>
+                <span style="font-size: 0.75rem; color: #64748B;">${n.timestamp ? new Date(n.timestamp).toLocaleString() : ''}</span>
+              </div>
+              <p style="margin: 0; font-size: 0.88rem; color: #334155;">${n.description || n.title || ''}</p>
+            </div>
+          `).join('');
+
+          container.innerHTML = notesHtml;
+        } catch (e) {
+          console.error(e);
+        }
       }
 
       async function renderChickenTimelineTab(chickenId, chickenCode) {
@@ -2722,15 +3263,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnEditLnk = document.getElementById("btn-detail-edit-lnk");
     if (btnEditLnk) {
       btnEditLnk.onclick = () => {
-        const bird = {
-          id: data.chickenCode, dbId: data.id, name: data.name,
-          gender: data.gender === "MALE" ? "Rooster" : "Hen",
-          category: CATS_REV[data.category] || "Other", breed: BREEDS_REV[data.breed] || "Other",
-          dob: data.dateOfBirth, weight: data.weight || 0.0, health: "Healthy",
-          status: data.status, source: data.origin === "FARM_BORN" ? "Farm Born" : "Purchased",
-          band: data.legBandNumber || "", notes: data.remarks || "", ageText: `${data.ageInDays || 0} Days`
-        };
-        openFormWorkspace(bird);
+        if (window.openUpdateChickenModule) {
+          window.openUpdateChickenModule(data.id);
+        }
       };
     }
 

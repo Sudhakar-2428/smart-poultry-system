@@ -964,7 +964,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const daysPaired = pair.daysSincePairing !== undefined ? pair.daysSincePairing : Math.max(0, Math.floor((new Date() - new Date(pair.startDate)) / (1000*60*60*24)));
         const expectedEggDate = pair.expectedEggLayingDate || new Date(new Date(pair.startDate).getTime() + 3*24*60*60*1000).toISOString().split('T')[0];
         
-        let isReady = pair.status === "READY_FOR_EGG_LAYING" || (daysPaired >= 3 && pair.status === "WAITING");
+        let isReady = pair.status === "READY_FOR_EGG_LAYING" || (daysPaired >= 3 && pair.status !== "TRANSFERRED" && pair.status !== "ARCHIVED" && pair.status !== "COMPLETED");
         
         let badgeHtml = `<span class="status-badge-pill badge-waiting"><i class="fa-solid fa-hourglass-start"></i> Waiting (${daysPaired}/3 Days)</span>`;
         if (isReady && pair.status !== "TRANSFERRED") {
