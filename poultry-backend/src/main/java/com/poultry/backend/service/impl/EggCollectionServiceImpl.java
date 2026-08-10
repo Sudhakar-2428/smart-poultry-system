@@ -148,6 +148,12 @@ public class EggCollectionServiceImpl implements EggCollectionService {
 
         List<BatchSummaryResponse> batchHistory = getHenBatchHistory(henId);
         int totalEggs = batchHistory.stream().mapToInt(b -> b.getTotalEggs() != null ? b.getTotalEggs() : 0).sum();
+        int brokenEggs = batchHistory.stream().mapToInt(b -> b.getBrokenEggs() != null ? b.getBrokenEggs() : 0).sum();
+        int healthyEggs = Math.max(0, totalEggs - brokenEggs);
+
+        LocalDate lastEggCollectionDate = eggRecordRepository.findTopByHenIdOrderByRecordDateDesc(henId)
+                .map(com.poultry.backend.entity.EggRecord::getRecordDate)
+                .orElse(activeCol != null ? activeCol.getEggLayingStartedDate() : null);
 
         Chicken male = activeCol != null ? activeCol.getMaleChicken() : null;
 
@@ -164,8 +170,11 @@ public class EggCollectionServiceImpl implements EggCollectionService {
                 .roosterName(male != null ? male.getName() : null)
                 .pairingDate(activeCol != null ? activeCol.getPairingDate() : null)
                 .eggLayingStartedDate(activeCol != null ? activeCol.getEggLayingStartedDate() : null)
+                .lastEggCollectionDate(lastEggCollectionDate)
                 .currentBatchNumber(activeCol != null ? activeCol.getCurrentBatchNumber() : (batchHistory.size()))
                 .totalEggs(totalEggs)
+                .healthyEggs(healthyEggs)
+                .brokenEggs(brokenEggs)
                 .batchHistory(batchHistory)
                 .build();
     }

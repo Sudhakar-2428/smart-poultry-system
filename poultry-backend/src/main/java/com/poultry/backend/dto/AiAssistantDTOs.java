@@ -17,6 +17,8 @@ public class AiAssistantDTOs {
     public static class AiQueryRequest {
         @NotBlank(message = "Prompt question is required")
         private String prompt;
+        private String conversationId;
+        private String sessionId;
     }
 
     @Data
@@ -27,8 +29,13 @@ public class AiAssistantDTOs {
         private String question;
         private String answer;
         private String category;
+        private String intent;
+        private String resolvedHenCode;
         private List<String> relatedLinks;
+        private List<String> suggestedQuestions;
         private List<AiRecommendationDTO> recommendations;
+        private Boolean actionRequired;
+        private String actionConfirmationPrompt;
     }
 
     @Data

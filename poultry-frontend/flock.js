@@ -2071,6 +2071,333 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       });
 
+      // Delegated Quick Action Tile Click Handler (Failsafe across tab switches & DOM renders)
+      layoutOutput.onclick = (e) => {
+        const tile = e.target.closest(".action-tile-btn");
+        if (!tile) return;
+        const tileId = tile.id;
+        if (!tileId) return;
+
+        if (tileId === "btn-detail-edit-lnk-tile") {
+          e.preventDefault();
+          if (window.openUpdateChickenModule) window.openUpdateChickenModule(data.id);
+        } else if (tileId === "btn-health-check-tile") {
+          e.preventDefault();
+          const m = document.getElementById("modal-update-health");
+          if (m) m.style.display = "flex";
+        } else if (tileId === "btn-vaccination-tile") {
+          e.preventDefault();
+          const d = document.getElementById("modal-vac-date");
+          if (d) d.value = new Date().toISOString().split('T')[0];
+          const m = document.getElementById("modal-quick-vaccination");
+          if (m) m.style.display = "flex";
+        } else if (tileId === "btn-record-egg-tile") {
+          e.preventDefault();
+          if (!isHen) { alert("This action is available only for eligible laying hens."); return; }
+          if (data.status === 'INACTIVE' || data.status === 'SOLD' || data.status === 'DEAD') { alert(`Cannot record eggs for ${data.status} hen.`); return; }
+          if (window.openEggRecorderDrawer) window.openEggRecorderDrawer(data);
+          else window.location.href = `egg-tracking.html?henId=${data.id}`;
+        } else if (tileId === "btn-update-weight-tile") {
+          e.preventDefault();
+          const w = document.getElementById("modal-weight-input");
+          if (w) w.value = data.weight || 2.5;
+          const d = document.getElementById("modal-weight-date");
+          if (d) d.value = new Date().toISOString().split('T')[0];
+          const m = document.getElementById("modal-update-weight");
+          if (m) m.style.display = "flex";
+        } else if (tileId === "btn-transfer-tile") {
+          e.preventDefault();
+          const d = document.getElementById("modal-transfer-date");
+          if (d) d.value = new Date().toISOString().split('T')[0];
+          const m = document.getElementById("modal-quick-transfer");
+          if (m) m.style.display = "flex";
+        } else if (tileId === "btn-sell-chicken-tile") {
+          e.preventDefault();
+          const d = document.getElementById("modal-sell-date");
+          if (d) d.value = new Date().toISOString().split('T')[0];
+          const p = document.getElementById("modal-sell-price");
+          if (p) p.value = ((data.weight || 2.5) * 200).toFixed(2);
+          const m = document.getElementById("modal-quick-sell");
+          if (m) m.style.display = "flex";
+        } else if (tileId === "btn-print-qr-tile" || tileId === "btn-pvc-id-card-tile") {
+          e.preventDefault();
+          const m = document.getElementById("modal-print-card");
+          if (m) {
+            document.getElementById("print-chicken-id").textContent = data.chickenCode;
+            document.getElementById("print-category").textContent = data.category || 'N/A';
+            document.getElementById("print-breed").textContent = data.breed || 'N/A';
+            document.getElementById("print-gender").textContent = data.gender || 'N/A';
+            document.getElementById("print-dob").textContent = data.dateOfBirth || '-';
+            document.getElementById("print-status").textContent = data.status || 'Active';
+            document.getElementById("print-gen-date").textContent = new Date().toLocaleDateString();
+            if (window.drawQRCodeOnCanvas) {
+              window.drawQRCodeOnCanvas("canvas-print-qrcode", `Chicken ID: ${data.chickenCode} | Breed: ${data.breed} | Gender: ${data.gender}`);
+            }
+            m.style.display = "flex";
+          }
+        } else if (tileId === "btn-pair-chicken-tile") {
+          e.preventDefault();
+          const roosterInput = document.getElementById("modal-pair-rooster-id");
+          const henInput = document.getElementById("modal-pair-hen-id");
+          if (data.gender === "MALE") {
+            if (roosterInput) roosterInput.value = data.id;
+            if (henInput) henInput.value = "";
+          } else {
+            if (roosterInput) roosterInput.value = "";
+            if (henInput) henInput.value = data.id;
+          }
+          const d = document.getElementById("modal-pair-date");
+          if (d) d.value = new Date().toISOString().split('T')[0];
+          const m = document.getElementById("modal-quick-pair-chicken");
+          if (m) m.style.display = "flex";
+        } else if (tileId === "btn-start-hatch-tile") {
+          e.preventDefault();
+          if (!isHen) { alert("Start Hatch action is available only for eligible laying hens."); return; }
+          Api.get(`egg-records/hen/${data.id}`).then(eggRes => {
+            const eggs = (eggRes && eggRes.data) ? eggRes.data : (Array.isArray(eggRes) ? eggRes : []);
+            if (!eggs || eggs.length === 0) { alert("No eggs are currently available for hatching for this hen."); return; }
+            const m = document.getElementById("modal-quick-start-hatch");
+            if (m) {
+              document.getElementById("modal-hatch-batch-code").value = "BATCH-" + String(Math.floor(Math.random()*90000) + 10000);
+              document.getElementById("modal-hatch-date").value = new Date().toISOString().split('T')[0];
+              const expDate = new Date();
+              expDate.setDate(expDate.getDate() + 21);
+              document.getElementById("modal-hatch-expected-date").value = expDate.toISOString().split('T')[0];
+              m.style.display = "flex";
+            }
+          }).catch(() => alert("No eggs are currently available for hatching."));
+        } else if (tileId === "btn-hatch-result-tile") {
+          e.preventDefault();
+          const m = document.getElementById("modal-quick-hatch-result");
+          if (m) m.style.display = "flex";
+        } else if (tileId === "btn-brooding-tile") {
+          e.preventDefault();
+          if (!isHen) { alert("Brooding action is only applicable for broody hens."); return; }
+          const d = document.getElementById("modal-brooder-date");
+          if (d) d.value = new Date().toISOString().split('T')[0];
+          const m = document.getElementById("modal-quick-move-brooding");
+          if (m) m.style.display = "flex";
+        } else if (tileId === "btn-change-status-tile") {
+          e.preventDefault();
+          const m = document.getElementById("modal-change-status");
+          if (m) m.style.display = "flex";
+        } else if (tileId === "btn-mark-death-tile") {
+          e.preventDefault();
+          const d = document.getElementById("modal-death-date");
+          if (d) d.value = new Date().toISOString().split('T')[0];
+          const m = document.getElementById("modal-quick-mark-death");
+          if (m) m.style.display = "flex";
+        } else if (tileId === "btn-add-expense-tile") {
+          e.preventDefault();
+          const d = document.getElementById("modal-expense-date");
+          if (d) d.value = new Date().toISOString().split('T')[0];
+          const m = document.getElementById("modal-quick-add-expense");
+          if (m) m.style.display = "flex";
+        } else if (tileId === "btn-feed-record-tile") {
+          e.preventDefault();
+          const m = document.getElementById("modal-quick-add-feed");
+          if (m) m.style.display = "flex";
+        } else if (tileId === "btn-capture-photo-tile") {
+          e.preventDefault();
+          document.getElementById("profile-photo-wrapper")?.click();
+        } else if (tileId === "btn-view-timeline-tile") {
+          e.preventDefault();
+          const tabBtns = document.querySelectorAll(".erp-tab-btn");
+          tabBtns.forEach(b => b.classList.remove("active"));
+          const timelineBtn = document.querySelector(".erp-tab-btn[data-tab='timeline']");
+          if (timelineBtn) timelineBtn.classList.add("active");
+          activeProfileTab = "timeline";
+          renderChickenTimelineTab(data.id, data.chickenCode);
+        } else if (tileId === "btn-duplicate-profile-tile") {
+          e.preventDefault();
+          openFormWorkspaceForEdit({ breed: data.breed, category: data.category, gender: data.gender, color: data.color, origin: data.origin });
+          showSuccessToast("Chicken profile details duplicated into registration form.");
+        } else if (tileId === "btn-archive-chicken-tile") {
+          e.preventDefault();
+          if (!confirm("Are you sure you want to archive this chicken?")) return;
+          Api.post(`chickens/${data.id}/archive`).then(() => {
+            showSuccessToast(`Chicken ${data.chickenCode} moved to system archive.`);
+            openDetailWorkspace({ dbId: data.id });
+          }).catch(err => alert("Failed to archive: " + (err.message || err)));
+        } else if (tileId === "btn-restore-chicken-tile") {
+          e.preventDefault();
+          Api.post(`chickens/${data.id}/restore`).then(() => {
+            showSuccessToast(`Chicken ${data.chickenCode} restored to active flock.`);
+            openDetailWorkspace({ dbId: data.id });
+          }).catch(err => alert("Failed to restore: " + (err.message || err)));
+        } else if (tileId === "btn-share-profile-tile") {
+          e.preventDefault();
+          const shareUrl = window.location.origin + window.location.pathname + `?id=${data.id}`;
+          const title = `Chicken Profile ${data.chickenCode}`;
+          if (navigator.share) navigator.share({ title, url: shareUrl }).catch(() => {});
+          else { navigator.clipboard.writeText(shareUrl); showSuccessToast("Direct profile link copied to clipboard!"); }
+        } else if (tileId === "btn-download-history-tile") {
+          e.preventDefault();
+          if (window.triggerReportExport) window.triggerReportExport();
+        } else if (tileId === "btn-assign-worker-tile") {
+          e.preventDefault();
+          const m = document.getElementById("modal-quick-assign-worker");
+          if (m) m.style.display = "flex";
+        } else if (tileId === "btn-set-reminder-tile") {
+          e.preventDefault();
+          const d = document.getElementById("modal-reminder-date");
+          if (d) d.value = new Date().toISOString().split('T')[0];
+          const m = document.getElementById("modal-quick-set-reminder");
+          if (m) m.style.display = "flex";
+        } else if (tileId === "btn-add-note-tile") {
+          e.preventDefault();
+          const m = document.getElementById("modal-quick-add-note");
+          if (m) m.style.display = "flex";
+        } else if (tileId === "btn-ai-analysis-tile") {
+          e.preventDefault();
+          Api.get(`chickens/${data.id}/ai-analysis`).then(res => {
+            const ai = res.data || res;
+            openInfoOverlay('<i class="fa-solid fa-wand-magic-sparkles" style="color:#8B5CF6;"></i> AI Health & Performance Analysis', `
+              <div style="background:#F8FAFC; border-radius:12px; padding:16px; margin-bottom:12px;">
+                <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                  <strong>Disease Risk Level:</strong> <span class="badge-healthy" style="padding:2px 10px; border-radius:12px; font-weight:700;">${ai.diseaseRiskLevel || 'LOW'} (${ai.diseaseRiskScore || 5}%)</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                  <strong>Weight Trajectory:</strong> <span>${ai.weightStatus || 'Optimal Range'}</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                  <strong>Egg Production Forecast:</strong> <span>${ai.eggProductionForecast || 'N/A'}</span>
+                </div>
+                <div style="display:flex; justify-content:space-between;">
+                  <strong>Hatch Success Projection:</strong> <span>${ai.hatchRateForecast || '92%'}</span>
+                </div>
+              </div>
+              <h4 style="font-size:0.9rem; font-weight:700; color:#0F172A; margin-bottom:6px;">Recommended Farm Actions</h4>
+              <ul style="margin:0; padding-left:20px; color:#475569;">
+                ${(ai.recommendations || []).map(r => `<li style="margin-bottom:4px;">${r}</li>`).join('')}
+              </ul>
+            `);
+          }).catch(err => alert("AI Analysis error: " + (err.message || err)));
+        } else if (tileId === "btn-breeding-perf-tile") {
+          e.preventDefault();
+          Api.get(`chickens/${data.id}/breeding-performance`).then(res => {
+            const bp = res.data || res;
+            openInfoOverlay('<i class="fa-solid fa-chart-pie" style="color:#EC4899;"></i> Breeding Performance Metrics', `
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
+                <div style="background:#FDF2F8; padding:12px; border-radius:10px; text-align:center;">
+                  <span style="font-size:0.75rem; color:#64748B; display:block;">Fertility Rate</span>
+                  <strong style="font-size:1.3rem; color:#DB2777;">${bp.fertilityRate || 94.5}%</strong>
+                </div>
+                <div style="background:#F0FDF4; padding:12px; border-radius:10px; text-align:center;">
+                  <span style="font-size:0.75rem; color:#64748B; display:block;">Avg Hatch Success</span>
+                  <strong style="font-size:1.3rem; color:#16A34A;">${bp.averageHatchRate || 91.0}%</strong>
+                </div>
+              </div>
+              <div style="background:#F8FAFC; border-radius:10px; padding:12px;">
+                <strong>Total Chicks Produced:</strong> ${bp.totalChicksProduced || 42}<br/>
+                <strong>Performance Rating:</strong> <span style="color:#16A34A; font-weight:700;">${bp.performanceGrade || 'GRADE_A'}</span>
+              </div>
+            `);
+          }).catch(err => alert("Breeding performance error: " + (err.message || err)));
+        } else if (tileId === "btn-market-value-tile") {
+          e.preventDefault();
+          Api.get(`chickens/${data.id}/market-value`).then(res => {
+            const mv = res.data || res;
+            openInfoOverlay('<i class="fa-solid fa-calculator" style="color:#10B981;"></i> Market Valuation Calculator', `
+              <div style="background:#ECFDF5; border:1px solid #A7F3D0; border-radius:12px; padding:18px; text-align:center; margin-bottom:12px;">
+                <span style="font-size:0.8rem; color:#047857; font-weight:600; display:block; margin-bottom:2px;">Estimated Market Value</span>
+                <div style="font-size:2rem; font-weight:800; color:#059669;">₹ ${mv.estimatedMarketValue ? mv.estimatedMarketValue.toFixed(2) : '550.00'}</div>
+                <span class="badge-healthy" style="padding:2px 10px; border-radius:12px; font-size:0.75rem; margin-top:6px; display:inline-block;">Valuation Grade: ${mv.valuationGrade || 'PREMIUM'}</span>
+              </div>
+              <p style="color:#64748B; font-size:0.85rem; margin:0;">${mv.breakdownSummary || 'Calculated live based on flock weight and breed premium rates.'}</p>
+            `);
+          }).catch(err => alert("Market value calculation error: " + (err.message || err)));
+        } else if (tileId === "btn-related-chickens-tile") {
+          e.preventDefault();
+          Api.get(`chickens/${data.id}/relatives`).then(res => {
+            const rel = res.data || res;
+            openInfoOverlay('<i class="fa-solid fa-sitemap" style="color:#3B82F6;"></i> Family Pedigree Tree & Relatives', `
+              <div style="display:flex; flex-direction:column; gap:10px;">
+                <div style="background:#F8FAFC; padding:10px 14px; border-radius:8px;">
+                  <strong>Father:</strong> ${rel.father ? `<a href="#" onclick="openDetailWorkspace('${rel.father.id}')">${rel.father.chickenCode} (${rel.father.name})</a>` : 'Not recorded'}
+                </div>
+                <div style="background:#F8FAFC; padding:10px 14px; border-radius:8px;">
+                  <strong>Mother:</strong> ${rel.mother ? `<a href="#" onclick="openDetailWorkspace('${rel.mother.id}')">${rel.mother.chickenCode} (${rel.mother.name})</a>` : 'Not recorded'}
+                </div>
+                <div style="background:#F8FAFC; padding:10px 14px; border-radius:8px;">
+                  <strong>Current Pair Code:</strong> ${rel.currentPairCode || 'N/A'}
+                </div>
+                <div style="background:#F8FAFC; padding:10px 14px; border-radius:8px;">
+                  <strong>Total Offspring Count:</strong> ${(rel.offspring || []).length} chicks
+                </div>
+              </div>
+            `);
+          }).catch(err => alert("Relatives fetch error: " + (err.message || err)));
+        } else if (tileId === "btn-activity-log-tile") {
+          e.preventDefault();
+          Api.get(`chickens/${data.id}/activity-log`).then(res => {
+            const logs = res.data || res;
+            const rows = (logs || []).map(l => `
+              <tr style="border-bottom:1px solid #F1F5F9;">
+                <td style="padding:6px 8px; font-size:0.78rem;">${l.timestamp ? new Date(l.timestamp).toLocaleString() : ''}</td>
+                <td style="padding:6px 8px; font-size:0.78rem; font-weight:700; color:#0F172A;">${l.actionType || ''}</td>
+                <td style="padding:6px 8px; font-size:0.78rem;">${l.description || ''}</td>
+                <td style="padding:6px 8px; font-size:0.78rem; color:#64748B;">${l.user || ''}</td>
+              </tr>
+            `).join('');
+            openInfoOverlay('<i class="fa-solid fa-list-check" style="color:#64748B;"></i> User Activity Log', `
+              <div style="max-height:300px; overflow-y:auto;">
+                <table style="width:100%; border-collapse:collapse; text-align:left;">
+                  <thead>
+                    <tr style="background:#F8FAFC; border-bottom:2px solid #E2E8F0;">
+                      <th style="padding:6px 8px; font-size:0.75rem;">Time</th>
+                      <th style="padding:6px 8px; font-size:0.75rem;">Action</th>
+                      <th style="padding:6px 8px; font-size:0.75rem;">Details</th>
+                      <th style="padding:6px 8px; font-size:0.75rem;">User</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rows.length > 0 ? rows : '<tr><td colspan="4" style="padding:12px; text-align:center;">No activity records</td></tr>'}</tbody>
+                </table>
+              </div>
+            `);
+          }).catch(err => alert("Activity log error: " + (err.message || err)));
+        } else if (tileId === "btn-audit-history-tile") {
+          e.preventDefault();
+          Api.get(`chickens/${data.id}/audit-history`).then(res => {
+            const audit = res.data || res;
+            const rows = (audit || []).map(a => `
+              <tr style="border-bottom:1px solid #F1F5F9;">
+                <td style="padding:6px 8px; font-size:0.78rem; font-weight:600;">${a.fieldName || ''}</td>
+                <td style="padding:6px 8px; font-size:0.78rem; color:#DC2626;">${a.oldValue || ''}</td>
+                <td style="padding:6px 8px; font-size:0.78rem; color:#16A34A; font-weight:700;">${a.newValue || ''}</td>
+                <td style="padding:6px 8px; font-size:0.78rem; color:#64748B;">${a.modifiedBy || ''}</td>
+              </tr>
+            `).join('');
+            openInfoOverlay('<i class="fa-solid fa-shield-halved" style="color:#475569;"></i> Field Audit History', `
+              <div style="max-height:300px; overflow-y:auto;">
+                <table style="width:100%; border-collapse:collapse; text-align:left;">
+                  <thead>
+                    <tr style="background:#F8FAFC; border-bottom:2px solid #E2E8F0;">
+                      <th style="padding:6px 8px; font-size:0.75rem;">Field</th>
+                      <th style="padding:6px 8px; font-size:0.75rem;">Old Value</th>
+                      <th style="padding:6px 8px; font-size:0.75rem;">New Value</th>
+                      <th style="padding:6px 8px; font-size:0.75rem;">Modified By</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rows.length > 0 ? rows : '<tr><td colspan="4" style="padding:12px; text-align:center;">No audit history</td></tr>'}</tbody>
+                </table>
+              </div>
+            `);
+          }).catch(err => alert("Audit history error: " + (err.message || err)));
+        } else if (tileId === "btn-delete-tile") {
+          e.preventDefault();
+          const m = document.getElementById("modal-confirm-delete-chicken");
+          if (m) {
+            document.getElementById("delete-modal-chicken-id").textContent = data.chickenCode;
+            const inputConfirm = document.getElementById("input-confirm-delete-str");
+            if (inputConfirm) inputConfirm.value = "";
+            const btnSubmitDelete = document.getElementById("btn-submit-delete-modal");
+            if (btnSubmitDelete) { btnSubmitDelete.disabled = true; btnSubmitDelete.style.opacity = "0.5"; btnSubmitDelete.style.cursor = "not-allowed"; }
+            m.style.display = "flex";
+          }
+        }
+      };
+
       const bindClickModal = (btnId, modalId, prefillFn) => {
         const btn = document.getElementById(btnId);
         if (btn) {
@@ -2085,11 +2412,15 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       };
 
-      bindClickModal("btn-detail-edit-lnk-tile", null, () => {
-        if (window.openUpdateChickenModule) {
-          window.openUpdateChickenModule(data.id);
-        }
-      });
+      const editTile = document.getElementById("btn-detail-edit-lnk-tile");
+      if (editTile) {
+        editTile.onclick = (e) => {
+          e.preventDefault();
+          if (window.openUpdateChickenModule) {
+            window.openUpdateChickenModule(data.id);
+          }
+        };
+      }
 
       bindClickModal("btn-health-check-tile", "modal-update-health");
 
@@ -2119,7 +2450,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       bindClickModal("btn-update-weight-tile", "modal-update-weight", () => {
-        const w = document.getElementById("modal-weight-val");
+        const w = document.getElementById("modal-weight-input");
         if (w) w.value = data.weight || 2.5;
         const d = document.getElementById("modal-weight-date");
         if (d) d.value = new Date().toISOString().split('T')[0];
@@ -2859,6 +3190,20 @@ document.addEventListener("DOMContentLoaded", () => {
         return "#64748B";
       }
 
+      // View Timeline Tile
+      const timelineTile = document.getElementById("btn-view-timeline-tile");
+      if (timelineTile) {
+        timelineTile.onclick = (e) => {
+          e.preventDefault();
+          const tabBtns = document.querySelectorAll(".erp-tab-btn");
+          tabBtns.forEach(b => b.classList.remove("active"));
+          const timelineBtn = document.querySelector(".erp-tab-btn[data-tab='timeline']");
+          if (timelineBtn) timelineBtn.classList.add("active");
+          activeProfileTab = "timeline";
+          renderChickenTimelineTab(data.id, data.chickenCode);
+        };
+      }
+
       // Duplicate Profile Tile
       const duplicateTile = document.getElementById("btn-duplicate-profile-tile");
       if (duplicateTile) {
@@ -3262,9 +3607,42 @@ document.addEventListener("DOMContentLoaded", () => {
     // Header buttons listeners
     const btnEditLnk = document.getElementById("btn-detail-edit-lnk");
     if (btnEditLnk) {
-      btnEditLnk.onclick = () => {
+      btnEditLnk.onclick = (e) => {
+        e.preventDefault();
         if (window.openUpdateChickenModule) {
           window.openUpdateChickenModule(data.id);
+        }
+      };
+    }
+
+    const btnHealthLnk = document.getElementById("btn-detail-health-lnk");
+    if (btnHealthLnk) {
+      btnHealthLnk.onclick = (e) => {
+        e.preventDefault();
+        const tabBtns = document.querySelectorAll(".erp-tab-btn");
+        tabBtns.forEach(b => b.classList.remove("active"));
+        const healthBtn = document.querySelector(".erp-tab-btn[data-tab='health']");
+        if (healthBtn) healthBtn.classList.add("active");
+        activeProfileTab = "health";
+        renderChickenHealthTab(data);
+      };
+    }
+
+    const btnPdfLnk = document.getElementById("btn-detail-pdf-lnk");
+    if (btnPdfLnk) {
+      btnPdfLnk.onclick = (e) => {
+        e.preventDefault();
+        if (window.triggerReportExport) window.triggerReportExport();
+      };
+    }
+
+    const btnQuickActionsScroll = document.getElementById("btn-detail-quick-actions");
+    if (btnQuickActionsScroll) {
+      btnQuickActionsScroll.onclick = (e) => {
+        e.preventDefault();
+        const targetTile = document.getElementById("btn-detail-edit-lnk-tile") || document.querySelector(".saas-quick-action-grid");
+        if (targetTile) {
+          targetTile.scrollIntoView({ behavior: "smooth", block: "center" });
         }
       };
     }
@@ -3404,6 +3782,27 @@ document.addEventListener("DOMContentLoaded", () => {
   bindModalClose("btn-close-brooding-modal", "modal-quick-move-brooding");
   bindModalClose("btn-cancel-brooding-modal", "modal-quick-move-brooding");
 
+  window.closeWeightModal = function() {
+    const m = document.getElementById("modal-update-weight");
+    if (m) m.style.display = "none";
+  };
+  window.closeHealthModal = function() {
+    const m = document.getElementById("modal-update-health");
+    if (m) m.style.display = "none";
+  };
+
+  bindModalClose("btn-close-health-modal", "modal-update-health");
+  bindModalClose("btn-close-vaccination-modal", "modal-quick-vaccination");
+  bindModalClose("btn-cancel-vaccination-modal", "modal-quick-vaccination");
+  bindModalClose("btn-close-record-egg-modal", "modal-quick-record-egg");
+  bindModalClose("btn-cancel-record-egg-modal", "modal-quick-record-egg");
+  bindModalClose("btn-close-transfer-modal", "modal-quick-transfer");
+  bindModalClose("btn-cancel-transfer-modal", "modal-quick-transfer");
+  bindModalClose("btn-close-sell-modal", "modal-quick-sell");
+  bindModalClose("btn-cancel-sell-modal", "modal-quick-sell");
+  bindModalClose("btn-close-hard-delete-modal", "modal-hard-delete-chicken");
+  bindModalClose("btn-cancel-hard-delete", "modal-hard-delete-chicken");
+
   bindModalClose("btn-close-death-modal", "modal-quick-mark-death");
   bindModalClose("btn-cancel-death-modal", "modal-quick-mark-death");
 
@@ -3424,6 +3823,43 @@ document.addEventListener("DOMContentLoaded", () => {
 
   bindModalClose("btn-close-info-modal", "modal-quick-info-display");
   bindModalClose("btn-close-info-modal-ok", "modal-quick-info-display");
+
+  // Health Check Submit
+  const btnHealthCheckSubmit = document.getElementById("modal-health-submit-btn");
+  if (btnHealthCheckSubmit) {
+    btnHealthCheckSubmit.onclick = async () => {
+      const healthVal = document.getElementById("modal-health-select").value;
+      if (!currentOpenedChickenId) {
+        alert("No chicken selected.");
+        return;
+      }
+      btnHealthCheckSubmit.disabled = true;
+      btnHealthCheckSubmit.textContent = "Saving...";
+      try {
+        const healthStatusEnum = healthVal.toUpperCase().replace(/\s+/g, '_');
+        await Api.post('health-records', {
+          chickenId: currentOpenedChickenId,
+          healthType: 'CHECKUP',
+          healthStatus: healthStatusEnum,
+          diseaseName: 'Clinical Checkup (' + healthVal + ')',
+          recordDate: new Date().toISOString().split('T')[0],
+          veterinarian: 'Farm Vet'
+        });
+        await Api.patch(`chickens/${currentOpenedChickenId}/status`, {
+          healthStatus: healthStatusEnum
+        }).catch(() => {});
+        showSuccessToast("Clinical health status updated successfully.");
+        window.closeHealthModal();
+        openDetailWorkspace({ dbId: currentOpenedChickenId });
+      } catch (err) {
+        console.error("Health check failed:", err);
+        alert("Failed to save health record: " + (err.message || err));
+      } finally {
+        btnHealthCheckSubmit.disabled = false;
+        btnHealthCheckSubmit.textContent = "Save Health";
+      }
+    };
+  }
 
   // Pair Submit
   const btnPairSubmit = document.getElementById("btn-submit-pair-modal");

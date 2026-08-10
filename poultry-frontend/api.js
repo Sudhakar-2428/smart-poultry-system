@@ -204,7 +204,7 @@ export async function request(endpoint, options = {}) {
     if (response.status === 401) {
       Storage.clearSession();
       const path = window.location.pathname;
-      let dataMsg = 'Invalid username or password.';
+      let dataMsg = 'Invalid email or password.';
       try {
         const errJson = await response.clone().json();
         if (errJson && errJson.message) {
@@ -212,12 +212,17 @@ export async function request(endpoint, options = {}) {
         }
       } catch (e) {}
 
+      // Clean up raw Spring Security auth exception string
+      if (dataMsg.includes('Full authentication is required') || dataMsg.includes('Authentication Required')) {
+        dataMsg = 'Invalid email or password. Please check your credentials or register a new account.';
+      }
+
       if (!path.endsWith('login.html') && !path.endsWith('signup.html') && path !== '/' && !path.endsWith('index.html')) {
         showToast('Login session expired. Redirecting to login page...', 'warning');
         setTimeout(() => {
           window.location.href = 'login.html';
         }, 1500);
-      } else {
+      } else if (endpoint.includes('auth/login')) {
         showToast(dataMsg, 'error');
       }
       throw new Error(dataMsg);
@@ -299,3 +304,7 @@ export const Api = {
     });
   }
 };
+
+if (typeof window !== 'undefined') {
+  window.Api = Api;
+}

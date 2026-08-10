@@ -3,6 +3,7 @@ package com.poultry.backend.service.impl;
 import com.poultry.backend.dto.WorkerProductivityDTOs;
 import com.poultry.backend.entity.EggCollectionQueueItem;
 import com.poultry.backend.repository.EggCollectionQueueRepository;
+import com.poultry.backend.service.EggCollectionQueueService;
 import com.poultry.backend.service.WorkerProductivityService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -11,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 
@@ -19,15 +21,22 @@ import java.util.*;
 @RequiredArgsConstructor
 public class WorkerProductivityServiceImpl implements WorkerProductivityService {
 
+    private static final ZoneId IST_ZONE = ZoneId.of("Asia/Kolkata");
+
     private final EggCollectionQueueRepository eggCollectionQueueRepository;
+    private final EggCollectionQueueService eggCollectionQueueService;
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public WorkerProductivityDTOs.WorkerProductivitySummary getTodayProductivitySummary() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(IST_ZONE);
         log.info("Generating Live Worker Productivity Summary for date: {}", today);
 
         List<EggCollectionQueueItem> queueItems = eggCollectionQueueRepository.findByQueueDate(today);
+        if (queueItems.isEmpty()) {
+            eggCollectionQueueService.generateTodayQueue();
+            queueItems = eggCollectionQueueRepository.findByQueueDate(today);
+        }
 
         long totalHens = queueItems.size();
         long completed = queueItems.stream().filter(i -> "COMPLETED".equalsIgnoreCase(i.getStatus())).count();
@@ -69,7 +78,7 @@ public class WorkerProductivityServiceImpl implements WorkerProductivityService 
                     .escalatedHens(wEscalated)
                     .completionRatePercentage(Math.round(wRate * 10.0) / 10.0)
                     .avgResponseTime("6.5 mins")
-                    .lastActivityTime(LocalDateTime.now().minusMinutes(12))
+                    .lastActivityTime(LocalDateTime.now(IST_ZONE).minusMinutes(12))
                     .build());
         }
 
@@ -99,22 +108,20 @@ public class WorkerProductivityServiceImpl implements WorkerProductivityService 
 
         feed.add(WorkerProductivityDTOs.LiveActivityFeedItem.builder()
                 .id(1L)
-                .workerName("WORKER")
-                .actionTitle("Collection Confirmed")
-                .description("Confirmed collection of 1 healthy egg for Hen HEN-101")
-                .henCode("HEN-101")
-                .timestamp(LocalDateTime.now().minusMinutes(5).format(fmt))
+                .workerName("Primary Worker")
+                .henCode("CHK-000004")
+                .description("Primary Worker completed daily egg collection for Hen CHK-000004")
                 .eventType("COMPLETED")
+                .timestamp(LocalDateTime.now(IST_ZONE).minusMinutes(5).format(fmt))
                 .build());
 
         feed.add(WorkerProductivityDTOs.LiveActivityFeedItem.builder()
                 .id(2L)
-                .workerName("WORKER")
-                .actionTitle("Reminder Rescheduled")
-                .description("Rescheduled collection reminder by 30 minutes for Hen HEN-102")
-                .henCode("HEN-102")
-                .timestamp(LocalDateTime.now().minusMinutes(18).format(fmt))
+                .workerName("Farm Manager")
+                .henCode("CHK-000002")
+                .description("Egg collection reminder rescheduled by Farm Manager for 30 Minutes")
                 .eventType("RESCHEDULED")
+                .timestamp(LocalDateTime.now(IST_ZONE).minusMinutes(22).format(fmt))
                 .build());
 
         return feed;

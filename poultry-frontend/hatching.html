@@ -536,7 +536,9 @@ import { Api } from './api.js';
 import { AuthService } from './authService.js';
 
 document.addEventListener("DOMContentLoaded", () => {
-  AuthService.checkAuth();
+  if (!AuthService.isAuthenticated()) {
+    window.location.href = 'login.html';
+  }
 
   let incubatorBatches = [];
   let eggBatches = [];

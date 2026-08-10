@@ -73,6 +73,18 @@ public class EggCollectionNotification {
     @Column(name = "manager_emailed_at")
     private LocalDateTime managerEmailedAt;
 
+    @Column(name = "worker_sms_sent_at")
+    private LocalDateTime workerSmsSentAt;
+
+    @Column(name = "manager_sms_sent_at")
+    private LocalDateTime managerSmsSentAt;
+
+    @Column(name = "manager_email_sent_at")
+    private LocalDateTime managerEmailSentAt;
+
+    @Column(name = "owner_email_sent_at")
+    private LocalDateTime ownerEmailSentAt;
+
     @Column(name = "assigned_worker_email", length = 100)
     private String assignedWorkerEmail;
 

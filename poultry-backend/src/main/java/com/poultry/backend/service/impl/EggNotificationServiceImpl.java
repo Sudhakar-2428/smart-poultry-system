@@ -5,8 +5,10 @@ import com.poultry.backend.entity.*;
 import com.poultry.backend.exception.NotFoundException;
 import com.poultry.backend.repository.*;
 import com.poultry.backend.service.EggNotificationService;
+import com.poultry.backend.service.EmailService;
 import com.poultry.backend.service.NotificationAnalyticsService;
 import com.poultry.backend.service.ReminderHistoryService;
+import com.poultry.backend.service.SmsService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -15,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
@@ -23,33 +26,52 @@ import java.util.List;
 @RequiredArgsConstructor
 public class EggNotificationServiceImpl implements EggNotificationService {
 
+    private static final ZoneId IST_ZONE = ZoneId.of("Asia/Kolkata");
+
     private final EggCollectionNotificationRepository eggCollectionNotificationRepository;
+    private final EggCollectionQueueRepository eggCollectionQueueRepository;
     private final ChickenRepository chickenRepository;
     private final ChickenTimelineRepository chickenTimelineRepository;
     private final EggCollectionRepository eggCollectionRepository;
+    private final UserRepository userRepository;
     private final ReminderHistoryService reminderHistoryService;
     private final NotificationAnalyticsService notificationAnalyticsService;
+    private final EmailService emailService;
+    private final SmsService smsService;
+    private final EggRecordRepository eggRecordRepository;
 
     @Override
     @Transactional
     public void triggerDaily08AMNotifications() {
-        log.info("Triggering 08:00 AM egg collection notifications for active hens");
-        LocalDate today = LocalDate.now();
+        log.info("Triggering 08:00 AM IST egg collection notifications for active hens");
+        LocalDate today = LocalDate.now(IST_ZONE);
 
         List<Chicken> hens = chickenRepository.findAll().stream()
                 .filter(c -> c.getStatus() == ChickenStatus.ACTIVE && c.getGender() == Gender.FEMALE)
                 .toList();
 
         for (Chicken hen : hens) {
+            java.util.Optional<EggRecord> todayRecOpt = eggRecordRepository.findByHenIdAndRecordDate(hen.getId(), today);
+            boolean hasTodayRecord = todayRecOpt.isPresent();
+            EggRecord rec = todayRecOpt.orElse(null);
+
+            int healthyCount = rec != null ? Math.max(0, (rec.getNumberOfEggs() != null ? rec.getNumberOfEggs() : 0) - (rec.getDamagedEggs() != null ? rec.getDamagedEggs() : 0)) : 0;
+            int damagedCount = rec != null ? (rec.getDamagedEggs() != null ? rec.getDamagedEggs() : 0) : 0;
+            String targetStatus = hasTodayRecord ? "COMPLETED" : "PENDING";
+            LocalDateTime completedAt = hasTodayRecord ? (rec.getCreatedAt() != null ? rec.getCreatedAt() : LocalDateTime.now(IST_ZONE)) : null;
+
             if (eggCollectionNotificationRepository.findFirstByChickenIdAndNotificationDate(hen.getId(), today).isEmpty()) {
                 EggCollectionNotification notification = EggCollectionNotification.builder()
                         .chickenId(hen.getId())
                         .henCode(hen.getChickenCode())
-                        .henName(hen.getName())
+                        .henName(hen.getName() != null ? hen.getName() : "Hen " + hen.getChickenCode())
                         .breed(hen.getBreed() != null ? hen.getBreed().name() : "COUNTRY_CHICKEN")
                         .photoUrl(hen.getPhotoUrl())
                         .notificationDate(today)
-                        .status("PENDING")
+                        .status(targetStatus)
+                        .healthyEggs(hasTodayRecord ? healthyCount : null)
+                        .damagedEggs(hasTodayRecord ? damagedCount : null)
+                        .completedAt(completedAt)
                         .reminderCount(0)
                         .escalationCount(0)
                         .maxRemindersBeforeEscalation(3)
@@ -85,14 +107,42 @@ public class EggNotificationServiceImpl implements EggNotificationService {
                         .build());
             }
         }
-        log.info("Finished triggering 08:00 AM egg collection notifications");
+        log.info("Finished triggering 08:00 AM IST egg collection notifications");
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public List<EggNotificationDTOs.EggNotificationResponse> getActivePendingNotifications() {
+        LocalDate today = LocalDate.now(IST_ZONE);
         List<EggCollectionNotification> active = eggCollectionNotificationRepository.findAllActivePending();
-        return active.stream().map(this::toResponse).toList();
+
+        for (EggCollectionNotification n : active) {
+            java.util.Optional<EggRecord> todayRecOpt = eggRecordRepository.findByHenIdAndRecordDate(n.getChickenId(), today);
+            if (todayRecOpt.isPresent()) {
+                EggRecord rec = todayRecOpt.get();
+                int healthy = Math.max(0, (rec.getNumberOfEggs() != null ? rec.getNumberOfEggs() : 0) - (rec.getDamagedEggs() != null ? rec.getDamagedEggs() : 0));
+                int damaged = rec.getDamagedEggs() != null ? rec.getDamagedEggs() : 0;
+                LocalDateTime completedAt = rec.getCreatedAt() != null ? rec.getCreatedAt() : LocalDateTime.now(IST_ZONE);
+
+                n.setStatus("COMPLETED");
+                n.setHealthyEggs(healthy);
+                n.setDamagedEggs(damaged);
+                n.setCompletedAt(completedAt);
+                eggCollectionNotificationRepository.save(n);
+
+                eggCollectionQueueRepository.findByQueueDateAndChickenId(today, n.getChickenId())
+                        .ifPresent(q -> {
+                            q.setStatus("COMPLETED");
+                            q.setHealthyEggs(healthy);
+                            q.setDamagedEggs(damaged);
+                            q.setCompletedAt(completedAt);
+                            eggCollectionQueueRepository.save(q);
+                        });
+            }
+        }
+
+        List<EggCollectionNotification> updatedActive = eggCollectionNotificationRepository.findAllActivePending();
+        return updatedActive.stream().map(this::toResponse).toList();
     }
 
     @Override
@@ -120,14 +170,26 @@ public class EggNotificationServiceImpl implements EggNotificationService {
         notification.setBrokenEggs(request.getBrokenEggs() != null ? request.getBrokenEggs() : 0);
         notification.setDamagedEggs(request.getDamagedEggs() != null ? request.getDamagedEggs() : 0);
         notification.setRemarks(request.getRemarks());
-        notification.setCompletedAt(LocalDateTime.now());
+        notification.setCompletedAt(LocalDateTime.now(IST_ZONE));
 
         if (notification.getCreatedAt() != null) {
-            long mins = Duration.between(notification.getCreatedAt(), LocalDateTime.now()).toMinutes();
+            long mins = Duration.between(notification.getCreatedAt(), LocalDateTime.now(IST_ZONE)).toMinutes();
             notification.setResponseTimeMinutes((double) Math.max(1, mins));
         }
 
         EggCollectionNotification saved = eggCollectionNotificationRepository.save(notification);
+
+        // Bidirectional sync with Queue Item
+        eggCollectionQueueRepository.findByQueueDateAndChickenId(notification.getNotificationDate(), notification.getChickenId())
+                .ifPresent(q -> {
+                    q.setStatus("COMPLETED");
+                    q.setHealthyEggs(request.getHealthyEggs());
+                    q.setBrokenEggs(request.getBrokenEggs() != null ? request.getBrokenEggs() : 0);
+                    q.setDamagedEggs(request.getDamagedEggs() != null ? request.getDamagedEggs() : 0);
+                    q.setRemarks(request.getRemarks());
+                    q.setCompletedAt(LocalDateTime.now(IST_ZONE));
+                    eggCollectionQueueRepository.save(q);
+                });
 
         reminderHistoryService.logReminderEvent(
                 saved,
@@ -154,15 +216,45 @@ public class EggNotificationServiceImpl implements EggNotificationService {
 
         Chicken hen = chickenRepository.findById(notification.getChickenId()).orElse(null);
         if (hen != null) {
-            EggCollection collection = EggCollection.builder()
-                    .femaleChicken(hen)
-                    .eggLayingStartedDate(notification.getNotificationDate())
-                    .todayEggCount(request.getHealthyEggs())
-                    .totalEggCount(request.getHealthyEggs())
-                    .status(EggCollectionStatus.ACTIVE)
-                    .remarks(request.getRemarks())
-                    .build();
-            eggCollectionRepository.save(collection);
+            int broken = request.getBrokenEggs() != null ? request.getBrokenEggs() : 0;
+            int damaged = request.getDamagedEggs() != null ? request.getDamagedEggs() : 0;
+            int totalCollected = request.getHealthyEggs() + broken + damaged;
+
+            // Sync or Create EggRecord entity in egg_records
+            com.poultry.backend.entity.EggRecord rec = eggRecordRepository.findByHenIdAndRecordDate(hen.getId(), notification.getNotificationDate())
+                    .map(existing -> {
+                        existing.setNumberOfEggs(totalCollected);
+                        existing.setDamagedEggs(broken + damaged);
+                        existing.setRemarks(request.getRemarks());
+                        return existing;
+                    })
+                    .orElseGet(() -> com.poultry.backend.entity.EggRecord.builder()
+                            .hen(hen)
+                            .recordDate(notification.getNotificationDate())
+                            .numberOfEggs(totalCollected)
+                            .damagedEggs(broken + damaged)
+                            .remarks(request.getRemarks() != null ? request.getRemarks() : "Confirmed via Daily Notification")
+                            .build());
+            eggRecordRepository.save(rec);
+
+            // Update EggCollection aggregate metrics for this hen if present
+            long totalHenEggs = eggRecordRepository.sumTotalEggsByHenId(hen.getId());
+            EggCollection activeCol = eggCollectionRepository.findByFemaleChickenIdAndStatus(hen.getId(), EggCollectionStatus.ACTIVE).orElse(null);
+            if (activeCol != null) {
+                activeCol.setTodayEggCount(totalCollected);
+                activeCol.setTotalEggCount((int) totalHenEggs);
+                eggCollectionRepository.save(activeCol);
+            } else {
+                EggCollection collection = EggCollection.builder()
+                        .femaleChicken(hen)
+                        .eggLayingStartedDate(notification.getNotificationDate())
+                        .todayEggCount(totalCollected)
+                        .totalEggCount((int) totalHenEggs)
+                        .status(EggCollectionStatus.ACTIVE)
+                        .remarks(request.getRemarks())
+                        .build();
+                eggCollectionRepository.save(collection);
+            }
 
             chickenTimelineRepository.save(ChickenTimelineEvent.builder()
                     .chicken(hen)
@@ -199,14 +291,24 @@ public class EggNotificationServiceImpl implements EggNotificationService {
         notification.setStatus("NO_EGG");
         notification.setNoEggReason(request.getReason());
         notification.setRemarks(request.getRemarks());
-        notification.setCompletedAt(LocalDateTime.now());
+        notification.setCompletedAt(LocalDateTime.now(IST_ZONE));
 
         if (notification.getCreatedAt() != null) {
-            long mins = Duration.between(notification.getCreatedAt(), LocalDateTime.now()).toMinutes();
+            long mins = Duration.between(notification.getCreatedAt(), LocalDateTime.now(IST_ZONE)).toMinutes();
             notification.setResponseTimeMinutes((double) Math.max(1, mins));
         }
 
         EggCollectionNotification saved = eggCollectionNotificationRepository.save(notification);
+
+        // Sync Queue Item
+        eggCollectionQueueRepository.findByQueueDateAndChickenId(notification.getNotificationDate(), notification.getChickenId())
+                .ifPresent(q -> {
+                    q.setStatus("NO_EGG");
+                    q.setNoEggReason(request.getReason());
+                    q.setRemarks(request.getRemarks());
+                    q.setCompletedAt(LocalDateTime.now(IST_ZONE));
+                    eggCollectionQueueRepository.save(q);
+                });
 
         reminderHistoryService.logReminderEvent(
                 saved,
@@ -255,12 +357,13 @@ public class EggNotificationServiceImpl implements EggNotificationService {
                 .orElseThrow(() -> new NotFoundException("Egg collection notification not found with ID: " + notificationId));
 
         int durationMins = request.getDurationMinutes() != null ? request.getDurationMinutes() : 30;
-        LocalDateTime nextTime = LocalDateTime.now().plusMinutes(durationMins);
+        LocalDateTime nextTime = LocalDateTime.now(IST_ZONE).plusMinutes(durationMins);
         notification.setRescheduledUntil(nextTime);
 
         int count = (notification.getReminderCount() != null ? notification.getReminderCount() : 0) + 1;
         notification.setReminderCount(count);
         notification.setLastRescheduledBy(currentUser != null ? currentUser : "worker@farm.com");
+        notification.setStatus("RESCHEDULED");
 
         String durationLabel = formatDurationLabel(durationMins);
         int maxAllowed = notification.getMaxRemindersBeforeEscalation() != null ? notification.getMaxRemindersBeforeEscalation() : 3;
@@ -270,12 +373,20 @@ public class EggNotificationServiceImpl implements EggNotificationService {
         if (autoEscalate) {
             notification.setStatus("ESCALATED");
             notification.setEscalatedToWorker(true);
-            notification.setEscalatedAt(LocalDateTime.now());
+            notification.setEscalatedAt(LocalDateTime.now(IST_ZONE));
             int escCount = (notification.getEscalationCount() != null ? notification.getEscalationCount() : 0) + 1;
             notification.setEscalationCount(escCount);
         }
 
         EggCollectionNotification saved = eggCollectionNotificationRepository.save(notification);
+
+        // Sync Queue Item
+        eggCollectionQueueRepository.findByQueueDateAndChickenId(notification.getNotificationDate(), notification.getChickenId())
+                .ifPresent(q -> {
+                    q.setStatus(saved.getStatus());
+                    q.setRescheduledUntil(nextTime);
+                    eggCollectionQueueRepository.save(q);
+                });
 
         if (autoEscalate) {
             reminderHistoryService.logReminderEvent(
@@ -348,17 +459,89 @@ public class EggNotificationServiceImpl implements EggNotificationService {
     @Override
     @Transactional
     public void process06PMEscalation() {
-        log.info("Executing 06:00 PM escalation check for unresolved egg collection notifications");
-        List<EggCollectionNotification> pending = eggCollectionNotificationRepository.findAllActivePending().stream()
-                .filter(n -> !Boolean.TRUE.equals(n.getEscalatedToWorker()))
+        log.info("Executing 06:00 PM IST escalation check for unresolved egg collection notifications");
+        LocalDate today = LocalDate.now(IST_ZONE);
+
+        // Find unresolved notifications for today (not COMPLETED and not NO_EGG)
+        List<EggCollectionNotification> pending = eggCollectionNotificationRepository.findByNotificationDate(today).stream()
+                .filter(n -> !"COMPLETED".equalsIgnoreCase(n.getStatus()) && !"NO_EGG".equalsIgnoreCase(n.getStatus()))
                 .toList();
 
         for (EggCollectionNotification n : pending) {
+            // If today's egg record already exists, update to COMPLETED and skip escalation
+            java.util.Optional<EggRecord> todayRecOpt = eggRecordRepository.findByHenIdAndRecordDate(n.getChickenId(), today);
+            if (todayRecOpt.isPresent()) {
+                EggRecord rec = todayRecOpt.get();
+                int healthy = Math.max(0, (rec.getNumberOfEggs() != null ? rec.getNumberOfEggs() : 0) - (rec.getDamagedEggs() != null ? rec.getDamagedEggs() : 0));
+                int damaged = rec.getDamagedEggs() != null ? rec.getDamagedEggs() : 0;
+                LocalDateTime completedAt = rec.getCreatedAt() != null ? rec.getCreatedAt() : LocalDateTime.now(IST_ZONE);
+
+                n.setStatus("COMPLETED");
+                n.setHealthyEggs(healthy);
+                n.setDamagedEggs(damaged);
+                n.setCompletedAt(completedAt);
+                eggCollectionNotificationRepository.save(n);
+
+                eggCollectionQueueRepository.findByQueueDateAndChickenId(today, n.getChickenId())
+                        .ifPresent(q -> {
+                            q.setStatus("COMPLETED");
+                            q.setHealthyEggs(healthy);
+                            q.setDamagedEggs(damaged);
+                            q.setCompletedAt(completedAt);
+                            eggCollectionQueueRepository.save(q);
+                        });
+                continue;
+            }
+
             n.setStatus("ESCALATED");
             n.setEscalatedToWorker(true);
-            n.setEscalatedAt(LocalDateTime.now());
+            if (n.getEscalatedAt() == null) {
+                n.setEscalatedAt(LocalDateTime.now(IST_ZONE));
+            }
             int escCount = (n.getEscalationCount() != null ? n.getEscalationCount() : 0) + 1;
             n.setEscalationCount(escCount);
+
+            // Sync Queue Item
+            eggCollectionQueueRepository.findByQueueDateAndChickenId(today, n.getChickenId())
+                    .ifPresent(q -> {
+                        q.setStatus("ESCALATED");
+                        eggCollectionQueueRepository.save(q);
+                    });
+
+            // Idempotent 06:00 PM Worker SMS Dispatch
+            if (n.getWorkerSmsSentAt() == null) {
+                String workerEmail = n.getAssignedWorkerEmail() != null ? n.getAssignedWorkerEmail() : "worker@farm.com";
+                User workerUser = userRepository.findByEmail(workerEmail).orElse(null);
+                String workerPhone = (workerUser != null && workerUser.getPhoneNumber() != null) ? workerUser.getPhoneNumber() : "9999999999";
+
+                String smsBody = String.format(
+                        "Smart Poultry Alert:\nEgg collection is still pending for Hen %s (%s) at Smart Poultry Farm.\nToday's egg collection has not been updated.\nPlease update the egg collection immediately.",
+                        n.getHenName() != null ? n.getHenName() : "Hen",
+                        n.getHenCode() != null ? n.getHenCode() : "N/A"
+                );
+
+                smsService.sendSms(workerPhone, smsBody, "WORKER");
+                n.setWorkerSmsSentAt(LocalDateTime.now(IST_ZONE));
+
+                notificationAnalyticsService.recordAuditEvent(
+                        n.getId(),
+                        "WORKER_SMS_SENT",
+                        "06:00 PM Worker SMS Escalation Sent to " + workerPhone,
+                        "System"
+                );
+
+                chickenRepository.findById(n.getChickenId()).ifPresent(hen -> {
+                    chickenTimelineRepository.save(ChickenTimelineEvent.builder()
+                            .chicken(hen)
+                            .title("Worker SMS Sent")
+                            .description("06:00 PM Cutoff Alert: Sent SMS notification to Assigned Worker (" + workerPhone + ").")
+                            .eventType("WORKER_SMS_SENT")
+                            .moduleName("EGG_COLLECTION")
+                            .relatedEntityId(n.getId())
+                            .createdBy("System")
+                            .build());
+                });
+            }
 
             EggCollectionNotification saved = eggCollectionNotificationRepository.save(n);
 
@@ -368,45 +551,143 @@ public class EggNotificationServiceImpl implements EggNotificationService {
                     "System",
                     "N/A",
                     "ESCALATED",
-                    "06:00 PM cutoff escalation triggered"
+                    "06:00 PM cutoff escalation & Worker SMS triggered"
             );
-
-            notificationAnalyticsService.recordAuditEvent(
-                    saved.getId(),
-                    "ESCALATED",
-                    "06:00 PM Active Window Closed - Notification escalated to Assigned Worker, Farm Manager & Primary Owner.",
-                    "System"
-            );
-
-            chickenRepository.findById(n.getChickenId()).ifPresent(hen -> {
-                chickenTimelineRepository.save(ChickenTimelineEvent.builder()
-                        .chicken(hen)
-                        .title("Escalated")
-                        .description("06:00 PM Active Window Closed - Notification escalated to Assigned Worker, Farm Manager & Primary Owner.")
-                        .eventType("ESCALATED")
-                        .moduleName("EGG_COLLECTION")
-                        .relatedEntityId(n.getId())
-                        .createdBy("System")
-                        .build());
-            });
         }
     }
 
     @Override
     @Transactional
     public void process07PMManagerEmailAlert() {
-        log.info("Executing 07:00 PM manager email alert check for unresolved escalations");
-        LocalDateTime threshold = LocalDateTime.now().minusHours(1);
+        log.info("Executing 07:00 PM IST escalation check for unresolved worker tasks");
+        LocalDate today = LocalDate.now(IST_ZONE);
 
-        List<EggCollectionNotification> escalated = eggCollectionNotificationRepository.findByStatus("ESCALATED").stream()
-                .filter(n -> n.getEscalatedAt() != null && n.getEscalatedAt().isBefore(threshold) && n.getManagerEmailedAt() == null)
+        // 1. Query CURRENT Database State for unresolved notifications past 06 PM escalation
+        List<EggCollectionNotification> unresolvedAt07PM = eggCollectionNotificationRepository.findByNotificationDate(today).stream()
+                .filter(n -> n.getWorkerSmsSentAt() != null) // Worker SMS was sent at 06 PM
+                .filter(n -> !"COMPLETED".equalsIgnoreCase(n.getStatus()) && !"NO_EGG".equalsIgnoreCase(n.getStatus())) // Worker STILL HAS NOT UPDATED
+                .filter(n -> eggRecordRepository.findByHenIdAndRecordDate(n.getChickenId(), today).isEmpty()) // No egg record created!
                 .toList();
 
-        for (EggCollectionNotification n : escalated) {
-            n.setManagerEmailedAt(LocalDateTime.now());
-            eggCollectionNotificationRepository.save(n);
+        if (unresolvedAt07PM.isEmpty()) {
+            log.info("07:00 PM Check: All workers updated today's egg collection between 06:00 PM and 07:00 PM. No further escalation needed.");
+            return;
+        }
 
-            log.info("EMAILED ALERT: Sent email to Farm Manager & Primary Owner for Hen {} (Pending over 1 hour past 06:00 PM)", n.getHenCode());
+        // 2. Dispatch Manager SMS & Manager Email for each unresolved hen
+        for (EggCollectionNotification n : unresolvedAt07PM) {
+            String workerEmail = n.getAssignedWorkerEmail() != null ? n.getAssignedWorkerEmail() : "worker@farm.com";
+            User workerUser = userRepository.findByEmail(workerEmail).orElse(null);
+            String workerName = workerUser != null ? workerUser.getFullName() : "Assigned Worker";
+
+            // Manager SMS
+            if (n.getManagerSmsSentAt() == null) {
+                User managerUser = userRepository.findAll().stream()
+                        .filter(u -> u.getRole() == Role.SUPER_ADMIN || u.getRole() == Role.USER)
+                        .findFirst().orElse(null);
+                String managerPhone = (managerUser != null && managerUser.getPhoneNumber() != null) ? managerUser.getPhoneNumber() : "9876543210";
+
+                String managerSmsBody = String.format(
+                        "Smart Poultry Escalation:\nEgg collection for Hen %s (%s) at Smart Poultry Farm remains unresolved after 06 PM worker escalation.\nAssigned worker: %s.\nPlease review immediately.",
+                        n.getHenName() != null ? n.getHenName() : "Hen",
+                        n.getHenCode() != null ? n.getHenCode() : "N/A",
+                        workerName
+                );
+
+                smsService.sendSms(managerPhone, managerSmsBody, "FARM_MANAGER");
+                n.setManagerSmsSentAt(LocalDateTime.now(IST_ZONE));
+
+                notificationAnalyticsService.recordAuditEvent(
+                        n.getId(),
+                        "MANAGER_SMS_SENT",
+                        "07:00 PM Manager SMS Escalation Sent to " + managerPhone,
+                        "System"
+                );
+            }
+
+            // Manager Email
+            if (n.getManagerEmailSentAt() == null) {
+                n.setManagerEmailSentAt(LocalDateTime.now(IST_ZONE));
+                n.setManagerEmailedAt(LocalDateTime.now(IST_ZONE));
+
+                String managerSubject = "URGENT: Unresolved Egg Collection - " + n.getHenCode();
+                String managerBody = String.format(
+                        "Attention Farm Manager,\n\n"
+                                + "Egg collection task for Hen %s (%s) remains unresolved past the 06:00 PM worker escalation cutoff.\n\n"
+                                + "Farm Name: Smart Poultry Farm\n"
+                                + "Hen Code: %s\n"
+                                + "Breed: %s\n"
+                                + "Assigned Worker: %s (%s)\n"
+                                + "Collection Date: %s\n"
+                                + "Current Status: %s\n"
+                                + "06:00 PM Escalation Time: %s\n\n"
+                                + "Please review the Smart Poultry Management Dashboard to take immediate action.",
+                        n.getHenName() != null ? n.getHenName() : "Hen",
+                        n.getHenCode(),
+                        n.getHenCode(),
+                        n.getBreed(),
+                        workerName,
+                        workerEmail,
+                        n.getNotificationDate(),
+                        n.getStatus(),
+                        n.getEscalatedAt() != null ? n.getEscalatedAt().format(DateTimeFormatter.ofPattern("hh:mm a")) : "06:00 PM"
+                );
+
+                userRepository.findAll().forEach(u -> emailService.sendEscalationEmail(u.getEmail(), managerSubject, managerBody));
+            }
+
+            eggCollectionNotificationRepository.save(n);
+        }
+
+        // 3. Consolidated Email ONLY to Primary Owner
+        List<EggCollectionNotification> ownerPendingList = unresolvedAt07PM.stream()
+                .filter(n -> n.getOwnerEmailSentAt() == null)
+                .toList();
+
+        if (!ownerPendingList.isEmpty()) {
+            StringBuilder henListBuilder = new StringBuilder();
+            int idx = 1;
+            for (EggCollectionNotification n : ownerPendingList) {
+                henListBuilder.append(String.format("%d. Hen %s (%s) | Breed: %s | Worker: %s | Status: %s\n",
+                        idx++,
+                        n.getHenCode(),
+                        n.getHenName() != null ? n.getHenName() : "Hen",
+                        n.getBreed(),
+                        n.getAssignedWorkerEmail() != null ? n.getAssignedWorkerEmail() : "worker@farm.com",
+                        n.getStatus()));
+            }
+
+            String ownerSubject = "Smart Poultry Alert: Unresolved Egg Collection Escalation Report";
+            String ownerBody = String.format(
+                    "Attention Primary Owner,\n\n"
+                            + "The following %d daily egg collection task(s) remain UNRESOLVED at 07:00 PM IST after worker escalation:\n\n"
+                            + "%s\n"
+                            + "Farm Name: Smart Poultry Farm\n"
+                            + "Escalation Level: 07:00 PM Executive Level Escalation\n"
+                            + "Required Action: Please review farm manager and worker performance on the dashboard.\n",
+                    ownerPendingList.size(),
+                    henListBuilder.toString()
+            );
+
+            User ownerUser = userRepository.findAll().stream().findFirst().orElse(null);
+            String ownerEmail = ownerUser != null ? ownerUser.getEmail() : "owner@farm.com";
+
+            emailService.sendEscalationEmail(ownerEmail, ownerSubject, ownerBody);
+
+            for (EggCollectionNotification n : ownerPendingList) {
+                n.setOwnerEmailSentAt(LocalDateTime.now(IST_ZONE));
+                eggCollectionNotificationRepository.save(n);
+
+                notificationAnalyticsService.recordAuditEvent(
+                        n.getId(),
+                        "OWNER_CONSOLIDATED_EMAIL_SENT",
+                        "07:00 PM Consolidated Owner Email Sent to " + ownerEmail,
+                        "System"
+                );
+            }
+
+            log.info("CONSOLIDATED OWNER EMAIL: Sent 1 consolidated email for {} unresolved hen(s) to Primary Owner ({})",
+                    ownerPendingList.size(), ownerEmail);
         }
     }
 
@@ -454,7 +735,7 @@ public class EggNotificationServiceImpl implements EggNotificationService {
     }
 
     private EggNotificationDTOs.EggNotificationResponse toResponse(EggCollectionNotification n) {
-        boolean isRescheduledActive = n.getRescheduledUntil() != null && n.getRescheduledUntil().isAfter(LocalDateTime.now());
+        boolean isRescheduledActive = n.getRescheduledUntil() != null && n.getRescheduledUntil().isAfter(LocalDateTime.now(IST_ZONE));
 
         return EggNotificationDTOs.EggNotificationResponse.builder()
                 .id(n.getId())

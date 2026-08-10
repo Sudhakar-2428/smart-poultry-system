@@ -51,9 +51,9 @@ public class HealthRecordController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'VETERINARIAN')")
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'MANAGER', 'ADMIN', 'SUPER_ADMIN', 'VETERINARIAN')")
     @Operation(summary = "Log a health checkup or treatment record", 
-               description = "Records details for checkups, diseases, surgeries, vaccinations, or deworming programs. Requires ADMIN/MANAGER/VETERINARIAN.")
+               description = "Records details for checkups, diseases, surgeries, vaccinations, or deworming programs.")
     public ResponseEntity<ApiResponse<HealthRecordResponse>> createRecord(@Valid @RequestBody HealthRecordRequest request) {
         log.info("REST request to register health record. Code: {}", request.getRecordCode());
         HealthRecordResponse response = healthService.createHealthRecord(request);

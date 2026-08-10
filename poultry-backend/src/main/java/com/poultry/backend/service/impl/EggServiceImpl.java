@@ -25,6 +25,13 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.poultry.backend.repository.ChickenTimelineRepository;
+import com.poultry.backend.repository.EggCollectionNotificationRepository;
+import com.poultry.backend.repository.EggCollectionQueueRepository;
+import com.poultry.backend.repository.EggCollectionRepository;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -34,6 +41,10 @@ public class EggServiceImpl implements EggService {
     private final EggBatchRepository eggBatchRepository;
     private final ChickenRepository chickenRepository;
     private final FarmSettingRepository farmSettingRepository;
+    private final EggCollectionQueueRepository eggCollectionQueueRepository;
+    private final EggCollectionNotificationRepository eggCollectionNotificationRepository;
+    private final ChickenTimelineRepository chickenTimelineRepository;
+    private final EggCollectionRepository eggCollectionRepository;
     private final EggMapper eggMapper;
 
     @Override
@@ -42,7 +53,7 @@ public class EggServiceImpl implements EggService {
         log.info("Recording daily eggs for hen ID: {}", request.getHenId());
 
         // Validate damaged eggs count
-        if (request.getDamagedEggs() > request.getNumberOfEggs()) {
+        if (request.getDamagedEggs() != null && request.getDamagedEggs() > request.getNumberOfEggs()) {
             throw new ValidationException("Damaged eggs cannot exceed total eggs.");
         }
 
@@ -65,11 +76,106 @@ public class EggServiceImpl implements EggService {
             throw new ValidationException("Only ACTIVE female chickens can record eggs.");
         }
 
-        EggRecord record = eggMapper.toRecordEntity(request);
-        record.setHen(hen);
+        LocalDate recDate = request.getRecordDate();
+        int damagedCount = request.getDamagedEggs() != null ? request.getDamagedEggs() : 0;
+        int healthyCount = Math.max(0, request.getNumberOfEggs() - damagedCount);
+
+        // Check if record for today already exists -> Update existing if present
+        EggRecord record = eggRecordRepository.findByHenIdAndRecordDate(hen.getId(), recDate)
+                .map(existing -> {
+                    existing.setNumberOfEggs(request.getNumberOfEggs());
+                    existing.setDamagedEggs(damagedCount);
+                    existing.setRemarks(request.getRemarks());
+                    return existing;
+                })
+                .orElseGet(() -> {
+                    EggRecord newRec = eggMapper.toRecordEntity(request);
+                    newRec.setHen(hen);
+                    return newRec;
+                });
+
         EggRecord savedRecord = eggRecordRepository.save(record);
 
-        log.info("AUDIT: Daily egg recording registered. ID: {}, Hen ID: {}, Count: {}, Damaged: {}",
+        // Update EggCollection aggregate metrics for this hen if present
+        com.poultry.backend.entity.EggCollection activeCol = eggCollectionRepository.findByFemaleChickenIdAndStatus(hen.getId(), com.poultry.backend.entity.EggCollectionStatus.ACTIVE).orElse(null);
+        if (activeCol != null) {
+            activeCol.setTodayEggCount(request.getNumberOfEggs());
+            activeCol.setTotalEggCount(activeCol.getTotalEggCount() + healthyCount);
+            eggCollectionRepository.save(activeCol);
+        }
+
+        LocalDateTime completedAt = LocalDateTime.now(ZoneId.of("Asia/Kolkata"));
+
+        // Sync Queue Item
+        eggCollectionQueueRepository.findByQueueDateAndChickenId(recDate, hen.getId())
+                .ifPresentOrElse(q -> {
+                    q.setStatus("COMPLETED");
+                    q.setHealthyEggs(healthyCount);
+                    q.setDamagedEggs(damagedCount);
+                    q.setRemarks(request.getRemarks());
+                    q.setCompletedAt(completedAt);
+                    eggCollectionQueueRepository.save(q);
+                }, () -> {
+                    EggCollectionQueueItem newItem = EggCollectionQueueItem.builder()
+                            .queueDate(recDate)
+                            .chickenId(hen.getId())
+                            .henCode(hen.getChickenCode())
+                            .henName(hen.getName() != null ? hen.getName() : "Hen " + hen.getChickenCode())
+                            .breed(hen.getBreed() != null ? hen.getBreed().name() : "Country")
+                            .pairingCode("PAIR-2026-001")
+                            .eggLayingStartDate(recDate.minusDays(14))
+                            .currentEggCount(12)
+                            .status("COMPLETED")
+                            .healthyEggs(healthyCount)
+                            .damagedEggs(damagedCount)
+                            .remarks(request.getRemarks())
+                            .completedAt(completedAt)
+                            .assignedWorkerEmail("worker@farm.com")
+                            .build();
+                    eggCollectionQueueRepository.save(newItem);
+                });
+
+        // Sync Notification Record
+        eggCollectionNotificationRepository.findFirstByChickenIdAndNotificationDate(hen.getId(), recDate)
+                .ifPresentOrElse(n -> {
+                    n.setStatus("COMPLETED");
+                    n.setHealthyEggs(healthyCount);
+                    n.setDamagedEggs(damagedCount);
+                    n.setRemarks(request.getRemarks());
+                    n.setCompletedAt(completedAt);
+                    eggCollectionNotificationRepository.save(n);
+                }, () -> {
+                    EggCollectionNotification newNotif = EggCollectionNotification.builder()
+                            .chickenId(hen.getId())
+                            .henCode(hen.getChickenCode())
+                            .henName(hen.getName() != null ? hen.getName() : "Hen " + hen.getChickenCode())
+                            .breed(hen.getBreed() != null ? hen.getBreed().name() : "Country")
+                            .notificationDate(recDate)
+                            .status("COMPLETED")
+                            .healthyEggs(healthyCount)
+                            .damagedEggs(damagedCount)
+                            .remarks(request.getRemarks())
+                            .completedAt(completedAt)
+                            .reminderCount(0)
+                            .escalationCount(0)
+                            .maxRemindersBeforeEscalation(3)
+                            .assignedWorkerEmail("worker@farm.com")
+                            .build();
+                    eggCollectionNotificationRepository.save(newNotif);
+                });
+
+        // Log Timeline Event
+        chickenTimelineRepository.save(ChickenTimelineEvent.builder()
+                .chicken(hen)
+                .title("Egg Record Saved")
+                .description("Logged " + request.getNumberOfEggs() + " eggs (" + healthyCount + " healthy, " + damagedCount + " damaged).")
+                .eventType("EGG_RECORDED")
+                .moduleName("EGG_COLLECTION")
+                .relatedEntityId(savedRecord.getId())
+                .createdBy("System")
+                .build());
+
+        log.info("AUDIT: Daily egg recording registered and synced. ID: {}, Hen ID: {}, Count: {}, Damaged: {}",
                 savedRecord.getId(), hen.getId(), savedRecord.getNumberOfEggs(), savedRecord.getDamagedEggs());
 
         return eggMapper.toRecordResponse(savedRecord);

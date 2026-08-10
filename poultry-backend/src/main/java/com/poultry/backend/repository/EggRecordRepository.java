@@ -9,8 +9,14 @@ import java.time.LocalDate;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Optional;
+
 @Repository
 public interface EggRecordRepository extends JpaRepository<EggRecord, Long>, JpaSpecificationExecutor<EggRecord> {
+
+    Optional<EggRecord> findByHenIdAndRecordDate(Long henId, LocalDate recordDate);
+
+    Optional<EggRecord> findTopByHenIdOrderByRecordDateDesc(Long henId);
 
     @Query("SELECT COALESCE(SUM(r.numberOfEggs), 0) FROM EggRecord r")
     long sumTotalEggsProduced();

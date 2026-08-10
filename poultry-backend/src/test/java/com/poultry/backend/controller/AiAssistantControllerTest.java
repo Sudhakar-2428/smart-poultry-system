@@ -50,7 +50,9 @@ public class AiAssistantControllerTest {
 
         when(aiAssistantService.processQuery(any())).thenReturn(mockResponse);
 
-        AiAssistantDTOs.AiQueryRequest request = new AiAssistantDTOs.AiQueryRequest("What is today's egg production?");
+        AiAssistantDTOs.AiQueryRequest request = AiAssistantDTOs.AiQueryRequest.builder()
+                .prompt("What is today's egg production?")
+                .build();
 
         mockMvc.perform(post("/api/v1/ai/query")
                         .contentType(MediaType.APPLICATION_JSON)

@@ -3,6 +3,10 @@ import { AuthService } from './authService.js';
 import { Storage } from './storage.js';
 import { showToast, Api } from './api.js';
 
+if (typeof window !== 'undefined') {
+  window.Api = Api;
+}
+
 // Top-level fast authentication guard to prevent page flashing
 (function() {
   const path = window.location.pathname;
@@ -4114,7 +4118,21 @@ function initEggNotificationFloatingSystem() {
   `;
   document.body.appendChild(container);
 
+  function isPast06PMIst() {
+    try {
+      const nowIst = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+      return nowIst.getHours() >= 18;
+    } catch (e) {
+      return new Date().getHours() >= 18;
+    }
+  }
+
   async function checkPendingNotifications() {
+    if (isPast06PMIst()) {
+      if (container) container.style.display = "none";
+      return;
+    }
+
     try {
       const qRes = await window.Api.get("egg-queue/today").catch(() => null);
       if (qRes && qRes.success && qRes.data) {
@@ -4137,6 +4155,11 @@ function initEggNotificationFloatingSystem() {
   }
 
   function showConsolidatedQueuePopup(q) {
+    if (isPast06PMIst()) {
+      if (container) container.style.display = "none";
+      return;
+    }
+
     container.innerHTML = `
       <div style="padding: 16px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
@@ -4157,7 +4180,7 @@ function initEggNotificationFloatingSystem() {
           <span style="color: #E11D48; font-weight: 700;">Escalated: ${q.escalatedCount}</span>
         </div>
 
-        <button onclick="location.href='egg-collection.html'" style="width: 100%; background: linear-gradient(135deg, #2563EB, #1D4ED8); color: white; border: none; padding: 10px; border-radius: 10px; font-weight: 700; font-size: 0.82rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
+        <button onclick="location.href='egg-tracking.html?collectionQueue=true'" style="width: 100%; background: linear-gradient(135deg, #2563EB, #1D4ED8); color: white; border: none; padding: 10px; border-radius: 10px; font-weight: 700; font-size: 0.82rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
           <i class="fa-solid fa-arrow-right-to-bracket"></i> Open Egg Collection Queue
         </button>
       </div>
@@ -4424,6 +4447,8 @@ function initAiAssistantFloatingWidget() {
     </div>
   `;
 
+  const currentConversationId = "conv_" + Math.random().toString(36).substring(2, 11);
+
   document.body.appendChild(drawer);
 
   const styleEl = document.createElement("style");
@@ -4439,10 +4464,36 @@ function initAiAssistantFloatingWidget() {
 
   let isOpen = false;
 
+  const apiClient = window.Api || Api;
+
+  async function loadDynamicSuggestions() {
+    try {
+      const res = await apiClient.get("ai/suggested-questions").catch(() => null);
+      const suggestions = (res && res.success && Array.isArray(res.data)) ? res.data : null;
+      if (suggestions && suggestions.length > 0) {
+        const chipsContainer = document.getElementById("ai-suggested-chips");
+        if (chipsContainer) {
+          chipsContainer.innerHTML = "";
+          suggestions.forEach(q => {
+            const btn = document.createElement("button");
+            btn.className = "ai-chip-btn";
+            btn.setAttribute("data-q", q);
+            btn.innerText = q;
+            btn.addEventListener("click", () => sendQuery(q));
+            chipsContainer.appendChild(btn);
+          });
+        }
+      }
+    } catch (e) {
+      console.warn("Failed to load dynamic AI suggestions:", e);
+    }
+  }
+
   function toggleDrawer() {
     isOpen = !isOpen;
     if (isOpen) {
       drawer.style.display = "flex";
+      loadDynamicSuggestions();
       requestAnimationFrame(() => {
         drawer.style.transform = "translateY(0)";
         drawer.style.opacity = "1";
@@ -4506,20 +4557,32 @@ function initAiAssistantFloatingWidget() {
     msgContainer.scrollTop = msgContainer.scrollHeight;
 
     try {
-      const res = await window.Api.post("ai/query", { prompt: question });
+      const res = await apiClient.post("ai/query", {
+        prompt: question,
+        conversationId: currentConversationId
+      });
       msgContainer.removeChild(typingMsg);
 
       const aiMsg = document.createElement("div");
-      aiMsg.style.cssText = "align-self: flex-start; max-width: 85%; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px 12px 12px 2px; padding: 10px 12px; color: #0F172A;";
+      aiMsg.style.cssText = "align-self: flex-start; max-width: 90%; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px 12px 12px 2px; padding: 12px 14px; color: #0F172A; line-height: 1.45;";
       
       const payload = (res && res.data) ? res.data : res;
       let text = payload.answer || "Query processed successfully.";
-      // Format bold text
+
+      // Rich Markdown parsing
+      text = text.replace(/### (.*?)\n/g, '<h6 style="margin: 6px 0 8px 0; color: #1E293B; font-weight: 700; font-size: 0.88rem; border-bottom: 1px dashed #CBD5E1; padding-bottom: 4px;">$1</h6>');
       text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      text = text.replace(/- (.*?)\n/g, '<div style="margin-bottom: 4px; padding-left: 8px; border-left: 2px solid #3B82F6;">$1</div>');
+      text = text.replace(/\n/g, '<br/>');
 
       let linksHtml = "";
       if (Array.isArray(payload.relatedLinks) && payload.relatedLinks.length > 0) {
-        linksHtml = `<div style="margin-top: 8px;"><a href="${payload.relatedLinks[0]}" style="color: #2563EB; font-weight: 700; text-decoration: none;" target="_blank"><i class="fa-solid fa-arrow-right-to-bracket"></i> Open Module Page</a></div>`;
+        linksHtml = `<div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px;">`;
+        payload.relatedLinks.forEach(url => {
+          const label = url.includes("flock") ? "View Chicken Profile" : url.includes("egg") ? "Open Egg Tracking" : url.includes("health") ? "Open Health Records" : "Open Module";
+          linksHtml += `<a href="${url}" style="background: #2563EB; color: white; font-weight: 700; font-size: 0.72rem; padding: 4px 10px; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;"><i class="fa-solid fa-arrow-right-to-bracket"></i> ${label}</a>`;
+        });
+        linksHtml += `</div>`;
       }
 
       aiMsg.innerHTML = `<div>${text}</div>${linksHtml}`;
@@ -4635,18 +4698,44 @@ document.addEventListener('DOMContentLoaded', () => {
    COMPLETE CHICKEN UPDATE MODULE WORKFLOW
    ========================================================= */
 window.openUpdateChickenModule = async function(preselectedId = null) {
-  const dashActionModal = document.getElementById('dashboard-action-modal');
-  const dashModalBody = document.getElementById('modal-action-body-space');
-  const dashModalTitle = document.getElementById('modal-action-title');
+  let dashActionModal = document.getElementById('dashboard-action-modal');
+  let dashModalBody = document.getElementById('modal-action-body-space');
+  let dashModalTitle = document.getElementById('modal-action-title');
+
+  if (!dashActionModal) {
+    const modalWrapper = document.createElement('div');
+    modalWrapper.id = 'dashboard-action-modal';
+    modalWrapper.className = 'custom-modal-overlay';
+    modalWrapper.style.display = 'none';
+    modalWrapper.innerHTML = `
+      <div class="custom-modal-card" style="max-width: 680px; width: 92%; max-height: 90vh; overflow-y: auto;">
+        <div class="custom-modal-header" style="border-bottom: 1px solid #E2E8F0; padding-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+          <h3 id="modal-action-title" style="color: #0F172A; font-size: 1.15rem; margin: 0; font-weight: 800;">Update Chicken Profile</h3>
+          <button type="button" class="modal-close-btn" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748B;" onclick="const m=document.getElementById('dashboard-action-modal'); if(m){m.classList.remove('open'); m.style.display='none';}">&times;</button>
+        </div>
+        <div class="custom-modal-body" id="modal-action-body-space" style="padding-top: 16px;"></div>
+      </div>
+    `;
+    document.body.appendChild(modalWrapper);
+    dashActionModal = document.getElementById('dashboard-action-modal');
+    dashModalBody = document.getElementById('modal-action-body-space');
+    dashModalTitle = document.getElementById('modal-action-title');
+  }
 
   function openActionModal(title, contentHtml) {
     if (dashModalTitle) dashModalTitle.textContent = title;
     if (dashModalBody) dashModalBody.innerHTML = contentHtml;
-    if (dashActionModal) dashActionModal.classList.add('open');
+    if (dashActionModal) {
+      dashActionModal.classList.add('open');
+      dashActionModal.style.display = 'flex';
+    }
   }
 
   function closeActionModal() {
-    if (dashActionModal) dashActionModal.classList.remove('open');
+    if (dashActionModal) {
+      dashActionModal.classList.remove('open');
+      dashActionModal.style.display = 'none';
+    }
   }
 
   if (preselectedId) {

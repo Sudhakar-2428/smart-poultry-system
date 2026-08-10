@@ -182,8 +182,11 @@ public class EggCollectionDTOs {
         
         private LocalDate pairingDate;
         private LocalDate eggLayingStartedDate;
+        private LocalDate lastEggCollectionDate;
         private Integer currentBatchNumber;
         private Integer totalEggs;
+        private Integer healthyEggs;
+        private Integer brokenEggs;
         
         private List<BatchSummaryResponse> batchHistory;
     }

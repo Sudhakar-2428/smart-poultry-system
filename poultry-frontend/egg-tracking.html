@@ -16,6 +16,51 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <style>
+    /* Full-Width Workspace & Responsive Layout System */
+    #egg-list-workspace {
+      width: 100% !important;
+      max-width: 100% !important;
+      box-sizing: border-box !important;
+    }
+
+    #collection-queue-section {
+      width: 100% !important;
+      max-width: 100% !important;
+      box-sizing: border-box !important;
+    }
+
+    #queue-cards-grid,
+    #hens-grid,
+    #batches-grid,
+    #incubation-grid,
+    #brooder-grid {
+      display: grid !important;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      gap: 20px !important;
+      width: 100% !important;
+      box-sizing: border-box !important;
+    }
+
+    @media (max-width: 1200px) {
+      #queue-cards-grid,
+      #hens-grid,
+      #batches-grid,
+      #incubation-grid,
+      #brooder-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      }
+    }
+
+    @media (max-width: 768px) {
+      #queue-cards-grid,
+      #hens-grid,
+      #batches-grid,
+      #incubation-grid,
+      #brooder-grid {
+        grid-template-columns: 1fr !important;
+      }
+    }
+
     /* Premium Visual Overrides & Animations System */
     :root {
       --anim-page-dur: 300ms;
@@ -593,7 +638,7 @@
         </div>
 
         <!-- Summary metrics -->
-        <div class="status-cards-grid stagger-load stagger-delay-2" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 24px;">
+        <div class="status-cards-grid stagger-load stagger-delay-2" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; width: 100%; box-sizing: border-box; margin-bottom: 32px;">
           <!-- Metric 1: Total Eggs Today -->
           <div class="status-card shadow-sm">
             <div class="status-icon-box c-gold" style="background-color: rgba(255, 193, 7, 0.12); color: #F57C00;">
@@ -601,7 +646,29 @@
             </div>
             <div class="status-details">
               <span class="status-num-val" id="stats-today-eggs">0</span>
-              <span class="status-title-lbl">Total Eggs Today</span>
+              <span class="status-title-lbl">Today's Eggs (Total)</span>
+            </div>
+          </div>
+
+          <!-- Metric 1.5: Healthy / Not Broken Today -->
+          <div class="status-card shadow-sm">
+            <div class="status-icon-box c-green" style="background-color: rgba(16, 185, 129, 0.12); color: #10B981;">
+              <i class="fa-solid fa-circle-check"></i>
+            </div>
+            <div class="status-details">
+              <span class="status-num-val" id="stats-today-healthy">0</span>
+              <span class="status-title-lbl">Healthy / Not Broken</span>
+            </div>
+          </div>
+
+          <!-- Metric 1.6: Broken / Damaged Today -->
+          <div class="status-card shadow-sm">
+            <div class="status-icon-box" style="background-color: rgba(220, 38, 38, 0.12); color: #DC2626;">
+              <i class="fa-solid fa-crack"></i>
+            </div>
+            <div class="status-details">
+              <span class="status-num-val" id="stats-today-broken">0</span>
+              <span class="status-title-lbl">Broken / Damaged</span>
             </div>
           </div>
 
@@ -639,6 +706,30 @@
           </div>
         </div>
 
+        <!-- Today's Egg Collection Queue Workspace Banner (Full Width) -->
+        <div id="collection-queue-section" style="width: 100%; box-sizing: border-box; margin-top: 32px; margin-bottom: 24px; background: rgba(255,255,255,0.92); backdrop-filter: blur(16px); border: 1.5px solid #E2E8F0; border-radius: 20px; padding: 24px; box-shadow: 0 10px 30px rgba(15,23,42,0.04);">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+            <div>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="background: #EFF6FF; color: #2563EB; font-weight: 800; font-size: 0.75rem; padding: 4px 12px; border-radius: 20px; border: 1px solid #BFDBFE;">
+                  <i class="fa-solid fa-layer-group"></i> DAYTIME WORKFLOW
+                </span>
+                <h2 style="font-size: 1.4rem; font-weight: 800; color: #0F172A; margin: 0;">
+                  🥚 Today's Egg Collection Queue & Active Laying Hens
+                </h2>
+              </div>
+              <p style="font-size: 0.88rem; color: #64748B; margin: 6px 0 0 0;">View active laying hens. Log YES (Recorded), NO (Skipped), or STILL NOT NOW (Remind later). Click any card to expand details below.</p>
+            </div>
+            
+            <div style="display: flex; gap: 12px; font-size: 0.82rem; font-weight: 700; flex-wrap: wrap;">
+              <span style="background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; padding: 6px 14px; border-radius: 12px;" id="lbl-queue-completed">Completed: 0</span>
+              <span style="background: #FEF3C7; color: #D97706; border: 1px solid #FDE68A; padding: 6px 14px; border-radius: 12px;" id="lbl-queue-pending">Pending: 0</span>
+              <span style="background: #EFF6FF; color: #2563EB; border: 1px solid #BFDBFE; padding: 6px 14px; border-radius: 12px;" id="lbl-queue-rescheduled">Rescheduled: 0</span>
+              <span style="background: #FEF2F2; color: #E11D48; border: 1px solid #FECDD3; padding: 6px 14px; border-radius: 12px;" id="lbl-queue-escalated">Escalated: 0</span>
+            </div>
+          </div>
+        </div>
+
         <!-- Action/Filter Bar -->
         <div class="flock-action-bar-card">
           <div class="action-bar-top-row">
@@ -658,9 +749,218 @@
           <span class="filter-pill" data-filter="sick">Observation / Sick</span>
         </div>
 
-        <!-- Cards Deck Grid Viewport -->
-        <div class="flock-grid-view" id="hens-grid">
+        <!-- Outer Hen Cards Grid (Responsive 3 Columns Desktop) -->
+        <div class="flock-grid-view" id="hens-grid" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; width: 100%; box-sizing: border-box;">
           <!-- Populated dynamically via JS -->
+        </div>
+
+        <!-- Empty state layout placeholder -->
+        <div class="empty-state-card" id="hens-empty-block" style="display: none; padding: 60px 24px; text-align: center; background: rgba(255, 255, 255, 0.45); border: 1.5px dashed rgba(226, 232, 240, 0.8); border-radius: 20px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 8px 32px rgba(15, 23, 42, 0.02); max-width: 500px; margin: 40px auto;">
+          <div class="empty-illustration-box" style="margin-bottom: 24px; position: relative; display: inline-flex; align-items: center; justify-content: center; width: 120px; height: 120px; border-radius: 50%; background: linear-gradient(135deg, rgba(230, 81, 0, 0.05), rgba(76, 175, 80, 0.05));">
+            <svg width="60" height="60" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M32 12C32 12 34.4 18.4 37.6 18.4C40.8 18.4 44 14.4 44 14.4C44 14.4 43.2 20.8 47.2 23.2C51.2 25.6 55.2 24.8 55.2 24.8C55.2 24.8 50.4 29.6 50.4 34.4C50.4 39.2 52.8 44.8 48 50.4C43.2 56 33.6 57.6 28 57.6C20 57.6 12 52 9.6 44C7.2 36 9.6 28 15.2 21.6C20.8 15.2 28 12 32 12Z" fill="rgba(76, 175, 80, 0.15)"/>
+              <circle cx="32" cy="38" r="8" fill="rgba(255, 193, 7, 0.25)"/>
+              <path d="M32 20C34 20 38 24 38 29C38 34 33 37 32 37C31 37 26 34 26 29C26 24 30 20 32 20Z" fill="var(--primary-green)"/>
+              <path d="M29 35C29 35 30 38 32 38C34 38 35 35 35 35" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            <div style="position: absolute; bottom: 8px; right: 8px; background: #FFFFFF; font-size: 1.1rem; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,0.06);">🥚</div>
+          </div>
+          <h3 style="font-size: 1.25rem; font-weight: 800; color: var(--neutral-dark); margin: 0 0 8px 0; letter-spacing: -0.01em;">No active laying hens available.</h3>
+          <p style="color: var(--neutral-gray); font-size: 0.9rem; line-height: 1.5; margin: 0 auto 24px auto;">To begin recording daily egg yields, register new hens or update their status in the flock registry.</p>
+          <a href="flock.html" class="btn btn-primary btn-ripple" style="padding: 10px 24px; border-radius: 30px; font-weight: 600; font-size: 0.9rem; box-shadow: 0 4px 12px rgba(46, 125, 50, 0.15);">
+            <i class="fa-solid fa-plus-circle"></i> Register Chicken
+          </a>
+        </div>
+
+        <!-- SINGLE EXPANDED DETAILED HEN PROFILE PANEL (Full Width Below Grid) -->
+        <div id="selected-hen-detail-panel" style="display: none; margin-top: 32px; margin-bottom: 40px; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(16px); border: 2px solid #059669; border-radius: 24px; padding: 28px; box-shadow: 0 20px 40px rgba(5,150,105,0.08); transition: all 0.3s ease;">
+          
+          <!-- Panel Header -->
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; border-bottom: 1.5px solid #E2E8F0; padding-bottom: 20px; margin-bottom: 24px;">
+            <div style="display: flex; align-items: center; gap: 20px;">
+              <div id="detail-hen-avatar" style="width: 72px; height: 72px; border-radius: 50%; background: #EFF6FF; border: 2px solid #BFDBFE; display: flex; align-items: center; justify-content: center; font-size: 2.2rem; overflow: hidden; box-shadow: 0 4px 12px rgba(37,99,235,0.1);">
+                🐔
+              </div>
+              <div>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <h2 id="detail-hen-name" style="font-size: 1.6rem; font-weight: 800; color: #0F172A; margin: 0;">Hen Name</h2>
+                  <span id="detail-hen-code-badge" style="background: #059669; color: white; font-weight: 800; font-size: 0.8rem; padding: 3px 10px; border-radius: 20px;">CHK-000001</span>
+                </div>
+                <div style="font-size: 0.88rem; color: #64748B; margin-top: 6px; display: flex; gap: 16px; flex-wrap: wrap;">
+                  <span>Breed: <strong id="detail-hen-breed" style="color: #1E293B;">BV300</strong></span>
+                  <span>•</span>
+                  <span>Age: <strong id="detail-hen-age" style="color: #1E293B;">N/A</strong></span>
+                  <span>•</span>
+                  <span>Worker: <strong id="detail-hen-worker" style="color: #1E293B;">worker@farm.com</strong></span>
+                </div>
+                <div style="display: flex; gap: 8px; margin-top: 10px;">
+                  <span id="detail-hen-health-pill" class="chk-status-pill healthy">Healthy</span>
+                  <span id="detail-hen-status-pill" style="font-weight: 800; font-size: 0.75rem; padding: 4px 12px; border-radius: 20px; text-transform: uppercase; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;">PENDING</span>
+                </div>
+              </div>
+            </div>
+
+            <button type="button" id="btn-close-detail-panel" class="btn btn-cancel" style="padding: 8px 16px; border-radius: 20px; font-size: 0.85rem; font-weight: 600;">
+              <i class="fa-solid fa-xmark"></i> Close Panel
+            </button>
+          </div>
+
+          <!-- Key Statistics Cards Row -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 28px;">
+            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 14px; padding: 16px;">
+              <div style="font-size: 0.78rem; font-weight: 700; color: #64748B; margin-bottom: 4px;">EGGS TODAY</div>
+              <div id="detail-stat-today" style="font-size: 1.6rem; font-weight: 800; color: #2563EB;">0</div>
+            </div>
+            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 14px; padding: 16px;">
+              <div style="font-size: 0.78rem; font-weight: 700; color: #64748B; margin-bottom: 4px;">TOTAL EGGS LAID</div>
+              <div id="detail-stat-total" style="font-size: 1.6rem; font-weight: 800; color: #0F172A;">0</div>
+            </div>
+            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 14px; padding: 16px;">
+              <div style="font-size: 0.78rem; font-weight: 700; color: #64748B; margin-bottom: 4px;">DAMAGED EGGS</div>
+              <div id="detail-stat-damaged" style="font-size: 1.6rem; font-weight: 800; color: #DC2626;">0</div>
+            </div>
+            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 14px; padding: 16px;">
+              <div style="font-size: 0.78rem; font-weight: 700; color: #64748B; margin-bottom: 4px;">NOT DAMAGED EGGS</div>
+              <div id="detail-stat-not-damaged" style="font-size: 1.6rem; font-weight: 800; color: #059669;">0</div>
+            </div>
+          </div>
+
+          <!-- Today's Egg Collection Box -->
+          <div id="detail-workflow-box" style="background: linear-gradient(135deg, #F0F9FF, #E0F2FE); border: 1.5px solid #BAE6FD; border-radius: 16px; padding: 20px; margin-bottom: 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+            <div>
+              <h4 id="detail-workflow-title" style="margin: 0; font-size: 1.05rem; font-weight: 800; color: #0369A1;">Today's Egg Collection Workflow</h4>
+              <p id="detail-workflow-desc" style="margin: 4px 0 0 0; font-size: 0.85rem; color: #0284C7;">Has this hen laid egg(s) today?</p>
+            </div>
+            <div style="display: flex; gap: 10px;">
+              <button type="button" id="btn-detail-yes" class="btn btn-primary" style="background: #059669; border-color: #059669; height: 40px; font-weight: 700; padding: 0 20px;">
+                <i class="fa-solid fa-circle-check"></i> ✓ YES
+              </button>
+              <button type="button" id="btn-detail-no" class="btn btn-outline" style="color: #D97706; border-color: #D97706; height: 40px; font-weight: 700; padding: 0 20px;">
+                <i class="fa-solid fa-circle-xmark"></i> ✕ NO
+              </button>
+              <button type="button" id="btn-detail-reschedule" class="btn btn-cancel" style="background: #2563EB; color: white; border-color: #2563EB; height: 40px; font-weight: 700; padding: 0 20px;">
+                <i class="fa-solid fa-clock"></i> ◷ STILL NOT NOW
+              </button>
+            </div>
+          </div>
+
+          <!-- Tab Navigation Bar -->
+          <div style="display: flex; gap: 8px; border-bottom: 2px solid #E2E8F0; margin-bottom: 24px; overflow-x: auto; padding-bottom: 2px;" id="detail-profile-tabs">
+            <button type="button" class="tab-btn active" data-tab="overview" style="padding: 10px 18px; font-weight: 700; font-size: 0.88rem; color: #2563EB; border: none; background: none; border-bottom: 3px solid #2563EB; cursor: pointer;">Overview</button>
+            <button type="button" class="tab-btn" data-tab="collection" style="padding: 10px 18px; font-weight: 600; font-size: 0.88rem; color: #64748B; border: none; background: none; cursor: pointer;">Egg Collection</button>
+            <button type="button" class="tab-btn" data-tab="production" style="padding: 10px 18px; font-weight: 600; font-size: 0.88rem; color: #64748B; border: none; background: none; cursor: pointer;">Egg Production</button>
+            <button type="button" class="tab-btn" data-tab="health" style="padding: 10px 18px; font-weight: 600; font-size: 0.88rem; color: #64748B; border: none; background: none; cursor: pointer;">Health & Notes</button>
+            <button type="button" class="tab-btn" data-tab="history" style="padding: 10px 18px; font-weight: 600; font-size: 0.88rem; color: #64748B; border: none; background: none; cursor: pointer;">History</button>
+            <button type="button" class="tab-btn" data-tab="reminders" style="padding: 10px 18px; font-weight: 600; font-size: 0.88rem; color: #64748B; border: none; background: none; cursor: pointer;">Reminders</button>
+            <button type="button" class="tab-btn" data-tab="files" style="padding: 10px 18px; font-weight: 600; font-size: 0.88rem; color: #64748B; border: none; background: none; cursor: pointer;">Files</button>
+          </div>
+
+          <!-- Tab Content Panes -->
+          <div id="detail-tab-contents">
+            
+            <!-- OVERVIEW TAB -->
+            <div class="tab-pane active" data-pane="overview" style="display: block;">
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px;">
+                <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px;">
+                  <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 700; color: #0F172A;">Flock & Age Metrics</h5>
+                  <div style="display: flex; flex-direction: column; gap: 8px; font-size: 0.85rem; color: #475569;">
+                    <div style="display:flex; justify-content:space-between;"><span>Laying Start Date:</span> <strong id="overview-start-date" style="color:#0F172A;">N/A</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Days Since Laying Started:</span> <strong id="overview-days-started" style="color:#0F172A;">N/A</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Current Laying Cycle:</span> <strong id="overview-cycle-status" style="color:#2563EB;">Active Laying Cycle</strong></div>
+                  </div>
+                </div>
+                <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px;">
+                  <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 700; color: #0F172A;">Offspring & Lineage</h5>
+                  <div style="display: flex; flex-direction: column; gap: 8px; font-size: 0.85rem; color: #475569;">
+                    <div style="display:flex; justify-content:space-between;"><span>Total Lifetime Chicks:</span> <strong id="overview-chicks-count" style="color:#0F172A;">0 Chicks</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Latest Hatch Date:</span> <strong id="overview-latest-hatch" style="color:#0F172A;">N/A</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Breed Lineage:</span> <strong id="overview-lineage" style="color:#0F172A;">Standard Laying Breed</strong></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- EGG COLLECTION TAB -->
+            <div class="tab-pane" data-pane="collection" style="display: none;">
+              <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                  <h5 style="margin: 0; font-size: 0.95rem; font-weight: 700; color: #0F172A;">Today's Egg Log Details</h5>
+                  <button type="button" id="btn-detail-record-drawer" class="btn btn-primary" style="padding: 6px 14px; font-size: 0.8rem;">
+                    <i class="fa-solid fa-plus-circle"></i> Record Today's Eggs
+                  </button>
+                </div>
+                <div style="font-size: 0.85rem; color: #475569; display: flex; flex-direction: column; gap: 10px;">
+                  <div style="display:flex; justify-content:space-between; border-bottom: 1px dashed #CBD5E1; padding-bottom: 6px;">
+                    <span>Today Collection Status:</span> <strong id="col-status-text" style="color: #2563EB;">PENDING</strong>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; border-bottom: 1px dashed #CBD5E1; padding-bottom: 6px;">
+                    <span>Assigned Worker:</span> <strong id="col-worker-text" style="color: #0F172A;">worker@farm.com</strong>
+                  </div>
+                  <div style="display:flex; justify-content:space-between;">
+                    <span>Remarks / Notes:</span> <strong id="col-remarks-text" style="color: #64748B;">Daily nest box collection</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- EGG PRODUCTION TAB -->
+            <div class="tab-pane" data-pane="production" style="display: none;">
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px;">
+                <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px;">
+                  <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 700; color: #0F172A;">Egg Quality Yield</h5>
+                  <div style="font-size: 0.85rem; color: #475569; display: flex; flex-direction: column; gap: 8px;">
+                    <div style="display:flex; justify-content:space-between;"><span>Healthy (Not Damaged):</span> <strong id="prod-healthy-val" style="color:#059669;">0</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Damaged / Cracked:</span> <strong id="prod-damaged-val" style="color:#DC2626;">0</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Yield Efficiency Rate:</span> <strong id="prod-rate-val" style="color:#2563EB;">100%</strong></div>
+                  </div>
+                </div>
+                <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px;">
+                  <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 700; color: #0F172A;">Laying Batch Decisions</h5>
+                  <div style="font-size: 0.85rem; color: #475569; display: flex; flex-direction: column; gap: 8px;">
+                    <div style="display:flex; justify-content:space-between;"><span>Current Batch Status:</span> <strong id="prod-batch-status" style="color:#0F172A;">Active Laying</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Batch Decision:</span> <strong id="prod-batch-decision" style="color:#0F172A;">Collect Daily</strong></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- HEALTH & NOTES TAB -->
+            <div class="tab-pane" data-pane="health" style="display: none;">
+              <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px;">
+                <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 700; color: #0F172A;">Health Status & Observation Notes</h5>
+                <p id="health-notes-content" style="margin: 0; font-size: 0.88rem; color: #475569; line-height: 1.5;">Hen is active, healthy, and on normal feed schedule.</p>
+              </div>
+            </div>
+
+            <!-- HISTORY TAB -->
+            <div class="tab-pane" data-pane="history" style="display: none;">
+              <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px;">
+                <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 700; color: #0F172A;">Egg Collection Log History</h5>
+                <div id="detail-history-list" style="display: flex; flex-direction: column; gap: 6px; font-size: 0.82rem; max-height: 200px; overflow-y: auto;">
+                  <span style="color: #94A3B8; font-style: italic;">No historical records found for this hen.</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- REMINDERS TAB -->
+            <div class="tab-pane" data-pane="reminders" style="display: none;">
+              <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px;">
+                <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 700; color: #0F172A;">Active Reminders & Reschedule History</h5>
+                <div id="detail-reminders-content" style="font-size: 0.85rem; color: #475569;">
+                  No active daytime collection reminders set.
+                </div>
+              </div>
+            </div>
+
+            <!-- FILES TAB -->
+            <div class="tab-pane" data-pane="files" style="display: none;">
+              <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px;">
+                <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 700; color: #0F172A;">Hen Documents & Media Attachments</h5>
+                <p style="margin: 0; font-size: 0.85rem; color: #64748B;">No attached documents or photos.</p>
+              </div>
+            </div>
+
+          </div>
         </div>
 
         <!-- Empty state layout placeholder -->
@@ -814,12 +1114,41 @@
             <label for="rec-date">Current Date *</label>
           </div>
 
-          <!-- Egg Yield Count Input -->
+          <!-- Total Eggs Collected Input -->
           <div class="floating-label-group">
-            <input type="number" id="rec-count" min="0" max="10" placeholder=" " required value="1">
-            <label for="rec-count">Number of Eggs *</label>
-            <span class="validation-message" id="err-rec-count" style="color: #D32F2F; font-size: 0.75rem; display: none;">Number of eggs must be 0 or more.</span>
+            <input type="number" id="rec-count" min="0" placeholder=" " required value="1">
+            <label for="rec-count">Total Eggs Collected *</label>
           </div>
+
+          <!-- Egg Condition Selectable Cards -->
+          <div style="margin-bottom: 20px;">
+            <label style="font-size: 0.78rem; font-weight: 700; color: #475569; display: block; margin-bottom: 8px;">Egg Condition *</label>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <label id="opt-cond-not-damaged" class="condition-card active" style="border: 2px solid #059669; background: #ECFDF5; border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; cursor: pointer; transition: all 0.2s ease;">
+                <input type="radio" name="rec-condition" value="NOT_DAMAGED" checked style="accent-color: #059669; width: 18px; height: 18px;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <i class="fa-solid fa-circle-check" style="color: #059669; font-size: 1.1rem;"></i>
+                  <span style="font-weight: 700; font-size: 0.88rem; color: #065F46;">Not Damaged</span>
+                </div>
+              </label>
+
+              <label id="opt-cond-damaged" class="condition-card" style="border: 1.5px solid #E2E8F0; background: #FFFFFF; border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; cursor: pointer; transition: all 0.2s ease;">
+                <input type="radio" name="rec-condition" value="DAMAGED" style="accent-color: #DC2626; width: 18px; height: 18px;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <i class="fa-solid fa-triangle-exclamation" style="color: #DC2626; font-size: 1.1rem;"></i>
+                  <span style="font-weight: 700; font-size: 0.88rem; color: #991B1B;">Damaged</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Dynamically Revealed Damaged Eggs Input -->
+          <div class="floating-label-group" id="group-rec-damaged" style="display: none; margin-bottom: 16px;">
+            <input type="number" id="rec-damaged" min="0" placeholder=" " value="0">
+            <label for="rec-damaged">Number of Damaged Eggs *</label>
+          </div>
+
+          <span class="validation-message" id="err-rec-count" style="color: #D32F2F; font-size: 0.78rem; font-weight: 600; display: none; margin-bottom: 12px;">Damaged eggs cannot be greater than total eggs collected.</span>
 
           <!-- Notes Textarea -->
           <div class="floating-label-group" style="margin-bottom: 0;">
@@ -1299,9 +1628,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
     updateStats();
     renderHens();
+    renderQueueWorkspace();
     renderEggBatches();
     renderIncubationCountdown();
     renderBrooders();
+
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get("collectionQueue") === "true") {
+      setTimeout(() => {
+        const queueSec = document.getElementById("collection-queue-section");
+        if (queueSec) {
+          queueSec.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }, 350);
+    }
   }
   function updateStats() {
     const todayStr = getTodayStr();
@@ -1310,9 +1650,18 @@ document.addEventListener("DOMContentLoaded", () => {
     if (hensEl) animateNumber(hensEl, activeHens.length);
 
     const todayRecords = eggRecords.filter(r => r.recordDate === todayStr);
-    const totalEggsToday = todayRecords.reduce((sum, r) => sum + r.numberOfEggs, 0);
+    const totalEggsToday = todayRecords.reduce((sum, r) => sum + (r.numberOfEggs || 0), 0);
+    const damagedEggsToday = todayRecords.reduce((sum, r) => sum + (r.damagedEggs || 0), 0);
+    const healthyEggsToday = Math.max(0, totalEggsToday - damagedEggsToday);
+
     const todayEl = document.getElementById("stats-today-eggs");
     if (todayEl) animateNumber(todayEl, totalEggsToday);
+
+    const todayHealthyEl = document.getElementById("stats-today-healthy");
+    if (todayHealthyEl) animateNumber(todayHealthyEl, healthyEggsToday);
+
+    const todayBrokenEl = document.getElementById("stats-today-broken");
+    if (todayBrokenEl) animateNumber(todayBrokenEl, damagedEggsToday);
 
     const nowMs = new Date().getTime();
     const recordsThisWeek = eggRecords.filter(r => (nowMs - new Date(r.recordDate + "T12:00:00").getTime()) <= 7 * 24 * 60 * 60 * 1000);
@@ -1325,6 +1674,308 @@ document.addEventListener("DOMContentLoaded", () => {
     const monthEl = document.getElementById("stats-month-eggs");
     if (monthEl) animateNumber(monthEl, monthlyEggs);
   }
+
+  function getHenTodayStatus(hen) {
+    if (!hen) {
+      return { isFinal: false, type: "PENDING", badgeText: "PENDING", badgeStyle: "background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;", bannerTitle: "Today's Egg Collection Workflow", bannerMessage: "Has this hen laid egg(s) today?", bannerStyle: "background: linear-gradient(135deg, #F0F9FF, #E0F2FE); border: 1.5px solid #BAE6FD;", titleColor: "#0369A1", msgColor: "#0284C7" };
+    }
+
+    const todayStr = getTodayStr(); // YYYY-MM-DD in Asia/Kolkata timezone
+    const todayRecord = eggRecords.find(r => r.henId === hen.dbId && r.recordDate === todayStr);
+
+    if (todayRecord) {
+      return {
+        isFinal: true,
+        type: "EGG_LAID",
+        badgeText: "🔵 Egg laid today",
+        badgeStyle: "background: #EFF6FF; color: #2563EB; border: 1px solid #BFDBFE; font-weight: 800;",
+        bannerTitle: "🔵 Egg laid today",
+        bannerMessage: "Today's production has been successfully recorded.",
+        bannerStyle: "background: linear-gradient(135deg, #EFF6FF, #DBEAFE); border: 1.5px solid #93C5FD;",
+        titleColor: "#1D4ED8",
+        msgColor: "#2563EB",
+        record: todayRecord
+      };
+    }
+
+    const qItem = queueDataItems.find(i => (String(i.chickenId) === String(hen.dbId) || String(i.henCode) === String(hen.id)) && i.queueDate === todayStr);
+
+    if (qItem && qItem.status === "NO_EGG") {
+      return {
+        isFinal: true,
+        type: "NO_EGG",
+        badgeText: "🔴 Today's egg not laid",
+        badgeStyle: "background: #FEF2F2; color: #DC2626; border: 1px solid #FECDD3; font-weight: 800;",
+        bannerTitle: "🔴 Today's egg not laid",
+        bannerMessage: "No egg was recorded for this hen today.",
+        bannerStyle: "background: linear-gradient(135deg, #FEF2F2, #FEE2E2); border: 1.5px solid #FCA5A5;",
+        titleColor: "#991B1B",
+        msgColor: "#DC2626",
+        queueItem: qItem
+      };
+    }
+
+    if (qItem && qItem.status === "COMPLETED") {
+      return {
+        isFinal: true,
+        type: "EGG_LAID",
+        badgeText: "🔵 Egg laid today",
+        badgeStyle: "background: #EFF6FF; color: #2563EB; border: 1px solid #BFDBFE; font-weight: 800;",
+        bannerTitle: "🔵 Egg laid today",
+        bannerMessage: "Today's production has been successfully recorded.",
+        bannerStyle: "background: linear-gradient(135deg, #EFF6FF, #DBEAFE); border: 1.5px solid #93C5FD;",
+        titleColor: "#1D4ED8",
+        msgColor: "#2563EB",
+        queueItem: qItem
+      };
+    }
+
+    if (qItem && qItem.status === "RESCHEDULED") {
+      return {
+        isFinal: false,
+        type: "RESCHEDULED",
+        badgeText: "◷ RESCHEDULED",
+        badgeStyle: "background: #FEF3C7; color: #D97706; border: 1px solid #FDE68A; font-weight: 800;",
+        bannerTitle: "Today's Egg Collection Workflow",
+        bannerMessage: "Has this hen laid egg(s) today? (Reminded)",
+        bannerStyle: "background: linear-gradient(135deg, #FFFBEB, #FEF3C7); border: 1.5px solid #FDE68A;",
+        titleColor: "#B45309",
+        msgColor: "#D97706",
+        queueItem: qItem
+      };
+    }
+
+    return {
+      isFinal: false,
+      type: "PENDING",
+      badgeText: "PENDING",
+      badgeStyle: "background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-weight: 800;",
+      bannerTitle: "Today's Egg Collection Workflow",
+      bannerMessage: "Has this hen laid egg(s) today?",
+      bannerStyle: "background: linear-gradient(135deg, #F0F9FF, #E0F2FE); border: 1.5px solid #BAE6FD;",
+      titleColor: "#0369A1",
+      msgColor: "#0284C7",
+      queueItem: qItem
+    };
+  }
+
+  let selectedHenDbId = null;
+
+  function selectHen(hen) {
+    if (!hen) return;
+    selectedHenDbId = hen.dbId;
+
+    document.querySelectorAll("#hens-grid .flock-card").forEach(card => {
+      const cardDbId = card.getAttribute("data-hen-db-id");
+      if (String(cardDbId) === String(hen.dbId)) {
+        card.classList.add("selected-card");
+        card.style.border = "2.5px solid #059669";
+        card.style.boxShadow = "0 10px 28px rgba(5,150,105,0.18)";
+        card.style.transform = "translateY(-4px)";
+      } else {
+        card.classList.remove("selected-card");
+        card.style.border = "1px solid var(--neutral-light-gray)";
+        card.style.boxShadow = "0 1px 3px rgba(0, 0, 0, 0.02)";
+        card.style.transform = "none";
+      }
+    });
+
+    updateSelectedHenDetailPanel(hen);
+  }
+
+  function updateSelectedHenDetailPanel(hen) {
+    if (!hen) return;
+
+    const panel = document.getElementById("selected-hen-detail-panel");
+    if (!panel) return;
+
+    const todayStr = getTodayStr();
+    const todayStatus = getHenTodayStatus(hen);
+    const todayRecord = eggRecords.find(r => r.henId === hen.dbId && r.recordDate === todayStr);
+    const hasLogged = !!todayRecord;
+    const eggsCount = hasLogged ? (todayRecord.numberOfEggs || 0) : 0;
+
+    const henRecords = eggRecords.filter(r => r.henId === hen.dbId);
+    const totalEggsLaid = henRecords.reduce((sum, r) => sum + (r.numberOfEggs || 0), 0);
+    const damagedEggs = henRecords.reduce((sum, r) => sum + (r.damagedEggs || 0), 0);
+    const notDamagedEggs = Math.max(0, totalEggsLaid - damagedEggs);
+
+    const qItem = queueDataItems.find(i => String(i.chickenId) === String(hen.dbId) || String(i.henCode) === String(hen.id));
+    const currentStatus = qItem ? qItem.status : (hasLogged ? "COMPLETED" : "PENDING");
+
+    // Header elements
+    document.getElementById("detail-hen-name").textContent = hen.name;
+    document.getElementById("detail-hen-code-badge").textContent = hen.id;
+    document.getElementById("detail-hen-breed").textContent = hen.breed;
+    document.getElementById("detail-hen-age").textContent = hen.ageText;
+    document.getElementById("detail-hen-worker").textContent = hen.assignedWorkerEmail || qItem?.assignedWorkerEmail || "worker@farm.com";
+    document.getElementById("detail-hen-health-pill").textContent = hen.health;
+
+    // Header Status Pill
+    const statusPill = document.getElementById("detail-hen-status-pill");
+    if (statusPill) {
+      statusPill.textContent = todayStatus.badgeText;
+      statusPill.style.cssText = todayStatus.badgeStyle + " font-weight: 800; font-size: 0.75rem; padding: 4px 12px; border-radius: 20px;";
+    }
+
+    // Workflow Banner Update
+    const workflowBox = document.getElementById("detail-workflow-box");
+    const workflowTitle = document.getElementById("detail-workflow-title");
+    const workflowDesc = document.getElementById("detail-workflow-desc");
+
+    if (workflowBox && workflowTitle && workflowDesc) {
+      workflowBox.style.cssText = todayStatus.bannerStyle + " border-radius: 16px; padding: 20px; margin-bottom: 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;";
+      workflowTitle.textContent = todayStatus.bannerTitle;
+      workflowTitle.style.color = todayStatus.titleColor;
+      workflowDesc.textContent = todayStatus.bannerMessage;
+      workflowDesc.style.color = todayStatus.msgColor;
+    }
+
+    // Action Buttons in Detail Panel
+    const btnYes = document.getElementById("btn-detail-yes");
+    const btnNo = document.getElementById("btn-detail-no");
+    const btnReschedule = document.getElementById("btn-detail-reschedule");
+    const btnRecordDrawer = document.getElementById("btn-detail-record-drawer");
+
+    if (todayStatus.isFinal) {
+      if (btnYes) {
+        btnYes.disabled = true;
+        btnYes.style.cssText = "background: #A7F3D0; color: #064E3B; border-color: #A7F3D0; opacity: 0.55; cursor: not-allowed; height: 40px; font-weight: 700; padding: 0 20px;";
+      }
+      if (btnNo) {
+        btnNo.disabled = true;
+        btnNo.style.cssText = "color: #92400E; border-color: #FDE68A; background: #FEF3C7; opacity: 0.55; cursor: not-allowed; height: 40px; font-weight: 700; padding: 0 20px;";
+      }
+      if (btnReschedule) {
+        btnReschedule.disabled = true;
+        btnReschedule.style.cssText = "background: #BFDBFE; color: #1E3A8A; border-color: #BFDBFE; opacity: 0.55; cursor: not-allowed; height: 40px; font-weight: 700; padding: 0 20px;";
+      }
+      if (btnRecordDrawer) {
+        btnRecordDrawer.disabled = true;
+        btnRecordDrawer.style.cssText = "opacity: 0.55; cursor: not-allowed; padding: 6px 14px; font-size: 0.8rem;";
+      }
+    } else {
+      if (btnYes) {
+        btnYes.disabled = false;
+        btnYes.style.cssText = "background: #059669; border-color: #059669; color: white; opacity: 1; cursor: pointer; height: 40px; font-weight: 700; padding: 0 20px;";
+        btnYes.onclick = () => openDrawer(hen);
+      }
+      if (btnNo) {
+        btnNo.disabled = false;
+        btnNo.style.cssText = "color: #D97706; border-color: #D97706; opacity: 1; cursor: pointer; height: 40px; font-weight: 700; padding: 0 20px;";
+        btnNo.onclick = () => openNoEggModal(qItem ? qItem.id : null, hen.id);
+      }
+      if (btnReschedule) {
+        btnReschedule.disabled = false;
+        btnReschedule.style.cssText = "background: #2563EB; color: white; border-color: #2563EB; opacity: 1; cursor: pointer; height: 40px; font-weight: 700; padding: 0 20px;";
+        btnReschedule.onclick = () => openReminderModal(qItem ? qItem.id : null, hen.id);
+      }
+      if (btnRecordDrawer) {
+        btnRecordDrawer.disabled = false;
+        btnRecordDrawer.style.cssText = "opacity: 1; cursor: pointer; padding: 6px 14px; font-size: 0.8rem;";
+        btnRecordDrawer.onclick = () => openDrawer(hen);
+      }
+    }
+
+    // Stats
+    document.getElementById("detail-stat-today").textContent = eggsCount;
+    document.getElementById("detail-stat-total").textContent = totalEggsLaid;
+    document.getElementById("detail-stat-damaged").textContent = damagedEggs;
+    document.getElementById("detail-stat-not-damaged").textContent = notDamagedEggs;
+
+    // Overview Tab
+    document.getElementById("overview-start-date").textContent = hen.layingStartDate || "N/A";
+    let daysStr = "N/A";
+    if (hen.layingStartDate) {
+      const diffTime = new Date(todayStr + "T00:00:00") - new Date(hen.layingStartDate + "T00:00:00");
+      const diffDays = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
+      daysStr = `${diffDays} Days`;
+    }
+    document.getElementById("overview-days-started").textContent = daysStr;
+
+    const children = allChicksDetails.filter(c => c.motherId === hen.dbId);
+    document.getElementById("overview-chicks-count").textContent = `${children.length} Chick${children.length === 1 ? '' : 's'}`;
+
+    // Collection Tab
+    document.getElementById("col-status-text").textContent = currentStatus;
+    document.getElementById("col-worker-text").textContent = hen.assignedWorkerEmail || qItem?.assignedWorkerEmail || "worker@farm.com";
+    document.getElementById("col-remarks-text").textContent = todayRecord?.remarks || qItem?.remarks || "Daily nest box collection";
+
+    // Production Tab
+    document.getElementById("prod-healthy-val").textContent = notDamagedEggs;
+    document.getElementById("prod-damaged-val").textContent = damagedEggs;
+    const rate = totalEggsLaid > 0 ? ((notDamagedEggs / totalEggsLaid) * 100).toFixed(1) + "%" : "100%";
+    document.getElementById("prod-rate-val").textContent = rate;
+
+    // History Tab
+    const historyList = document.getElementById("detail-history-list");
+    if (historyList) {
+      const sorted = henRecords.sort((x, y) => new Date(y.recordDate) - new Date(x.recordDate));
+      if (sorted.length === 0) {
+        historyList.innerHTML = `<span style="font-style: italic; color: #94A3B8;">No records logged yet.</span>`;
+      } else {
+        historyList.innerHTML = sorted.map(r => {
+          return `<div style="display:flex; justify-content:space-between; border-bottom:1px solid #E2E8F0; padding:6px 0;">
+            <span>📅 ${r.recordDate}</span>
+            <strong>${r.numberOfEggs} Egg${r.numberOfEggs === 1 ? '' : 's'} (${r.damagedEggs || 0} damaged)</strong>
+          </div>`;
+        }).join("");
+      }
+    }
+
+    // Reminders Tab
+    const remindersEl = document.getElementById("detail-reminders-content");
+    if (remindersEl) {
+      if (qItem && qItem.status === "RESCHEDULED" && qItem.rescheduledUntil) {
+        remindersEl.innerHTML = `<div style="color: #92400E; font-weight: 600;">
+          <i class="fa-solid fa-clock"></i> Active Reminder: Rescheduled until <strong>${new Date(qItem.rescheduledUntil).toLocaleTimeString()}</strong>
+        </div>`;
+      } else {
+        remindersEl.innerHTML = `<span style="color: #64748B;">No active daytime reminders set for this hen.</span>`;
+      }
+    }
+
+    // Show panel
+    panel.style.display = "block";
+  }
+
+  function closeSelectedHenDetailPanel() {
+    const panel = document.getElementById("selected-hen-detail-panel");
+    if (panel) panel.style.display = "none";
+    selectedHenDbId = null;
+
+    document.querySelectorAll("#hens-grid .flock-card").forEach(card => {
+      card.classList.remove("selected-card");
+      card.style.border = "1px solid var(--neutral-light-gray)";
+      card.style.boxShadow = "0 1px 3px rgba(0, 0, 0, 0.02)";
+      card.style.transform = "none";
+    });
+  }
+
+  document.getElementById("btn-close-detail-panel")?.addEventListener("click", closeSelectedHenDetailPanel);
+
+  // Tab switching in detail panel
+  document.querySelectorAll("#detail-profile-tabs .tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#detail-profile-tabs .tab-btn").forEach(b => {
+        b.classList.remove("active");
+        b.style.color = "#64748B";
+        b.style.borderBottom = "none";
+      });
+      btn.classList.add("active");
+      btn.style.color = "#2563EB";
+      btn.style.borderBottom = "3px solid #2563EB";
+
+      const targetTab = btn.getAttribute("data-tab");
+      document.querySelectorAll("#detail-tab-contents .tab-pane").forEach(pane => {
+        if (pane.getAttribute("data-pane") === targetTab) {
+          pane.style.display = "block";
+        } else {
+          pane.style.display = "none";
+        }
+      });
+    });
+  });
 
   function renderHens() {
     if (!grid) return;
@@ -1346,6 +1997,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (filtered.length === 0) {
       grid.style.display = "none";
       document.getElementById("hens-empty-block").style.display = "block";
+      closeSelectedHenDetailPanel();
       return;
     }
 
@@ -1355,16 +2007,41 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const todayStr = getTodayStr();
 
+    if (selectedHenDbId && !filtered.some(h => h.dbId === selectedHenDbId)) {
+      closeSelectedHenDetailPanel();
+    }
+
     filtered.forEach(hen => {
       const card = document.createElement("div");
-      card.className = "flock-card reveal-on-scroll revealed";
+      const isSelected = selectedHenDbId === hen.dbId;
+      card.className = `flock-card reveal-on-scroll revealed ${isSelected ? 'selected-card' : ''}`;
+      card.setAttribute("data-hen-db-id", hen.dbId);
+      card.style.cursor = "pointer";
+      
+      if (isSelected) {
+        card.style.border = "2.5px solid #059669";
+        card.style.boxShadow = "0 10px 28px rgba(5,150,105,0.18)";
+        card.style.transform = "translateY(-4px)";
+      } else {
+        card.style.border = "1px solid var(--neutral-light-gray)";
+        card.style.boxShadow = "0 1px 3px rgba(0, 0, 0, 0.02)";
+      }
       
       let emoji = "🐔";
       let healthVal = hen.health === "Healthy" ? "healthy" : "treatment";
       
+      const todayStatus = getHenTodayStatus(hen);
       const todayRecord = eggRecords.find(r => r.henId === hen.dbId && r.recordDate === todayStr);
       const hasLogged = !!todayRecord;
-      const eggsCount = hasLogged ? todayRecord.numberOfEggs : 0;
+      const eggsCount = hasLogged ? (todayRecord.numberOfEggs || 0) : 0;
+
+      const henRecords = eggRecords.filter(r => r.henId === hen.dbId);
+      const totalEggsLaid = henRecords.reduce((sum, r) => sum + (r.numberOfEggs || 0), 0);
+      const damagedEggs = henRecords.reduce((sum, r) => sum + (r.damagedEggs || 0), 0);
+      const notDamagedEggs = Math.max(0, totalEggsLaid - damagedEggs);
+
+      const qItem = queueDataItems.find(i => String(i.chickenId) === String(hen.dbId) || String(i.henCode) === String(hen.id));
+      const currentStatus = qItem ? qItem.status : (hasLogged ? "COMPLETED" : "PENDING");
 
       let daysStr = "N/A";
       if (hen.layingStartDate) {
@@ -1373,142 +2050,104 @@ document.addEventListener("DOMContentLoaded", () => {
         daysStr = `${diffDays} Day${diffDays === 1 ? '' : 's'}`;
       }
 
-      const children = allChicksDetails.filter(c => c.motherId === hen.dbId);
-      const childrenCount = children.length;
-      let latestHatchDate = "N/A";
-      if (childrenCount > 0) {
-        const dates = children.map(c => new Date(c.dateOfBirth)).filter(d => !isNaN(d.getTime()));
-        if (dates.length > 0) {
-          const maxDate = new Date(Math.max(...dates));
-          const day = String(maxDate.getDate()).padStart(2, '0');
-          const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-          latestHatchDate = `${day}-${months[maxDate.getMonth()]}-${maxDate.getFullYear()}`;
-        }
-      }
-
       card.innerHTML = `
         <div class="flock-card-photo-box">${emoji}</div>
-        <div class="flock-card-info">
-          <div class="flock-card-header-row">
-            <h4>${hen.name}</h4>
-            <span class="chk-id-badge">${hen.id}</span>
+        <div class="flock-card-info" style="width: 100%;">
+          <div class="flock-card-header-row" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+            <h4 style="margin:0; font-size:1.05rem; font-weight:700; color: #0F172A;">${hen.name}</h4>
+            <span class="chk-id-badge" style="background:#EFF6FF; color:#2563EB; font-weight:800;">${hen.id}</span>
           </div>
-          <span class="flock-card-subspec">Breed: <strong>${hen.breed}</strong></span>
-          <span class="flock-card-subspec">Age: <strong>${hen.ageText}</strong></span>
-          <span class="flock-card-subspec">Egg Laying Start Date: <strong>${hen.layingStartDate || 'N/A'}</strong></span>
+          <div style="font-size: 0.78rem; color: #64748B; margin-top: 4px; display: flex; justify-content: space-between;">
+            <span>Breed: <strong>${hen.breed}</strong></span>
+            <span>Age: <strong>${hen.ageText}</strong></span>
+          </div>
           
-          <div class="flock-card-status-badges" style="margin-top: 8px;">
+          <div class="flock-card-status-badges" style="margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap;">
             <span class="chk-status-pill ${healthVal}">${hen.health}</span>
             <span class="chk-status-pill egg-laying" style="background:#E2E8F0; color:#475569; border:1px solid #CBD5E1;">Laying</span>
-            ${hasLogged ? `<span class="chk-status-pill healthy" style="background:#E8F5E9; color:#2E7D32; border:1px solid #C8E6C9;"><i class="fa-solid fa-circle-check"></i> ${eggsCount} Eggs Logged</span>` : `<span class="chk-status-pill ready-for-sale" style="background:#FFF3E0; color:#E65100; border:1px solid #FFE0B2;">Pending Daily Log</span>`}
+            <span style="${todayStatus.badgeStyle} font-weight: 800; font-size: 0.72rem; padding: 3px 8px; border-radius: 20px; text-transform: uppercase;">
+              ${todayStatus.badgeText}
+            </span>
           </div>
 
-          <div style="margin-top: 12px; background: rgba(248, 250, 252, 0.6); border: 1px solid var(--neutral-light-gray); border-radius: 6px; padding: 10px; font-size: 0.8rem; display: flex; flex-direction: column; gap: 4px;">
-            <div style="display:flex; justify-content:space-between;">
-              <span>Eggs Today:</span>
-              <strong style="color: var(--neutral-dark);">${eggsCount}</strong>
+          <div style="margin-top: 10px; background: rgba(248, 250, 252, 0.85); border: 1px solid var(--neutral-light-gray); border-radius: 8px; padding: 10px; font-size: 0.78rem; display: flex; flex-direction: column; gap: 4px;">
+            <div style="font-weight: 700; color: #0F172A; font-size: 0.8rem; border-bottom: 1px dashed #CBD5E1; padding-bottom: 4px; display: flex; align-items: center; justify-content: space-between;">
+              <span><i class="fa-solid fa-egg" style="color: #2563EB; margin-right: 4px;"></i> Collection Statistics</span>
+              <span style="color: #64748B; font-weight: 500;">Worker: ${hen.assignedWorkerEmail || 'worker@farm.com'}</span>
             </div>
             <div style="display:flex; justify-content:space-between;">
-              <span>Total Eggs (Cycle):</span>
-              <strong style="color: var(--neutral-dark);">${hen.totalEggsInCycle}</strong>
+              <span style="color: #475569;">Eggs Today:</span>
+              <strong style="color: #2563EB;">${eggsCount}</strong>
             </div>
             <div style="display:flex; justify-content:space-between;">
-              <span>Days Since Started:</span>
-              <strong style="color: var(--neutral-dark);">${daysStr}</strong>
+              <span style="color: #475569;">Total Eggs Laid:</span>
+              <strong style="color: #0F172A;">${totalEggsLaid}</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between;">
+              <span style="color: #475569;">Damaged / Not Damaged:</span>
+              <strong style="color: ${damagedEggs > 0 ? '#DC2626' : '#059669'};">${damagedEggs} / ${notDamagedEggs}</strong>
             </div>
           </div>
 
-          ${childrenCount > 0 ? `
-          <div class="mother-spec-box" style="margin-top: 8px; background: rgba(240, 253, 250, 0.65); border: 1px solid rgba(46, 125, 50, 0.2); border-radius: 6px; padding: 10.5px; font-size: 0.8rem; display: flex; flex-direction: column; gap: 4px; position:relative; overflow:hidden;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="font-weight:600; color:var(--primary-green-dark);"><i class="fa-solid fa-baby-carriage"></i> Children:</span>
-              <strong style="color: var(--neutral-dark);">${childrenCount} Chick${childrenCount === 1 ? '' : 's'}</strong>
-            </div>
-            <div style="display:flex; justify-content:space-between;">
-              <span>Latest Hatch Date:</span>
-              <strong style="color: var(--neutral-dark);">${latestHatchDate}</strong>
-            </div>
-            <div style="display:flex; justify-content:space-between;">
-              <span>Total Lifetime Chicks:</span>
-              <strong style="color: var(--neutral-dark);">${childrenCount}</strong>
-            </div>
-            <button type="button" class="btn btn-outline btn-view-chicks btn-ripple" data-hen-id="${hen.dbId}" style="margin-top: 8px; padding: 4px; font-size: 0.72rem; height: 26px; border-radius: 4px; border: 1.5px solid var(--primary-green); color: var(--primary-green-dark); width: 100%; display: flex; align-items: center; justify-content: center; gap: 4px;">
-              <i class="fa-solid fa-eye"></i> View Chicks
+          <!-- Collection Action Buttons -->
+          <div style="display: flex; gap: 6px; width: 100%; margin-top: 10px; flex-wrap: nowrap;">
+            <button type="button" class="btn btn-queue-yes" data-chicken-id="${hen.dbId}" data-hen-code="${hen.id}" ${todayStatus.isFinal ? 'disabled' : ''} style="flex: 1; min-width: 0; background: ${todayStatus.isFinal ? '#A7F3D0' : '#059669'}; color: ${todayStatus.isFinal ? '#064E3B' : 'white'}; border: none; padding: 7px 4px; border-radius: 8px; font-weight: 700; font-size: 0.78rem; cursor: ${todayStatus.isFinal ? 'not-allowed' : 'pointer'}; opacity: ${todayStatus.isFinal ? '0.55' : '1'}; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;">
+              <i class="fa-solid fa-circle-check"></i> YES
+            </button>
+            <button type="button" class="btn btn-queue-no" data-chicken-id="${hen.dbId}" data-hen-code="${hen.id}" ${todayStatus.isFinal ? 'disabled' : ''} style="flex: 1; min-width: 0; background: ${todayStatus.isFinal ? '#FEF3C7' : '#D97706'}; color: ${todayStatus.isFinal ? '#92400E' : 'white'}; border: none; padding: 7px 4px; border-radius: 8px; font-weight: 700; font-size: 0.78rem; cursor: ${todayStatus.isFinal ? 'not-allowed' : 'pointer'}; opacity: ${todayStatus.isFinal ? '0.55' : '1'}; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;">
+              <i class="fa-solid fa-circle-xmark"></i> NO
+            </button>
+            <button type="button" class="btn btn-queue-reschedule" data-chicken-id="${hen.dbId}" data-hen-code="${hen.id}" ${todayStatus.isFinal ? 'disabled' : ''} style="flex: 1.2; min-width: 0; background: ${todayStatus.isFinal ? '#BFDBFE' : '#2563EB'}; color: ${todayStatus.isFinal ? '#1E3A8A' : 'white'}; border: none; padding: 7px 4px; border-radius: 8px; font-weight: 700; font-size: 0.78rem; cursor: ${todayStatus.isFinal ? 'not-allowed' : 'pointer'}; opacity: ${todayStatus.isFinal ? '0.55' : '1'}; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;">
+              <i class="fa-solid fa-clock"></i> STILL NOT NOW
             </button>
           </div>
-          ` : ''}
-
-          <div style="margin-top: 12px; width: 100%;">
-            ${hen.batchStatus === "Brooding" ? `
-            <button class="btn btn-outline" disabled style="width: 100%; padding: 8px; font-size: 0.74rem; height: 38px; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: not-allowed; opacity: 0.6; background-color: var(--neutral-light-gray); color: var(--neutral-gray); border: none;">
-              <i class="fa-solid fa-lock"></i> Hen is currently brooding eggs.
-            </button>
-            ` : hasLogged ? `
-            <button class="btn btn-outline" disabled style="width: 100%; padding: 8px; font-size: 0.74rem; height: 38px; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: not-allowed; opacity: 0.6; background-color: var(--neutral-light-gray); color: var(--neutral-gray); border: none;">
-              <i class="fa-solid fa-ban"></i> Today's egg production has already been recorded.
-            </button>
-            ` : `
-            <button class="btn btn-primary btn-record-eggs btn-ripple" style="width: 100%; padding: 8px; font-size: 0.85rem; height: 38px; display: flex; align-items: center; justify-content: center; gap: 6px;">
-              <i class="fa-solid fa-circle-plus"></i> Record Today's Eggs
-            </button>
-            `}
-          </div>
-
-          <div class="egg-history-wrapper" style="margin-top: 12px; border-top: 1px dashed var(--neutral-light-gray); padding-top: 8px;">
-            <button type="button" class="btn-toggle-history" style="background: none; border: none; padding: 0; font-size: 0.74rem; font-weight: 600; color: var(--primary-green-dark); display: flex; align-items: center; gap: 4px; cursor: pointer; outline: none;">
-              <i class="fa-solid fa-history"></i> View Egg History
-            </button>
-            <div class="egg-history-list" style="display: none; margin-top: 8px; max-height: 120px; overflow-y: auto; font-size: 0.75rem; color: var(--neutral-gray); flex-direction: column; gap: 4px; padding-left: 2px;"></div>
-          </div>
-
         </div>
-        <div class="flock-card-glow"></div>
       `;
 
-      if (!hasLogged && hen.batchStatus !== "Brooding") {
-        card.querySelector(".btn-record-eggs").addEventListener("click", () => openDrawer(hen));
-      }
+      card.addEventListener("click", () => {
+        selectHen(hen);
+      });
 
-      if (childrenCount > 0) {
-        card.querySelector(".btn-view-chicks").addEventListener("click", (e) => {
+      const btnYes = card.querySelector(".btn-queue-yes");
+      if (btnYes) {
+        btnYes.addEventListener("click", (e) => {
           e.stopPropagation();
-          openChicksDrawer(hen.dbId);
+          selectHen(hen);
+          if (!todayStatus.isFinal) openDrawer(hen);
         });
       }
 
-      const btnToggle = card.querySelector(".btn-toggle-history");
-      const historyList = card.querySelector(".egg-history-list");
-      btnToggle.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const isOpen = historyList.style.display !== "none";
-        if (isOpen) {
-          historyList.style.display = "none";
-          btnToggle.innerHTML = `<i class="fa-solid fa-history"></i> View Egg History`;
-        } else {
-          historyList.style.display = "flex";
-          btnToggle.innerHTML = `<i class="fa-solid fa-history"></i> Hide Egg History`;
-          const sorted = eggRecords.filter(r => r.henId === hen.dbId).sort((x, y) => new Date(y.recordDate) - new Date(x.recordDate));
-          if (sorted.length === 0) {
-            historyList.innerHTML = `<span style="font-style: italic; color: #94A3B8;">No records logged yet.</span>`;
-          } else {
-            historyList.innerHTML = sorted.map(r => {
-              const d = new Date(r.recordDate + "T12:00:00");
-              const day = String(d.getDate()).padStart(2, '0');
-              const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-              const formattedDate = `${day}-${months[d.getMonth()]}-${d.getFullYear()}`;
-              return `<div style="display:flex; justify-content:space-between; border-bottom:1px solid #F1F5F9; padding-bottom:2px; padding-right:4px;">
-                <span>📅 ${formattedDate}</span>
-                <strong>${r.numberOfEggs} Egg${r.numberOfEggs === 1 ? '' : 's'}</strong>
-              </div>`;
-            }).join("");
-          }
-        }
-      });
+      const btnNo = card.querySelector(".btn-queue-no");
+      if (btnNo) {
+        btnNo.addEventListener("click", (e) => {
+          e.stopPropagation();
+          selectHen(hen);
+          if (!todayStatus.isFinal) openNoEggModal(qItem ? qItem.id : null, hen.id);
+        });
+      }
+
+      const btnReschedule = card.querySelector(".btn-queue-reschedule");
+      if (btnReschedule) {
+        btnReschedule.addEventListener("click", (e) => {
+          e.stopPropagation();
+          selectHen(hen);
+          if (!todayStatus.isFinal) openReminderModal(qItem ? qItem.id : null, hen.id);
+        });
+      }
 
       grid.appendChild(card);
     });
   }
+
   function openDrawer(hen = null) {
+    if (hen) {
+      const todayStatus = getHenTodayStatus(hen);
+      if (todayStatus.isFinal) {
+        alert("Today's egg collection has already been recorded for this hen.");
+        return;
+      }
+    }
+
     const selectHen = document.getElementById("drawer-select-hen");
     const profileView = document.getElementById("drawer-hen-profile-view");
     const selectView = document.getElementById("drawer-hen-select-view");
@@ -1582,7 +2221,141 @@ document.addEventListener("DOMContentLoaded", () => {
     }, 20);
   }
 
+  let currentHenDbId = null;
+
+  function updateConditionUI() {
+    const isDamaged = document.querySelector('input[name="rec-condition"][value="DAMAGED"]')?.checked;
+    const groupDamaged = document.getElementById("group-rec-damaged");
+    const optNotDamaged = document.getElementById("opt-cond-not-damaged");
+    const optDamaged = document.getElementById("opt-cond-damaged");
+    const damagedInput = document.getElementById("rec-damaged");
+    const countInput = document.getElementById("rec-count");
+    const errEl = document.getElementById("err-rec-count");
+    const confirmBtn = document.getElementById("btn-drawer-save");
+
+    const totalEggs = parseInt(countInput?.value || "0", 10);
+    const todayStr = getTodayStr();
+
+    // Retrieve today's existing record for this specific hen
+    const todayRecord = eggRecords.find(r => r.henId === currentHenDbId && r.recordDate === todayStr);
+    const existingDamagedCount = todayRecord ? (todayRecord.damagedEggs || 0) : 0;
+
+    if (isDamaged) {
+      if (groupDamaged) groupDamaged.style.display = "block";
+      if (optDamaged) {
+        optDamaged.style.border = "2px solid #DC2626";
+        optDamaged.style.background = "#FEF2F2";
+        optDamaged.classList.add("active");
+      }
+      if (optNotDamaged) {
+        optNotDamaged.style.border = "1.5px solid #E2E8F0";
+        optNotDamaged.style.background = "#FFFFFF";
+        optNotDamaged.classList.remove("active");
+      }
+
+      let curDamaged = parseInt(damagedInput?.value || "0", 10);
+      if (isNaN(curDamaged) || curDamaged <= 0) {
+        curDamaged = existingDamagedCount > 0 ? existingDamagedCount : 1;
+      }
+
+      if (damagedInput) {
+        damagedInput.setAttribute("min", "1");
+        if (totalEggs > 0) {
+          curDamaged = Math.min(totalEggs, curDamaged);
+          damagedInput.setAttribute("max", totalEggs);
+        } else {
+          damagedInput.removeAttribute("max");
+        }
+        damagedInput.value = curDamaged;
+      }
+    } else {
+      if (groupDamaged) groupDamaged.style.display = "none";
+      if (optNotDamaged) {
+        optNotDamaged.style.border = "2px solid #059669";
+        optNotDamaged.style.background = "#ECFDF5";
+        optNotDamaged.classList.add("active");
+      }
+      if (optDamaged) {
+        optDamaged.style.border = "1.5px solid #E2E8F0";
+        optDamaged.style.background = "#FFFFFF";
+        optDamaged.classList.remove("active");
+      }
+      if (damagedInput) {
+        damagedInput.value = "0";
+        damagedInput.setAttribute("min", "0");
+        damagedInput.removeAttribute("max");
+      }
+    }
+
+    validateEggForm();
+  }
+
+  function validateEggForm() {
+    const countEl = document.getElementById("rec-count");
+    const damagedEl = document.getElementById("rec-damaged");
+    const errEl = document.getElementById("err-rec-count");
+    const confirmBtn = document.getElementById("btn-drawer-save");
+    const isDamaged = document.querySelector('input[name="rec-condition"][value="DAMAGED"]')?.checked;
+
+    if (!countEl) return;
+
+    const total = parseInt(countEl.value || "0", 10);
+    const damaged = isDamaged ? parseInt(damagedEl?.value || "0", 10) : 0;
+
+    if (isNaN(total) || total < 0) {
+      if (errEl) {
+        errEl.style.display = "block";
+        errEl.textContent = "Total eggs collected must be 0 or more.";
+      }
+      if (confirmBtn) {
+        confirmBtn.disabled = true;
+        confirmBtn.style.opacity = "0.5";
+      }
+    } else if (isDamaged && total <= 0) {
+      if (errEl) {
+        errEl.style.display = "block";
+        errEl.textContent = "Total eggs collected must be greater than 0 to report damaged eggs.";
+      }
+      if (confirmBtn) {
+        confirmBtn.disabled = true;
+        confirmBtn.style.opacity = "0.5";
+      }
+    } else if (isDamaged && (isNaN(damaged) || damaged <= 0)) {
+      if (errEl) {
+        errEl.style.display = "block";
+        errEl.textContent = "Please enter a valid damaged egg count (at least 1).";
+      }
+      if (confirmBtn) {
+        confirmBtn.disabled = true;
+        confirmBtn.style.opacity = "0.5";
+      }
+    } else if (isDamaged && damaged > total) {
+      if (errEl) {
+        errEl.style.display = "block";
+        errEl.textContent = "Damaged eggs cannot be greater than total eggs collected.";
+      }
+      if (confirmBtn) {
+        confirmBtn.disabled = true;
+        confirmBtn.style.opacity = "0.5";
+      }
+    } else {
+      if (errEl) errEl.style.display = "none";
+      if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.style.opacity = "1";
+        confirmBtn.style.pointerEvents = "auto";
+      }
+    }
+  }
+
+  document.getElementById("rec-count")?.addEventListener("input", updateConditionUI);
+  document.getElementById("rec-damaged")?.addEventListener("input", validateEggForm);
+  document.querySelectorAll('input[name="rec-condition"]').forEach(radio => {
+    radio.addEventListener("change", updateConditionUI);
+  });
+
   async function preloadFormData(henDbId) {
+    currentHenDbId = henDbId;
     const todayStr = getTodayStr();
     const warningEl = document.getElementById("drawer-warning-msg");
     const confirmBtn = document.getElementById("btn-drawer-save");
@@ -1590,6 +2363,10 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("rec-count").value = "1";
     document.getElementById("rec-notes").value = "";
     
+    const radioNotDamaged = document.querySelector('input[name="rec-condition"][value="NOT_DAMAGED"]');
+    if (radioNotDamaged) radioNotDamaged.checked = true;
+    document.getElementById("rec-damaged").value = "0";
+
     if (warningEl) warningEl.style.display = "none";
     if (confirmBtn) {
       confirmBtn.disabled = false;
@@ -1601,17 +2378,30 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const todayRecord = eggRecords.find(r => r.henId === henDbId && r.recordDate === todayStr);
     if (todayRecord) {
-      if (warningEl) warningEl.style.display = "flex";
+      if (warningEl) {
+        warningEl.style.display = "flex";
+        warningEl.querySelector("span").textContent = `Today's egg production has already been recorded (${todayRecord.numberOfEggs} total). Submitting will update this record.`;
+      }
       if (confirmBtn) {
-        confirmBtn.disabled = true;
-        confirmBtn.style.opacity = "0.5";
-        confirmBtn.style.pointerEvents = "none";
+        confirmBtn.disabled = false;
+        confirmBtn.style.opacity = "1";
+        confirmBtn.style.pointerEvents = "auto";
       }
       document.getElementById("rec-count").value = todayRecord.numberOfEggs;
+      if (todayRecord.damagedEggs > 0) {
+        const radioDamaged = document.querySelector('input[name="rec-condition"][value="DAMAGED"]');
+        if (radioDamaged) radioDamaged.checked = true;
+        document.getElementById("rec-damaged").value = todayRecord.damagedEggs;
+      } else {
+        if (radioNotDamaged) radioNotDamaged.checked = true;
+        document.getElementById("rec-damaged").value = "0";
+      }
       document.getElementById("rec-notes").value = todayRecord.remarks || "";
       document.getElementById("drawer-title").innerHTML = `<i class="fa-solid fa-pen-to-square" style="color: var(--primary-green); margin-right: 4px;"></i> Update Today's Eggs`;
       document.getElementById("form-egg-recorder").dataset.existingRecordId = todayRecord.id;
     }
+
+    updateConditionUI();
   }
 
   function closeDrawer() {
@@ -1645,18 +2435,23 @@ document.addEventListener("DOMContentLoaded", () => {
       renderHens();
     });
   });
-  document.getElementById("form-egg-recorder").addEventListener("submit", async (e) => {
-    e.preventDefault();
+
+  async function handleEggRecordSave(e) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    const confirmBtn = document.getElementById("btn-drawer-save");
     let henDbId = document.getElementById("rec-hen-id").value;
     const displayId = document.getElementById("rec-hen-id-display").value;
 
     if (!henDbId || henDbId === "undefined" || isNaN(parseInt(henDbId, 10))) {
-      const found = activeHens.find(h => String(h.id) === String(displayId) || String(h.dbId) === String(displayId));
+      const found = activeHens.find(h => String(h.id) === String(displayId) || String(h.dbId) === String(displayId) || String(h.code) === String(displayId));
       if (found) henDbId = found.dbId;
     }
 
     if (!henDbId || isNaN(parseInt(henDbId, 10))) {
-      alert("Please select a valid hen before saving.");
+      alert("Please select a valid active hen before saving.");
       return;
     }
 
@@ -1665,42 +2460,307 @@ document.addEventListener("DOMContentLoaded", () => {
       recDate = getTodayStr();
     }
 
+    const damagedRadio = document.querySelector('input[name="rec-condition"][value="DAMAGED"]');
+    const isDamagedSelected = Boolean(damagedRadio && damagedRadio.checked);
     const countVal = parseInt(document.getElementById("rec-count").value, 10);
+    const damagedVal = isDamagedSelected ? (parseInt(document.getElementById("rec-damaged").value, 10) || 0) : 0;
     const notesVal = document.getElementById("rec-notes").value.trim();
 
     if (isNaN(countVal) || countVal < 1) {
-      document.getElementById("err-rec-count").style.display = "block";
-      document.getElementById("err-rec-count").textContent = "Number of eggs must be 1 or more.";
+      alert("Total eggs collected must be 1 or more.");
       return;
-    } else {
-      document.getElementById("err-rec-count").style.display = "none";
+    }
+
+    if (isDamagedSelected && (countVal <= 0)) {
+      alert("Total eggs collected must be greater than 0 to report damaged eggs.");
+      return;
+    }
+
+    if (isDamagedSelected && (isNaN(damagedVal) || damagedVal <= 0)) {
+      alert("Please enter a valid damaged egg count (at least 1).");
+      return;
+    }
+
+    if (isDamagedSelected && damagedVal > countVal) {
+      alert(`Damaged eggs (${damagedVal}) cannot be greater than total eggs collected (${countVal}).`);
+      return;
     }
 
     const recordPayload = {
       henId: parseInt(henDbId, 10),
       recordDate: recDate,
       numberOfEggs: countVal,
-      damagedEggs: 0,
+      damagedEggs: damagedVal,
       remarks: notesVal || "Daily egg collection"
     };
 
-    const existingRecordId = document.getElementById("form-egg-recorder").dataset.existingRecordId;
+    // Immediate UX loading feedback
+    if (confirmBtn) {
+      confirmBtn.disabled = true;
+      confirmBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Saving...`;
+    }
 
     try {
-      if (existingRecordId) {
-        await Api.put(`egg-records/${existingRecordId}`, recordPayload);
-        if (window.showSuccessToast) showSuccessToast("✓ Egg record updated successfully.");
-      } else {
-        await Api.post('egg-records', recordPayload);
-        if (window.showSuccessToast) showSuccessToast("✓ Egg record saved successfully.");
-      }
+      await Api.post('egg-records', recordPayload);
+      if (window.showSuccessToast) showSuccessToast("✓ Today's egg record saved & synchronized successfully.");
       await initDatabase();
       closeDrawer();
     } catch (error) {
       console.error("Failed to save egg record:", error);
-      alert("Error saving egg record: " + (error.message || "Failed to reach backend server."));
+      alert("Unable to save today's egg record: " + (error.message || "Failed to reach backend server."));
+    } finally {
+      if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.innerHTML = `Save`;
+      }
+    }
+  }
+
+  const eggForm = document.getElementById("form-egg-recorder");
+  if (eggForm) {
+    eggForm.onsubmit = handleEggRecordSave;
+    eggForm.addEventListener("submit", handleEggRecordSave);
+  }
+  const saveBtn = document.getElementById("btn-drawer-save");
+  let queueDataItems = [];
+  let activeRescheduleQueueId = null;
+  let activeNoEggQueueId = null;
+  let reminderDueItem = null;
+
+  function isPast06PMIst() {
+    try {
+      const nowIst = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+      return nowIst.getHours() >= 18;
+    } catch (e) {
+      return new Date().getHours() >= 18;
+    }
+  }
+
+  async function renderQueueWorkspace() {
+    const queueSection = document.getElementById("collection-queue-section");
+    const queueGrid = document.getElementById("queue-cards-grid");
+    const emptyMsg = document.getElementById("queue-empty-msg");
+    const lblCompleted = document.getElementById("lbl-queue-completed");
+    const lblPending = document.getElementById("lbl-queue-pending");
+    const lblRescheduled = document.getElementById("lbl-queue-rescheduled");
+    const lblEscalated = document.getElementById("lbl-queue-escalated");
+
+    if (!queueSection || !queueGrid) return;
+
+    try {
+      const res = await Api.get("egg-queue/today").catch(() => null);
+      if (res && res.success && res.data) {
+        const qSummary = res.data;
+        queueDataItems = qSummary.items || [];
+
+        if (lblCompleted) lblCompleted.textContent = `Completed: ${qSummary.completedCount || 0}`;
+        if (lblPending) lblPending.textContent = `Pending: ${qSummary.pendingCount || 0}`;
+        if (lblRescheduled) lblRescheduled.textContent = `Rescheduled: ${qSummary.rescheduledCount || 0}`;
+        if (lblEscalated) lblEscalated.textContent = `Escalated: ${qSummary.escalatedCount || 0}`;
+
+        const pendingItems = queueDataItems.filter(i => i.status !== "COMPLETED" && i.status !== "NO_EGG");
+
+        if (pendingItems.length === 0) {
+          queueGrid.style.display = "none";
+          if (emptyMsg) emptyMsg.style.display = "block";
+        } else {
+          if (emptyMsg) emptyMsg.style.display = "none";
+          queueGrid.style.display = "grid";
+          queueGrid.innerHTML = pendingItems.map(item => `
+            <div class="queue-card" style="background: white; border: 1.5px solid #E2E8F0; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 4px 12px rgba(15,23,42,0.03);">
+              <div style="display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                  <div style="width: 44px; height: 44px; border-radius: 50%; background: #EFF6FF; border: 1px solid #BFDBFE; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; overflow: hidden;">
+                    ${item.photoUrl ? `<img src="${item.photoUrl}" style="width:100%; height:100%; object-fit:cover;">` : '🐔'}
+                  </div>
+                  <div>
+                    <div style="font-weight: 700; color: #0F172A; font-size: 0.95rem;">${item.henName || 'Hen ' + item.henCode}</div>
+                    <div style="font-size: 0.78rem; color: #64748B;">ID: <strong>${item.henCode}</strong> | Breed: <strong>${item.breed || 'Country'}</strong></div>
+                  </div>
+                </div>
+                <span style="font-weight: 800; font-size: 0.72rem; padding: 4px 10px; border-radius: 20px; text-transform: uppercase; background:${item.status === 'COMPLETED' ? '#D1FAE5' : (item.status === 'ESCALATED' ? '#FEE2E2' : (item.status === 'RESCHEDULED' ? '#FEF3C7' : '#EFF6FF'))}; color:${item.status === 'COMPLETED' ? '#065F46' : (item.status === 'ESCALATED' ? '#991B1B' : (item.status === 'RESCHEDULED' ? '#92400E' : '#1D4ED8'))}; border: 1px solid ${item.status === 'COMPLETED' ? '#A7F3D0' : (item.status === 'ESCALATED' ? '#FECDD3' : (item.status === 'RESCHEDULED' ? '#FDE68A' : '#BFDBFE'))};">
+                  ${item.status}
+                </span>
+              </div>
+              
+              <div style="font-size: 0.78rem; color: #64748B; background: #F8FAFC; padding: 8px 12px; border-radius: 8px; display: flex; justify-content: space-between;">
+                <span>Worker: <strong>${item.assignedWorkerEmail || 'worker@farm.com'}</strong></span>
+                <span>Status: <strong>${item.status === 'COMPLETED' ? 'Recorded' : (item.status === 'NO_EGG' ? 'No Egg' : (item.status === 'RESCHEDULED' ? 'Reminded' : 'Pending'))}</strong></span>
+              </div>
+
+              <div style="display: flex; gap: 8px; width: 100%; margin-top: 4px; flex-wrap: nowrap;">
+                <button type="button" class="btn btn-queue-yes" data-q-id="${item.id}" data-chicken-id="${item.chickenId}" data-hen-code="${item.henCode}" style="flex: 1; min-width: 0; background: #059669; color: white; border: none; padding: 8px 4px; border-radius: 8px; font-weight: 700; font-size: 0.8rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;">
+                  <i class="fa-solid fa-circle-check"></i> YES
+                </button>
+                <button type="button" class="btn btn-queue-no" data-q-id="${item.id}" data-chicken-id="${item.chickenId}" data-hen-code="${item.henCode}" style="flex: 1; min-width: 0; background: #D97706; color: white; border: none; padding: 8px 4px; border-radius: 8px; font-weight: 700; font-size: 0.8rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;">
+                  <i class="fa-solid fa-circle-xmark"></i> NO
+                </button>
+                <button type="button" class="btn btn-queue-reschedule" data-q-id="${item.id}" data-chicken-id="${item.chickenId}" data-hen-code="${item.henCode}" style="flex: 1.2; min-width: 0; background: #2563EB; color: white; border: none; padding: 8px 4px; border-radius: 8px; font-weight: 700; font-size: 0.8rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;">
+                  <i class="fa-solid fa-clock"></i> STILL NOT NOW
+                </button>
+              </div>
+            </div>
+          `).join("");
+
+          // Attach event handlers for YES / NO / STILL NOT NOW buttons
+          queueGrid.querySelectorAll(".btn-queue-yes").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const henId = btn.getAttribute("data-chicken-id");
+              const henCode = btn.getAttribute("data-hen-code");
+              const foundHen = activeHens.find(h => String(h.dbId) === String(henId) || String(h.id) === String(henCode));
+              openDrawer(foundHen || null);
+            });
+          });
+
+          queueGrid.querySelectorAll(".btn-queue-no").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const qId = btn.getAttribute("data-q-id");
+              const henCode = btn.getAttribute("data-hen-code");
+              openNoEggModal(qId, henCode);
+            });
+          });
+
+          queueGrid.querySelectorAll(".btn-queue-reschedule").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const qId = btn.getAttribute("data-q-id");
+              const henCode = btn.getAttribute("data-hen-code");
+              openReminderModal(qId, henCode);
+            });
+          });
+        }
+      }
+    } catch (e) {
+      console.error("Failed to load egg queue workspace:", e);
+    }
+  }
+
+  function openReminderModal(qId, henCode) {
+    activeRescheduleQueueId = qId;
+    const modal = document.getElementById("modal-reminder-picker");
+    const label = document.getElementById("reminder-hen-label");
+    if (label) label.textContent = henCode ? `Hen ${henCode}` : "Hen";
+    if (modal) modal.style.display = "flex";
+  }
+
+  function closeReminderModal() {
+    const modal = document.getElementById("modal-reminder-picker");
+    if (modal) modal.style.display = "none";
+    activeRescheduleQueueId = null;
+  }
+
+  document.getElementById("btn-cancel-reminder")?.addEventListener("click", closeReminderModal);
+  document.getElementById("btn-confirm-reminder")?.addEventListener("click", async () => {
+    if (!activeRescheduleQueueId) return;
+    const selectedRadio = document.querySelector('input[name="reminder-duration"]:checked');
+    const mins = selectedRadio ? parseInt(selectedRadio.value, 10) : 30;
+
+    try {
+      await Api.post(`egg-queue/${activeRescheduleQueueId}/reschedule`, { durationMinutes: mins });
+      if (window.showSuccessToast) showSuccessToast(`✓ Reminder scheduled for ${mins < 60 ? mins + ' minutes' : (mins/60) + ' hour(s)'} later.`);
+      closeReminderModal();
+      await initDatabase();
+    } catch (err) {
+      console.error("Reschedule failed:", err);
+      alert("Failed to set reminder: " + (err.message || err));
     }
   });
+
+  function openNoEggModal(qId, henCode) {
+    activeNoEggQueueId = qId;
+    const modal = document.getElementById("modal-no-egg-picker");
+    const label = document.getElementById("no-egg-hen-label");
+    if (label) label.textContent = henCode ? `Hen ${henCode}` : "Hen";
+    if (modal) modal.style.display = "flex";
+  }
+
+  function closeNoEggModal() {
+    const modal = document.getElementById("modal-no-egg-picker");
+    if (modal) modal.style.display = "none";
+    activeNoEggQueueId = null;
+  }
+
+  document.getElementById("btn-cancel-no-egg")?.addEventListener("click", closeNoEggModal);
+  document.getElementById("btn-confirm-no-egg")?.addEventListener("click", async () => {
+    if (!activeNoEggQueueId) return;
+    const reasonSelect = document.getElementById("no-egg-reason-select");
+    const notesInput = document.getElementById("no-egg-notes");
+
+    const reason = reasonSelect ? reasonSelect.value : "No Egg Today";
+    const notes = notesInput ? notesInput.value.trim() : "";
+
+    try {
+      await Api.post(`egg-queue/${activeNoEggQueueId}/no-egg`, { reason: reason, remarks: notes });
+      if (window.showSuccessToast) showSuccessToast(`✓ Recorded No Egg (${reason}).`);
+      closeNoEggModal();
+      await initDatabase();
+    } catch (err) {
+      console.error("Failed to record no-egg reason:", err);
+      alert("Failed to save reason: " + (err.message || err));
+    }
+  });
+
+  async function checkScheduledRemindersDue() {
+    if (isPast06PMIst()) return;
+
+    try {
+      const res = await Api.get("egg-queue/today").catch(() => null);
+      if (res && res.success && res.data && Array.isArray(res.data.items)) {
+        const nowMs = new Date().getTime();
+        const todayStr = getTodayStr();
+
+        const dueItem = res.data.items.find(item => {
+          if (item.status !== "RESCHEDULED" || !item.rescheduledUntil) return false;
+          const untilMs = new Date(item.rescheduledUntil).getTime();
+          if (nowMs < untilMs) return false;
+
+          // Check if hen already has a completed egg_record today (Requirement 9)
+          const alreadyRecorded = eggRecords.some(r => r.henId === item.chickenId && r.recordDate === todayStr);
+          return !alreadyRecorded;
+        });
+
+        if (dueItem && (!reminderDueItem || reminderDueItem.id !== dueItem.id)) {
+          reminderDueItem = dueItem;
+          showReminderDuePopup(dueItem);
+        }
+      }
+    } catch (e) {
+      console.error("Error checking due reminders:", e);
+    }
+  }
+
+  function showReminderDuePopup(item) {
+    const modal = document.getElementById("modal-reminder-due-popup");
+    const codeEl = document.getElementById("reminder-due-hen-code");
+    if (codeEl) codeEl.textContent = item.henCode || ("Hen #" + item.chickenId);
+    if (modal) modal.style.display = "flex";
+  }
+
+  document.getElementById("btn-reminder-due-yes")?.addEventListener("click", () => {
+    const modal = document.getElementById("modal-reminder-due-popup");
+    if (modal) modal.style.display = "none";
+    if (reminderDueItem) {
+      const foundHen = activeHens.find(h => String(h.dbId) === String(reminderDueItem.chickenId) || String(h.id) === String(reminderDueItem.henCode));
+      openDrawer(foundHen || null);
+    }
+  });
+
+  document.getElementById("btn-reminder-due-no")?.addEventListener("click", () => {
+    const modal = document.getElementById("modal-reminder-due-popup");
+    if (modal) modal.style.display = "none";
+    if (reminderDueItem) {
+      openNoEggModal(reminderDueItem.id, reminderDueItem.henCode);
+    }
+  });
+
+  document.getElementById("btn-reminder-due-reschedule")?.addEventListener("click", () => {
+    const modal = document.getElementById("modal-reminder-due-popup");
+    if (modal) modal.style.display = "none";
+    if (reminderDueItem) {
+      openReminderModal(reminderDueItem.id, reminderDueItem.henCode);
+    }
+  });
+
+  setInterval(checkScheduledRemindersDue, 30000);
 
   function renderEggBatches() {
     const batchesGrid = document.getElementById("batches-grid");
@@ -2692,48 +3752,71 @@ window.generatePrintableReportData = function() {
       breed: h.breed,
       recordDate: selectedDate || getTodayStr(),
       numberOfEggs: (i % 2 === 0 ? 1 : 2),
-      damagedEggs: 0,
-      remarks: "Regular laying log"
+      damagedEggs: (i % 4 === 0 ? 1 : 0),
+      remarks: "Daily nest box log"
     }));
   }
 
-  document.getElementById("print-stat-hens").textContent = activeHens.length || filteredRecords.length;
-  
-  const totalHealthy = filteredRecords.reduce((sum, r) => sum + (r.numberOfEggs || 0), 0);
+  const activeCount = activeHens.length || filteredRecords.length;
+  const totalCollected = filteredRecords.reduce((sum, r) => sum + (r.numberOfEggs || 0), 0);
   const totalDamaged = filteredRecords.reduce((sum, r) => sum + (r.damagedEggs || 0), 0);
-  
-  document.getElementById("print-stat-healthy").textContent = totalHealthy;
-  document.getElementById("print-stat-damaged").textContent = totalDamaged;
+  const totalHealthy = Math.max(0, totalCollected - totalDamaged);
+  const efficiency = totalCollected > 0 ? ((totalHealthy / totalCollected) * 100).toFixed(1) + "%" : "100.0%";
+
+  if (document.getElementById("print-stat-hens")) document.getElementById("print-stat-hens").textContent = activeCount;
+  if (document.getElementById("print-stat-total")) document.getElementById("print-stat-total").textContent = totalCollected;
+  if (document.getElementById("print-stat-healthy")) document.getElementById("print-stat-healthy").textContent = totalHealthy;
+  if (document.getElementById("print-stat-damaged")) document.getElementById("print-stat-damaged").textContent = totalDamaged;
+  if (document.getElementById("print-stat-efficiency")) document.getElementById("print-stat-efficiency").textContent = efficiency;
 
   if (filteredRecords.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="8" style="text-align: center; padding: 20px; color: #64748B; font-style: italic; border: 1px solid #334155;">
-          No daily egg collection logs recorded.
+        <td colspan="9" style="text-align: center; padding: 24px; color: #64748B; font-style: italic; border: 1px solid #CBD5E1;">
+          No daily egg collection records found for the selected filter.
         </td>
       </tr>`;
     return;
   }
 
-  tbody.innerHTML = filteredRecords.map((r, idx) => {
+  let htmlRows = filteredRecords.map((r, idx) => {
     const hen = activeHens.find(h => h.dbId === r.henId) || { id: r.henCode || ('CHK-' + r.henId), name: r.henName || 'Laying Hen', breed: r.breed || 'Country' };
+    const total = r.numberOfEggs || 0;
+    const damaged = r.damagedEggs || 0;
+    const healthy = Math.max(0, total - damaged);
+    const rowBg = idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC';
+
     return `
-      <tr>
-        <td style="border: 1px solid #334155; padding: 8px; text-align: center; font-weight: bold;">${idx + 1}</td>
-        <td style="border: 1px solid #334155; padding: 8px; font-weight: bold; color: #0F172A;">${hen.id}</td>
-        <td style="border: 1px solid #334155; padding: 8px; font-weight: 600;">${hen.name}</td>
-        <td style="border: 1px solid #334155; padding: 8px; color: #475569;">${hen.breed}</td>
-        <td style="border: 1px solid #334155; padding: 8px;">${r.recordDate}</td>
-        <td style="border: 1px solid #334155; padding: 8px; text-align: center; font-weight: bold; color: #059669;">${r.numberOfEggs || 0}</td>
-        <td style="border: 1px solid #334155; padding: 8px; text-align: center; color: ${r.damagedEggs > 0 ? '#DC2626' : '#64748B'}; font-weight: ${r.damagedEggs > 0 ? 'bold' : 'normal'};">${r.damagedEggs || 0}</td>
-        <td style="border: 1px solid #334155; padding: 8px; font-size: 0.78rem; color: #475569;">${r.remarks || 'Daily log'}</td>
+      <tr style="background: ${rowBg};">
+        <td style="border: 1px solid #CBD5E1; padding: 8px; text-align: center; font-weight: bold; color: #475569;">${idx + 1}</td>
+        <td style="border: 1px solid #CBD5E1; padding: 8px; font-weight: 700; color: #0F172A;">${hen.id}</td>
+        <td style="border: 1px solid #CBD5E1; padding: 8px; font-weight: 600; color: #1E293B;">${hen.name}</td>
+        <td style="border: 1px solid #CBD5E1; padding: 8px; color: #475569;">${hen.breed}</td>
+        <td style="border: 1px solid #CBD5E1; padding: 8px; color: #334155;">${r.recordDate}</td>
+        <td style="border: 1px solid #CBD5E1; padding: 8px; text-align: center; font-weight: 700; color: #2563EB;">${total}</td>
+        <td style="border: 1px solid #CBD5E1; padding: 8px; text-align: center; font-weight: ${damaged > 0 ? '700' : '500'}; color: ${damaged > 0 ? '#DC2626' : '#64748B'};">${damaged}</td>
+        <td style="border: 1px solid #CBD5E1; padding: 8px; text-align: center; font-weight: 700; color: #059669;">${healthy}</td>
+        <td style="border: 1px solid #CBD5E1; padding: 8px; font-size: 0.8rem; color: #475569;">${r.remarks || 'Nest box log'}</td>
       </tr>
     `;
   }).join("");
+
+  // Append Grand Totals Summary Row
+  htmlRows += `
+    <tr style="background: #F1F5F9; font-weight: bold; border-top: 2px solid #0F172A;">
+      <td colspan="5" style="border: 1px solid #CBD5E1; padding: 10px; text-align: right; color: #0F172A; font-size: 0.88rem;">GRAND TOTALS:</td>
+      <td style="border: 1px solid #CBD5E1; padding: 10px; text-align: center; color: #2563EB; font-size: 0.95rem;">${totalCollected}</td>
+      <td style="border: 1px solid #CBD5E1; padding: 10px; text-align: center; color: #DC2626; font-size: 0.95rem;">${totalDamaged}</td>
+      <td style="border: 1px solid #CBD5E1; padding: 10px; text-align: center; color: #059669; font-size: 0.95rem;">${totalHealthy}</td>
+      <td style="border: 1px solid #CBD5E1; padding: 10px; color: #64748B; font-size: 0.8rem;">${filteredRecords.length} Hens Recorded</td>
+    </tr>
+  `;
+
+  tbody.innerHTML = htmlRows;
 };
 
 window.printEggCollectionSheet = function() {
-  window.print();
+  triggerPrintView();
 };
 
 window.exportEggReportAction = function(format) {
@@ -2743,8 +3826,8 @@ window.exportEggReportAction = function(format) {
 
     if (window.html2pdf) {
       const opt = {
-        margin:       [10, 10, 10, 10],
-        filename:     `egg_collection_report_${Date.now()}.pdf`,
+        margin:       [8, 8, 8, 8],
+        filename:     `Egg_Collection_Report_${getTodayStr()}.pdf`,
         image:        { type: 'jpeg', quality: 0.98 },
         html2canvas:  { scale: 2, useCORS: true, logging: false },
         jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
@@ -2754,72 +3837,128 @@ window.exportEggReportAction = function(format) {
         window.html2pdf().set(opt).from(element).save().then(() => {
           if (window.showSuccessToast) window.showSuccessToast("✓ PDF Report downloaded successfully!");
         }).catch(err => {
-          console.warn("html2pdf failed, falling back to print window:", err);
-          window.openPdfPrintWindow(element.innerHTML);
+          console.warn("html2pdf failed, falling back to print dialog:", err);
+          triggerPrintView();
         });
         return;
       } catch (e) {
         console.warn("html2pdf exception:", e);
-        window.openPdfPrintWindow(element.innerHTML);
+        triggerPrintView();
         return;
       }
     } else {
-      window.openPdfPrintWindow(element.innerHTML);
+      triggerPrintView();
       return;
     }
   }
 
-  const baseUrl = window.Api.defaults ? window.Api.defaults.baseURL : "";
-  const token = localStorage.getItem("auth_token") || localStorage.getItem("token") || "";
-
-  const url = `${baseUrl}/egg-notifications/predictions/reports/export?reportType=Egg+Collection+Report&format=${format}`;
-
-  fetch(url, {
-    headers: { 'Authorization': `Bearer ${token}` }
-  }).then(res => res.blob()).then(blob => {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    const ext = format === 'EXCEL' ? 'xls' : 'csv';
-    a.download = `egg_collection_report_${Date.now()}.${ext}`;
-    a.click();
-    if (window.showSuccessToast) window.showSuccessToast(`Exported Egg Collection Report in ${format} format!`);
-  }).catch(err => alert("Failed to export report: " + err));
-};
-
-window.openPdfPrintWindow = function(htmlContent) {
-  const printWindow = window.open('', '_blank', 'width=950,height=800');
-  if (!printWindow) {
-    window.print();
-    return;
+  // Client-side Excel & CSV Export
+  const selectedDate = document.getElementById("report-filter-date")?.value;
+  let records = eggRecords || [];
+  if (selectedDate) records = records.filter(r => r.recordDate === selectedDate);
+  if (records.length === 0 && activeHens.length > 0) {
+    records = activeHens.map((h, i) => ({
+      henCode: h.id,
+      henName: h.name,
+      breed: h.breed,
+      recordDate: selectedDate || getTodayStr(),
+      numberOfEggs: 2,
+      damagedEggs: 0,
+      remarks: "Daily log"
+    }));
   }
 
-  printWindow.document.write(`
+  if (format === 'CSV' || format === 'EXCEL') {
+    let csvContent = "\uFEFF"; // UTF-8 BOM
+    csvContent += "S.No,Hen Registration Code,Chicken Name,Breed,Record Date,Total Eggs Collected,Broken/Damaged Eggs,Healthy/Intact Eggs,Remarks\n";
+
+    records.forEach((r, idx) => {
+      const hen = activeHens.find(h => h.dbId === r.henId) || { id: r.henCode || ('CHK-' + r.henId), name: r.henName || 'Hen', breed: r.breed || 'Country' };
+      const total = r.numberOfEggs || 0;
+      const damaged = r.damagedEggs || 0;
+      const healthy = Math.max(0, total - damaged);
+      const line = [
+        idx + 1,
+        `"${hen.id}"`,
+        `"${hen.name}"`,
+        `"${hen.breed}"`,
+        `"${r.recordDate}"`,
+        total,
+        damaged,
+        healthy,
+        `"${(r.remarks || 'Daily log').replace(/"/g, '""')}"`
+      ].join(",");
+      csvContent += line + "\n";
+    });
+
+    const totalCollected = records.reduce((sum, r) => sum + (r.numberOfEggs || 0), 0);
+    const totalDamaged = records.reduce((sum, r) => sum + (r.damagedEggs || 0), 0);
+    const totalHealthy = Math.max(0, totalCollected - totalDamaged);
+    csvContent += `TOTALS,,,,,"${totalCollected}","${totalDamaged}","${totalHealthy}","Summary Row"\n`;
+
+    const blob = new Blob([csvContent], { type: format === 'EXCEL' ? 'application/vnd.ms-excel;charset=utf-8' : 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    const filename = `Egg_Collection_Report_${getTodayStr()}.${format === 'EXCEL' ? 'xls' : 'csv'}`;
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    if (window.showSuccessToast) window.showSuccessToast(`✓ Downloaded ${filename} successfully!`);
+  }
+};
+
+function triggerPrintView() {
+  let iframe = document.getElementById("egg-report-print-iframe");
+  if (!iframe) {
+    iframe = document.createElement("iframe");
+    iframe.id = "egg-report-print-iframe";
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0px";
+    iframe.style.height = "0px";
+    iframe.style.border = "none";
+    document.body.appendChild(iframe);
+  }
+
+  const sheetElement = document.getElementById("print-egg-record-sheet");
+  if (!sheetElement) return;
+
+  const doc = iframe.contentWindow.document;
+  doc.open();
+  doc.write(`
     <!DOCTYPE html>
     <html>
     <head>
-      <title>Egg Collection Report Sheet</title>
+      <title>Egg Collection Record Sheet</title>
+      <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
       <style>
-        body { font-family: Arial, sans-serif; padding: 20px; color: #000; background: #fff; }
-        .print-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-        .print-table th, .print-table td { border: 1px solid #000; padding: 8px 10px; font-size: 10pt; text-align: left; }
-        .print-table th { background-color: #F1F5F9; font-weight: bold; }
-        @page { size: A4 portrait; margin: 12mm 15mm; }
+        @page { size: A4 portrait; margin: 10mm 12mm; }
+        body { font-family: Arial, sans-serif; background: #FFFFFF; color: #0F172A; margin: 0; padding: 12px; }
+        #print-egg-record-sheet { width: 100%; border: none !important; box-shadow: none !important; padding: 0 !important; }
+        .no-print { display: none !important; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #CBD5E1; padding: 8px 10px; font-size: 9pt; text-align: left; }
+        th { background-color: #F1F5F9 !important; font-weight: bold; color: #0F172A; text-transform: uppercase; font-size: 7.5pt; letter-spacing: 0.5px; }
       </style>
     </head>
     <body>
-      ${htmlContent}
-      ${'<' + 'script>'}
+      ${sheetElement.outerHTML}
+      <script>
         window.onload = function() {
           setTimeout(function() {
+            window.focus();
             window.print();
           }, 300);
         };
-      ${'<' + '/script>'}
+      <\/script>
     </body>
     </html>
   `);
-  printWindow.document.close();
-};
+  doc.close();
+}
 </script>
 
 <!-- Perfect Print Alignment Stylesheet -->
@@ -2924,23 +4063,27 @@ window.openPdfPrintWindow = function(htmlContent) {
           </div>
         </div>
 
-        <!-- Summary KPI Cards -->
-        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px;">
+        <!-- Summary KPI Cards (5 Cards Grid) -->
+        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 20px;">
           <div style="border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px; background: #F8FAFC;">
-            <div style="font-size: 0.72rem; font-weight: 700; color: #64748B; text-transform: uppercase;">ACTIVE LAYING HENS</div>
-            <div style="font-size: 1.3rem; font-weight: 800; color: #0F172A;" id="print-stat-hens">0</div>
+            <div style="font-size: 0.7rem; font-weight: 700; color: #64748B; text-transform: uppercase;">ACTIVE LAYING HENS</div>
+            <div style="font-size: 1.25rem; font-weight: 800; color: #0F172A;" id="print-stat-hens">0</div>
+          </div>
+          <div style="border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px; background: #EFF6FF;">
+            <div style="font-size: 0.7rem; font-weight: 700; color: #1E40AF; text-transform: uppercase;">TOTAL COLLECTED</div>
+            <div style="font-size: 1.25rem; font-weight: 800; color: #2563EB;" id="print-stat-total">0</div>
+          </div>
+          <div style="border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px; background: #ECFDF5;">
+            <div style="font-size: 0.7rem; font-weight: 700; color: #065F46; text-transform: uppercase;">HEALTHY / INTACT</div>
+            <div style="font-size: 1.25rem; font-weight: 800; color: #059669;" id="print-stat-healthy">0</div>
+          </div>
+          <div style="border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px; background: #FEF2F2;">
+            <div style="font-size: 0.7rem; font-weight: 700; color: #991B1B; text-transform: uppercase;">BROKEN / DAMAGED</div>
+            <div style="font-size: 1.25rem; font-weight: 800; color: #DC2626;" id="print-stat-damaged">0</div>
           </div>
           <div style="border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px; background: #F8FAFC;">
-            <div style="font-size: 0.72rem; font-weight: 700; color: #64748B; text-transform: uppercase;">HEALTHY EGGS TODAY</div>
-            <div style="font-size: 1.3rem; font-weight: 800; color: #059669;" id="print-stat-healthy">0</div>
-          </div>
-          <div style="border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px; background: #F8FAFC;">
-            <div style="font-size: 0.72rem; font-weight: 700; color: #64748B; text-transform: uppercase;">DAMAGED / BROKEN</div>
-            <div style="font-size: 1.3rem; font-weight: 800; color: #DC2626;" id="print-stat-damaged">0</div>
-          </div>
-          <div style="border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px; background: #F8FAFC;">
-            <div style="font-size: 0.72rem; font-weight: 700; color: #64748B; text-transform: uppercase;">COLLECTION EFFICIENCY</div>
-            <div style="font-size: 1.3rem; font-weight: 800; color: #2563EB;" id="print-stat-efficiency">96.5%</div>
+            <div style="font-size: 0.7rem; font-weight: 700; color: #475569; text-transform: uppercase;">COLLECTION EFFICIENCY</div>
+            <div style="font-size: 1.25rem; font-weight: 800; color: #059669;" id="print-stat-efficiency">100.0%</div>
           </div>
         </div>
 
@@ -2948,14 +4091,15 @@ window.openPdfPrintWindow = function(htmlContent) {
         <table class="print-table" style="width: 100%; border-collapse: collapse; margin-top: 10px;">
           <thead>
             <tr style="background: #F1F5F9;">
-              <th style="border: 1px solid #334155; padding: 8px; font-size: 0.8rem; text-align: center; width: 6%;">#</th>
-              <th style="border: 1px solid #334155; padding: 8px; font-size: 0.8rem; width: 14%;">Hen Reg #</th>
-              <th style="border: 1px solid #334155; padding: 8px; font-size: 0.8rem; width: 20%;">Chicken Name</th>
-              <th style="border: 1px solid #334155; padding: 8px; font-size: 0.8rem; width: 16%;">Breed</th>
-              <th style="border: 1px solid #334155; padding: 8px; font-size: 0.8rem; width: 13%;">Record Date</th>
-              <th style="border: 1px solid #334155; padding: 8px; font-size: 0.8rem; text-align: center; width: 10%;">Eggs</th>
-              <th style="border: 1px solid #334155; padding: 8px; font-size: 0.8rem; text-align: center; width: 9%;">Damaged</th>
-              <th style="border: 1px solid #334155; padding: 8px; font-size: 0.8rem; width: 12%;">Remarks</th>
+              <th style="border: 1px solid #CBD5E1; padding: 8px; font-size: 0.78rem; text-align: center; width: 5%;">#</th>
+              <th style="border: 1px solid #CBD5E1; padding: 8px; font-size: 0.78rem; width: 13%;">Hen Reg #</th>
+              <th style="border: 1px solid #CBD5E1; padding: 8px; font-size: 0.78rem; width: 18%;">Chicken Name</th>
+              <th style="border: 1px solid #CBD5E1; padding: 8px; font-size: 0.78rem; width: 14%;">Breed</th>
+              <th style="border: 1px solid #CBD5E1; padding: 8px; font-size: 0.78rem; width: 12%;">Record Date</th>
+              <th style="border: 1px solid #CBD5E1; padding: 8px; font-size: 0.78rem; text-align: center; width: 9%;">Total Eggs</th>
+              <th style="border: 1px solid #CBD5E1; padding: 8px; font-size: 0.78rem; text-align: center; width: 11%;">Broken/Damaged</th>
+              <th style="border: 1px solid #CBD5E1; padding: 8px; font-size: 0.78rem; text-align: center; width: 10%;">Healthy Eggs</th>
+              <th style="border: 1px solid #CBD5E1; padding: 8px; font-size: 0.78rem; width: 8%;">Remarks</th>
             </tr>
           </thead>
           <tbody id="tbody-print-records">
@@ -2980,6 +4124,104 @@ window.openPdfPrintWindow = function(htmlContent) {
   </div>
 </div>
 </script>
+
+  <!-- Modal: Reminder Duration Picker (STILL NOT NOW) -->
+  <div id="modal-reminder-picker" class="custom-modal-overlay" style="display: none; z-index: 10000; position: fixed; inset: 0; background: rgba(15,23,42,0.6); backdrop-filter: blur(4px); align-items: center; justify-content: center;">
+    <div class="custom-modal-card" style="width: 440px; border-radius: 16px; padding: 24px; background: white; box-shadow: 0 20px 40px rgba(0,0,0,0.15);">
+      <h3 style="margin-top: 0; font-size: 1.15rem; font-weight: 700; color: #0F172A; display: flex; align-items: center; gap: 8px;">
+        <i class="fa-solid fa-clock" style="color: #2563EB;"></i> Remind me later
+      </h3>
+      <p style="font-size: 0.85rem; color: #64748B; margin-bottom: 16px;">When should I remind you to collect eggs for <strong id="reminder-hen-label">Hen</strong>?</p>
+      
+      <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;">
+        <label style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1.5px solid #CBD5E1; border-radius: 10px; cursor: pointer;">
+          <input type="radio" name="reminder-duration" value="30" checked style="width: 18px; height: 18px; accent-color: #2563EB;"> 
+          <span style="font-weight: 600; font-size: 0.9rem; color: #1E293B;">30 minutes</span>
+        </label>
+        <label style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1.5px solid #CBD5E1; border-radius: 10px; cursor: pointer;">
+          <input type="radio" name="reminder-duration" value="60" style="width: 18px; height: 18px; accent-color: #2563EB;"> 
+          <span style="font-weight: 600; font-size: 0.9rem; color: #1E293B;">1 hour</span>
+        </label>
+        <label style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1.5px solid #CBD5E1; border-radius: 10px; cursor: pointer;">
+          <input type="radio" name="reminder-duration" value="120" style="width: 18px; height: 18px; accent-color: #2563EB;"> 
+          <span style="font-weight: 600; font-size: 0.9rem; color: #1E293B;">2 hours</span>
+        </label>
+        <label style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1.5px solid #CBD5E1; border-radius: 10px; cursor: pointer;">
+          <input type="radio" name="reminder-duration" value="180" style="width: 18px; height: 18px; accent-color: #2563EB;"> 
+          <span style="font-weight: 600; font-size: 0.9rem; color: #1E293B;">3 hours</span>
+        </label>
+        <label style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1.5px solid #CBD5E1; border-radius: 10px; cursor: pointer;">
+          <input type="radio" name="reminder-duration" value="240" style="width: 18px; height: 18px; accent-color: #2563EB;"> 
+          <span style="font-weight: 600; font-size: 0.9rem; color: #1E293B;">4 hours</span>
+        </label>
+        <label style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1.5px solid #CBD5E1; border-radius: 10px; cursor: pointer;">
+          <input type="radio" name="reminder-duration" value="300" style="width: 18px; height: 18px; accent-color: #2563EB;"> 
+          <span style="font-weight: 600; font-size: 0.9rem; color: #1E293B;">5 hours</span>
+        </label>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" class="btn btn-outline" id="btn-cancel-reminder" style="height: 38px;">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-confirm-reminder" style="height: 38px; background: #2563EB; border-color: #2563EB;">Set Reminder</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Record No Egg Reason (NO) -->
+  <div id="modal-no-egg-picker" class="custom-modal-overlay" style="display: none; z-index: 10000; position: fixed; inset: 0; background: rgba(15,23,42,0.6); backdrop-filter: blur(4px); align-items: center; justify-content: center;">
+    <div class="custom-modal-card" style="width: 440px; border-radius: 16px; padding: 24px; background: white; box-shadow: 0 20px 40px rgba(0,0,0,0.15);">
+      <h3 style="margin-top: 0; font-size: 1.15rem; font-weight: 700; color: #0F172A; display: flex; align-items: center; gap: 8px;">
+        <i class="fa-solid fa-circle-xmark" style="color: #D97706;"></i> Record No Egg Today
+      </h3>
+      <p style="font-size: 0.85rem; color: #64748B; margin-bottom: 16px;">Select reason for <strong id="no-egg-hen-label">Hen</strong>:</p>
+
+      <div style="margin-bottom: 16px;">
+        <label style="font-size: 0.8rem; font-weight: 600; color: #475569; display: block; margin-bottom: 6px;">Reason *</label>
+        <select id="no-egg-reason-select" style="width: 100%; height: 42px; padding: 0 12px; border: 1.5px solid #CBD5E1; border-radius: 8px; font-size: 0.9rem;">
+          <option value="No Egg Today">No Egg Today</option>
+          <option value="Brooding">Brooding</option>
+          <option value="Sick">Sick</option>
+          <option value="Stress">Stress</option>
+          <option value="Low Feed Intake">Low Feed Intake</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+
+      <div style="margin-bottom: 20px;">
+        <label style="font-size: 0.8rem; font-weight: 600; color: #475569; display: block; margin-bottom: 6px;">Notes / Remarks (Optional)</label>
+        <textarea id="no-egg-notes" style="width: 100%; height: 60px; padding: 8px 12px; border: 1.5px solid #CBD5E1; border-radius: 8px; font-size: 0.85rem;" placeholder="Additional details..."></textarea>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" class="btn btn-outline" id="btn-cancel-no-egg" style="height: 38px;">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-confirm-no-egg" style="height: 38px; background: #D97706; border-color: #D97706;">Save Reason</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Scheduled Reminder Due Alert Popup -->
+  <div id="modal-reminder-due-popup" class="custom-modal-overlay" style="display: none; z-index: 10050; position: fixed; inset: 0; background: rgba(15,23,42,0.65); backdrop-filter: blur(4px); align-items: center; justify-content: center;">
+    <div class="custom-modal-card" style="width: 440px; border-radius: 16px; padding: 24px; background: white; border: 2px solid #2563EB; box-shadow: 0 20px 40px rgba(37,99,235,0.2);">
+      <h3 style="margin-top: 0; font-size: 1.15rem; font-weight: 700; color: #0F172A; display: flex; align-items: center; gap: 8px;">
+        🥚 Egg Collection Reminder
+      </h3>
+      <p style="font-size: 0.9rem; color: #334155; margin-bottom: 16px; line-height: 1.5;">
+        Hen <strong id="reminder-due-hen-code">CHK-000006</strong> is still waiting for today's egg collection.<br>
+        <span style="font-size: 0.82rem; color: #64748B;">Reminder time has arrived.</span>
+      </p>
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <button type="button" class="btn btn-primary" id="btn-reminder-due-yes" style="background: #059669; border-color: #059669; height: 40px; font-weight: 700;">
+          <i class="fa-solid fa-circle-check"></i> Record Eggs
+        </button>
+        <button type="button" class="btn btn-outline" id="btn-reminder-due-no" style="color: #D97706; border-color: #D97706; height: 40px; font-weight: 700;">
+          <i class="fa-solid fa-circle-xmark"></i> No Egg
+        </button>
+        <button type="button" class="btn btn-cancel" id="btn-reminder-due-reschedule" style="height: 40px; font-weight: 600;">
+          <i class="fa-solid fa-clock"></i> Remind Me Later
+        </button>
+      </div>
+    </div>
+  </div>
 
 </body>
 </html>

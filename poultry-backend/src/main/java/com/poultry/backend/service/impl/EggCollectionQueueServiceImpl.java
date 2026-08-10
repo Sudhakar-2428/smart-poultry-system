@@ -5,6 +5,7 @@ import com.poultry.backend.entity.*;
 import com.poultry.backend.exception.NotFoundException;
 import com.poultry.backend.repository.*;
 import com.poultry.backend.service.EggCollectionQueueService;
+import com.poultry.backend.service.ReminderHistoryService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.Comparator;
 import java.util.List;
 
@@ -20,37 +22,109 @@ import java.util.List;
 @RequiredArgsConstructor
 public class EggCollectionQueueServiceImpl implements EggCollectionQueueService {
 
+    private static final java.time.ZoneId IST_ZONE = java.time.ZoneId.of("Asia/Kolkata");
+
     private final EggCollectionQueueRepository eggCollectionQueueRepository;
+    private final EggCollectionNotificationRepository eggCollectionNotificationRepository;
     private final ChickenRepository chickenRepository;
     private final EggCollectionRepository eggCollectionRepository;
     private final ChickenTimelineRepository chickenTimelineRepository;
+    private final ReminderHistoryService reminderHistoryService;
+    private final EggRecordRepository eggRecordRepository;
 
     @Override
     @Transactional
     public EggCollectionQueueDTOs.EggQueueSummaryResponse getTodayQueue(String currentUser) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(IST_ZONE);
         List<EggCollectionQueueItem> items = eggCollectionQueueRepository.findByQueueDate(today);
 
         if (items.isEmpty()) {
             return generateTodayQueue();
         }
 
-        return buildSummaryResponse(today, items);
+        // Synchronize existing queue items & notifications with egg_records for today
+        for (EggCollectionQueueItem item : items) {
+            java.util.Optional<EggRecord> todayRecordOpt = eggRecordRepository.findByHenIdAndRecordDate(item.getChickenId(), today);
+            if (todayRecordOpt.isPresent()) {
+                EggRecord record = todayRecordOpt.get();
+                int healthyCount = Math.max(0, (record.getNumberOfEggs() != null ? record.getNumberOfEggs() : 0) - (record.getDamagedEggs() != null ? record.getDamagedEggs() : 0));
+                int damagedCount = record.getDamagedEggs() != null ? record.getDamagedEggs() : 0;
+                LocalDateTime completedAt = record.getCreatedAt() != null ? record.getCreatedAt() : LocalDateTime.now(IST_ZONE);
+
+                if (!"COMPLETED".equalsIgnoreCase(item.getStatus())) {
+                    item.setStatus("COMPLETED");
+                    item.setHealthyEggs(healthyCount);
+                    item.setDamagedEggs(damagedCount);
+                    item.setCompletedAt(completedAt);
+                    eggCollectionQueueRepository.save(item);
+                }
+
+                eggCollectionNotificationRepository.findFirstByChickenIdAndNotificationDate(item.getChickenId(), today)
+                        .ifPresent(n -> {
+                            if (!"COMPLETED".equalsIgnoreCase(n.getStatus())) {
+                                n.setStatus("COMPLETED");
+                                n.setHealthyEggs(healthyCount);
+                                n.setDamagedEggs(damagedCount);
+                                n.setCompletedAt(completedAt);
+                                eggCollectionNotificationRepository.save(n);
+                            }
+                        });
+            }
+        }
+
+        // Auto-check 06:00 PM cutoff escalation window if current time past 18:00
+        if (LocalTime.now(IST_ZONE).isAfter(LocalTime.of(18, 0))) {
+            for (EggCollectionQueueItem item : items) {
+                if ("PENDING".equalsIgnoreCase(item.getStatus()) && eggRecordRepository.findByHenIdAndRecordDate(item.getChickenId(), today).isEmpty()) {
+                    item.setStatus("ESCALATED");
+                    eggCollectionQueueRepository.save(item);
+                    eggCollectionNotificationRepository.findFirstByChickenIdAndNotificationDate(item.getChickenId(), today)
+                            .ifPresent(n -> {
+                                n.setStatus("ESCALATED");
+                                n.setEscalatedToWorker(true);
+                                n.setEscalatedAt(LocalDateTime.now(IST_ZONE));
+                                eggCollectionNotificationRepository.save(n);
+                            });
+                }
+            }
+        }
+
+        return buildSummaryResponse(today, eggCollectionQueueRepository.findByQueueDate(today));
     }
 
     @Override
     @Transactional
     public EggCollectionQueueDTOs.EggQueueSummaryResponse generateTodayQueue() {
-        LocalDate today = LocalDate.now();
-        log.info("Generating Daily Egg Collection Queue for date: {}", today);
+        LocalDate today = LocalDate.now(IST_ZONE);
+        log.info("Generating Daily Egg Collection Queue & Notifications for date: {}", today);
 
         List<Chicken> hens = chickenRepository.findAll().stream()
                 .filter(c -> c.getGender() == Gender.FEMALE && c.getStatus() == ChickenStatus.ACTIVE)
                 .toList();
 
         for (Chicken hen : hens) {
-            if (eggCollectionQueueRepository.findByQueueDateAndChickenId(today, hen.getId()).isEmpty()) {
-                String breedStr = hen.getBreed() != null ? hen.getBreed().name() : "Country";
+            String breedStr = hen.getBreed() != null ? hen.getBreed().name() : "Country";
+            java.util.Optional<EggRecord> todayRecordOpt = eggRecordRepository.findByHenIdAndRecordDate(hen.getId(), today);
+            boolean hasTodayRecord = todayRecordOpt.isPresent();
+            EggRecord record = todayRecordOpt.orElse(null);
+
+            int healthyCount = record != null ? Math.max(0, (record.getNumberOfEggs() != null ? record.getNumberOfEggs() : 0) - (record.getDamagedEggs() != null ? record.getDamagedEggs() : 0)) : 0;
+            int damagedCount = record != null ? (record.getDamagedEggs() != null ? record.getDamagedEggs() : 0) : 0;
+            String targetStatus = hasTodayRecord ? "COMPLETED" : "PENDING";
+            LocalDateTime completedAt = hasTodayRecord ? (record.getCreatedAt() != null ? record.getCreatedAt() : LocalDateTime.now(IST_ZONE)) : null;
+
+            // 1. Sync Queue Item
+            java.util.Optional<EggCollectionQueueItem> queueItemOpt = eggCollectionQueueRepository.findByQueueDateAndChickenId(today, hen.getId());
+            if (queueItemOpt.isPresent()) {
+                EggCollectionQueueItem existing = queueItemOpt.get();
+                if (hasTodayRecord) {
+                    existing.setStatus("COMPLETED");
+                    existing.setHealthyEggs(healthyCount);
+                    existing.setDamagedEggs(damagedCount);
+                    existing.setCompletedAt(completedAt);
+                    eggCollectionQueueRepository.save(existing);
+                }
+            } else {
                 EggCollectionQueueItem item = EggCollectionQueueItem.builder()
                         .queueDate(today)
                         .chickenId(hen.getId())
@@ -61,7 +135,10 @@ public class EggCollectionQueueServiceImpl implements EggCollectionQueueService 
                         .pairingCode("PAIR-2026-001")
                         .eggLayingStartDate(today.minusDays(14))
                         .currentEggCount(12)
-                        .status("PENDING")
+                        .status(targetStatus)
+                        .healthyEggs(hasTodayRecord ? healthyCount : null)
+                        .damagedEggs(hasTodayRecord ? damagedCount : null)
+                        .completedAt(completedAt)
                         .assignedWorkerEmail("worker@farm.com")
                         .build();
                 eggCollectionQueueRepository.save(item);
@@ -69,12 +146,43 @@ public class EggCollectionQueueServiceImpl implements EggCollectionQueueService 
                 chickenTimelineRepository.save(ChickenTimelineEvent.builder()
                         .chicken(hen)
                         .title("Added To Queue")
-                        .description("Hen added to 08:00 AM Daily Egg Collection Queue for " + today)
+                        .description("Hen added to 08:00 AM Daily Egg Collection Queue for " + today + " (Status: " + targetStatus + ")")
                         .eventType("ADDED_TO_QUEUE")
                         .moduleName("EGG_COLLECTION")
                         .relatedEntityId(item.getId())
                         .createdBy("System")
                         .build());
+            }
+
+            // 2. Sync Notification Record
+            java.util.Optional<EggCollectionNotification> notifOpt = eggCollectionNotificationRepository.findFirstByChickenIdAndNotificationDate(hen.getId(), today);
+            if (notifOpt.isPresent()) {
+                EggCollectionNotification existingNotif = notifOpt.get();
+                if (hasTodayRecord) {
+                    existingNotif.setStatus("COMPLETED");
+                    existingNotif.setHealthyEggs(healthyCount);
+                    existingNotif.setDamagedEggs(damagedCount);
+                    existingNotif.setCompletedAt(completedAt);
+                    eggCollectionNotificationRepository.save(existingNotif);
+                }
+            } else {
+                EggCollectionNotification notification = EggCollectionNotification.builder()
+                        .chickenId(hen.getId())
+                        .henCode(hen.getChickenCode())
+                        .henName(hen.getName() != null ? hen.getName() : "Hen " + hen.getChickenCode())
+                        .breed(breedStr)
+                        .photoUrl(hen.getPhotoUrl())
+                        .notificationDate(today)
+                        .status(targetStatus)
+                        .healthyEggs(hasTodayRecord ? healthyCount : null)
+                        .damagedEggs(hasTodayRecord ? damagedCount : null)
+                        .completedAt(completedAt)
+                        .reminderCount(0)
+                        .escalationCount(0)
+                        .maxRemindersBeforeEscalation(3)
+                        .assignedWorkerEmail("worker@farm.com")
+                        .build();
+                eggCollectionNotificationRepository.save(notification);
             }
         }
 
@@ -96,6 +204,18 @@ public class EggCollectionQueueServiceImpl implements EggCollectionQueueService 
         item.setCompletedAt(LocalDateTime.now());
 
         EggCollectionQueueItem saved = eggCollectionQueueRepository.save(item);
+
+        // Sync Notification Entity
+        eggCollectionNotificationRepository.findFirstByChickenIdAndNotificationDate(item.getChickenId(), item.getQueueDate())
+                .ifPresent(n -> {
+                    n.setStatus("COMPLETED");
+                    n.setHealthyEggs(request.getHealthyEggs());
+                    n.setBrokenEggs(request.getBrokenEggs() != null ? request.getBrokenEggs() : 0);
+                    n.setDamagedEggs(request.getDamagedEggs() != null ? request.getDamagedEggs() : 0);
+                    n.setRemarks(request.getRemarks());
+                    n.setCompletedAt(LocalDateTime.now());
+                    eggCollectionNotificationRepository.save(n);
+                });
 
         Chicken hen = chickenRepository.findById(item.getChickenId()).orElse(null);
         if (hen != null) {
@@ -129,12 +249,22 @@ public class EggCollectionQueueServiceImpl implements EggCollectionQueueService 
         EggCollectionQueueItem item = eggCollectionQueueRepository.findById(itemId)
                 .orElseThrow(() -> new NotFoundException("Queue item not found with ID: " + itemId));
 
-        item.setStatus("COMPLETED");
+        item.setStatus("NO_EGG");
         item.setNoEggReason(request.getReason());
         item.setRemarks(request.getRemarks());
         item.setCompletedAt(LocalDateTime.now());
 
         EggCollectionQueueItem saved = eggCollectionQueueRepository.save(item);
+
+        // Sync Notification Entity
+        eggCollectionNotificationRepository.findFirstByChickenIdAndNotificationDate(item.getChickenId(), item.getQueueDate())
+                .ifPresent(n -> {
+                    n.setStatus("NO_EGG");
+                    n.setNoEggReason(request.getReason());
+                    n.setRemarks(request.getRemarks());
+                    n.setCompletedAt(LocalDateTime.now());
+                    eggCollectionNotificationRepository.save(n);
+                });
 
         chickenRepository.findById(item.getChickenId()).ifPresent(hen -> {
             chickenTimelineRepository.save(ChickenTimelineEvent.builder()
@@ -161,6 +291,16 @@ public class EggCollectionQueueServiceImpl implements EggCollectionQueueService 
         item.setRescheduledUntil(LocalDateTime.now().plusMinutes(request.getDurationMinutes()));
 
         EggCollectionQueueItem saved = eggCollectionQueueRepository.save(item);
+
+        // Sync Notification Entity
+        eggCollectionNotificationRepository.findFirstByChickenIdAndNotificationDate(item.getChickenId(), item.getQueueDate())
+                .ifPresent(n -> {
+                    n.setStatus("RESCHEDULED");
+                    n.setRescheduledUntil(LocalDateTime.now().plusMinutes(request.getDurationMinutes()));
+                    n.setReminderCount((n.getReminderCount() != null ? n.getReminderCount() : 0) + 1);
+                    n.setLastRescheduledBy(currentUser != null ? currentUser : "Worker");
+                    eggCollectionNotificationRepository.save(n);
+                });
 
         chickenRepository.findById(item.getChickenId()).ifPresent(hen -> {
             chickenTimelineRepository.save(ChickenTimelineEvent.builder()

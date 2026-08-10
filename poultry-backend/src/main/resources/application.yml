@@ -43,6 +43,13 @@ app:
     max-age: 3600
   weather:
     api-key: ${WEATHER_API_KEY:}
+  ai:
+    llm:
+      provider: ${AI_LLM_PROVIDER:gemini}
+      api-key: ${GEMINI_API_KEY:${OPENAI_API_KEY:}}
+      model: ${AI_LLM_MODEL:gemini-1.5-flash}
+      temperature: 0.1
+      timeout-ms: 10000
 
 # Springdoc / Swagger API Configuration
 springdoc:
