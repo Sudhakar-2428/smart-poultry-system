@@ -38,10 +38,26 @@ public class ChickenController {
 
     @GetMapping("/next-code")
     @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "Get next auto-generated Chicken ID", description = "Retrieve the next unique formatted Chicken ID (e.g. CHK-000001)")
-    public ResponseEntity<ApiResponse<String>> getNextChickenCode() {
-        String code = chickenService.generateNextChickenCode();
+    @Operation(summary = "Get next auto-generated Chicken ID", description = "Retrieve the next unique formatted Chicken ID (e.g. CHK-000001 or 2026-05-001 for purchased birds)")
+    public ResponseEntity<ApiResponse<String>> getNextChickenCode(
+            @RequestParam(required = false) com.poultry.backend.entity.ChickenOrigin origin,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate purchaseDate) {
+        String code;
+        if (origin == com.poultry.backend.entity.ChickenOrigin.PURCHASED) {
+            code = chickenService.generateNextPurchasedBirdCode(purchaseDate);
+        } else {
+            code = chickenService.generateNextChickenCode();
+        }
         return ResponseEntity.ok(ApiResponse.success(code, "Next chicken code generated"));
+    }
+
+    @GetMapping("/next-purchased-code")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get next auto-generated Purchased Bird ID", description = "Retrieve the next unique formatted Purchased Bird ID (YYYY-MM-SEQUENCE)")
+    public ResponseEntity<ApiResponse<String>> getNextPurchasedChickenCode(
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate purchaseDate) {
+        String code = chickenService.generateNextPurchasedBirdCode(purchaseDate);
+        return ResponseEntity.ok(ApiResponse.success(code, "Next purchased chicken code generated"));
     }
 
     @PostMapping

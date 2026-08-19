@@ -50,4 +50,16 @@ public interface HatchingService {
     );
     BrooderResponse getBrooderById(Long id);
     BrooderResponse completeBrooder(Long id);
+
+    // Module 2 Natural Hatching Lifecycle methods
+    ChickRegistrationDTOs.ChickRegistrationSummaryResponse recordChicksBorn(Long batchId, NaturalHatchingDTOs.RecordChicksBornRequest request);
+    IncubatorResponse markHenLeft(Long batchId, NaturalHatchingDTOs.MarkHenLeftRequest request, String currentUser);
+    IncubatorResponse completeHatching(Long batchId, NaturalHatchingDTOs.CompleteHatchingRequest request, String currentUser);
+    java.util.List<IncubatorResponse> getActiveNaturalHatches();
+    java.util.List<IncubatorResponse> getHatchingHistory();
+
+    // Module 7 Ready to Hatch & Natural Hatching Batch creation
+    java.util.List<NaturalHatchingDTOs.EligibleHenHatchingResponse> getEligibleHensForNaturalHatching();
+    NaturalHatchingDTOs.EligibleHenHatchingResponse getEligibleHatchingInfoForHen(Long henId);
+    IncubatorResponse startNaturalHatchingWorkflow(NaturalHatchingDTOs.StartNaturalHatchingRequest request);
 }

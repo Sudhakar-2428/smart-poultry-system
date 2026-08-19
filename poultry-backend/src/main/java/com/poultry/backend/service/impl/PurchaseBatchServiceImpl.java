@@ -24,6 +24,7 @@ public class PurchaseBatchServiceImpl implements PurchaseBatchService {
     private final PurchaseBatchRepository purchaseBatchRepository;
     private final ChickenRepository chickenRepository;
     private final ChickenTimelineRepository chickenTimelineRepository;
+    private final com.poultry.backend.service.ChickenService chickenService;
 
     @Override
     @Transactional
@@ -57,14 +58,7 @@ public class PurchaseBatchServiceImpl implements PurchaseBatchService {
         List<PurchaseBatchDTOs.PurchasedChickenDTO> registeredChickens = new ArrayList<>();
 
         for (int i = 1; i <= request.getTotalChickensCount(); i++) {
-            String seqStr = String.format("%03d", i);
-            String intelligentCode = batchCode + "-" + seqStr;
-
-            int attempt = 1;
-            while (chickenRepository.existsByChickenCode(intelligentCode)) {
-                intelligentCode = batchCode + "-" + String.format("%03d", i + (attempt * 100));
-                attempt++;
-            }
+            String intelligentCode = chickenService.generateNextPurchasedBirdCode(request.getPurchaseDate());
 
             Chicken chicken = Chicken.builder()
                     .chickenCode(intelligentCode)

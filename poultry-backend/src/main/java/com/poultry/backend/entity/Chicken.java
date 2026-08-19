@@ -126,6 +126,50 @@ public class Chicken {
     @Column(name = "sale_date")
     private LocalDate saleDate;
 
+    @Column(name = "death_date")
+    private LocalDate deathDate;
+
+    @Builder.Default
+    @Column(name = "chick_status", length = 50)
+    private String chickStatus = "WITH_MOTHER";
+
+    @Column(name = "separation_date")
+    private LocalDate separationDate;
+
+    @Column(name = "separation_time")
+    private LocalDateTime separationTime;
+
+    @Column(name = "separated_by", length = 100)
+    private String separatedBy;
+
+    @Builder.Default
+    @Column(name = "gender_status", length = 50)
+    private String genderStatus = "PENDING";
+
+    @Column(name = "gender_identified_date")
+    private LocalDate genderIdentifiedDate;
+
+    @Column(name = "gender_identified_time")
+    private LocalDateTime genderIdentifiedTime;
+
+    @Column(name = "gender_identified_by", length = 100)
+    private String genderIdentifiedBy;
+
+    @Column(name = "current_foster_hen_id")
+    private Long currentFosterHenId;
+
+    @Column(name = "transfer_date")
+    private LocalDate transferDate;
+
+    @Column(name = "transfer_time")
+    private LocalDateTime transferTime;
+
+    @Column(name = "transferred_by", length = 100)
+    private String transferredBy;
+
+    @Column(name = "transfer_reason", columnDefinition = "TEXT")
+    private String transferReason;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

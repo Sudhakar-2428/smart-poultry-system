@@ -115,10 +115,10 @@ public class BreedingPairController {
         return ResponseEntity.ok(ApiResponse.success(results, "Pairs search query processed successfully"));
     }
 
-    @PostMapping("/{id}/egg-laying")
+    @PostMapping({"/{id}/egg-laying", "/{id}/activate-egg-laying"})
     @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'MANAGER', 'ADMIN', 'SUPER_ADMIN', 'WORKER')")
     @Operation(summary = "Trigger Egg Laying transition",
-               description = "Creates Egg Collection record, moves hen into Egg Collection, updates pairing status to TRANSFERRED, records transition timestamp, and emits notifications.")
+               description = "Activates hen for Egg Collection, updates pairing status to TRANSFERRED, records transition timestamp, and emits notifications.")
     public ResponseEntity<ApiResponse<BreedingPairResponse>> triggerEggLaying(@PathVariable Long id) {
         log.info("REST request to trigger Egg Laying for pair ID: {}", id);
         BreedingPairResponse response = pairService.triggerEggLaying(id);

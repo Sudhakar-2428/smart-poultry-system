@@ -54,12 +54,14 @@ public class BreedingPairMapper {
                 .maleChickenCode(pair.getMaleChicken() != null ? pair.getMaleChicken().getChickenCode() : "")
                 .maleChickenName(pair.getMaleChicken() != null ? pair.getMaleChicken().getName() : "")
                 .maleChickenBreed(pair.getMaleChicken() != null && pair.getMaleChicken().getBreed() != null ? pair.getMaleChicken().getBreed().name() : "")
+                .maleChickenCategory(pair.getMaleChicken() != null && pair.getMaleChicken().getCategory() != null ? pair.getMaleChicken().getCategory().name() : "")
                 .maleChickenPhotoUrl(pair.getMaleChicken() != null ? pair.getMaleChicken().getPhotoUrl() : null)
 
                 .femaleChickenId(pair.getFemaleChicken() != null ? pair.getFemaleChicken().getId() : null)
                 .femaleChickenCode(pair.getFemaleChicken() != null ? pair.getFemaleChicken().getChickenCode() : "")
                 .femaleChickenName(pair.getFemaleChicken() != null ? pair.getFemaleChicken().getName() : "")
                 .femaleChickenBreed(pair.getFemaleChicken() != null && pair.getFemaleChicken().getBreed() != null ? pair.getFemaleChicken().getBreed().name() : "")
+                .femaleChickenCategory(pair.getFemaleChicken() != null && pair.getFemaleChicken().getCategory() != null ? pair.getFemaleChicken().getCategory().name() : "")
                 .femaleChickenPhotoUrl(pair.getFemaleChicken() != null ? pair.getFemaleChicken().getPhotoUrl() : null)
 
                 .startDate(pair.getStartDate())
@@ -106,12 +108,14 @@ public class BreedingPairMapper {
                 .maleChickenCode(pair.getMaleChicken() != null ? pair.getMaleChicken().getChickenCode() : "")
                 .maleChickenName(pair.getMaleChicken() != null ? pair.getMaleChicken().getName() : "")
                 .maleChickenBreed(pair.getMaleChicken() != null && pair.getMaleChicken().getBreed() != null ? pair.getMaleChicken().getBreed().name() : "")
+                .maleChickenCategory(pair.getMaleChicken() != null && pair.getMaleChicken().getCategory() != null ? pair.getMaleChicken().getCategory().name() : "")
                 .maleChickenPhotoUrl(pair.getMaleChicken() != null ? pair.getMaleChicken().getPhotoUrl() : null)
 
                 .femaleChickenId(pair.getFemaleChicken() != null ? pair.getFemaleChicken().getId() : null)
                 .femaleChickenCode(pair.getFemaleChicken() != null ? pair.getFemaleChicken().getChickenCode() : "")
                 .femaleChickenName(pair.getFemaleChicken() != null ? pair.getFemaleChicken().getName() : "")
                 .femaleChickenBreed(pair.getFemaleChicken() != null && pair.getFemaleChicken().getBreed() != null ? pair.getFemaleChicken().getBreed().name() : "")
+                .femaleChickenCategory(pair.getFemaleChicken() != null && pair.getFemaleChicken().getCategory() != null ? pair.getFemaleChicken().getCategory().name() : "")
                 .femaleChickenPhotoUrl(pair.getFemaleChicken() != null ? pair.getFemaleChicken().getPhotoUrl() : null)
 
                 .status(pair.getStatus())

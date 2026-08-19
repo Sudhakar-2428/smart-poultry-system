@@ -88,6 +88,48 @@ public class IncubatorBatch {
     @Column(columnDefinition = "TEXT")
     private String notes;
 
+    @Column(name = "hen_left_at")
+    private LocalDateTime henLeftAt;
+
+    @Column(name = "hen_left_date")
+    private LocalDate henLeftDate;
+
+    @Column(name = "hen_left_recorded_by", length = 100)
+    private String henLeftRecordedBy;
+
+    @Column(name = "completed_date")
+    private LocalDate completedDate;
+
+    @Column(name = "completed_time")
+    private LocalDateTime completedTime;
+
+    @Column(name = "completion_reason")
+    private String completionReason;
+
+    @Column(name = "completed_by", length = 100)
+    private String completedBy;
+
+    @Column(name = "total_eggs_collected")
+    private Integer totalEggsCollected;
+
+    @Column(name = "damaged_eggs")
+    private Integer damagedEggs;
+
+    @Column(name = "not_damaged_eggs")
+    private Integer notDamagedEggs;
+
+    @Column(name = "eligible_eggs")
+    private Integer eligibleEggs;
+
+    @Column(name = "eggs_kept_for_hatching")
+    private Integer eggsKeptForHatching;
+
+    @Column(name = "remaining_eggs")
+    private Integer remainingEggs;
+
+    @Column(name = "started_by", length = 100)
+    private String startedBy;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

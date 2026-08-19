@@ -35,34 +35,49 @@ public class EggCollectionQueueController {
 
     @PostMapping("/{id}/confirm")
     public ResponseEntity<ApiResponse<EggCollectionQueueDTOs.EggQueueItemResponse>> confirmQueueItem(
-            @PathVariable Long id,
+            @PathVariable String id,
             @Valid @RequestBody EggCollectionQueueDTOs.ConfirmQueueItemRequest request,
             Authentication authentication) {
         String currentUser = authentication != null ? authentication.getName() : "User";
-        log.info("REST request to confirm YES egg collection for Queue Item ID: {}", id);
-        EggCollectionQueueDTOs.EggQueueItemResponse response = eggCollectionQueueService.confirmQueueItem(id, request, currentUser);
+        log.info("REST request to confirm YES egg collection for Queue Item / Hen: {}", id);
+        EggCollectionQueueDTOs.EggQueueItemResponse response;
+        if (id != null && id.matches("\\d+")) {
+            response = eggCollectionQueueService.confirmQueueItem(Long.parseLong(id), request, currentUser);
+        } else {
+            response = eggCollectionQueueService.confirmQueueItemByIdentifier(id, request, currentUser);
+        }
         return ResponseEntity.ok(ApiResponse.success(response, "Egg collection confirmed successfully"));
     }
 
     @PostMapping("/{id}/no-egg")
     public ResponseEntity<ApiResponse<EggCollectionQueueDTOs.EggQueueItemResponse>> noEggQueueItem(
-            @PathVariable Long id,
+            @PathVariable String id,
             @Valid @RequestBody EggCollectionQueueDTOs.NoEggQueueItemRequest request,
             Authentication authentication) {
         String currentUser = authentication != null ? authentication.getName() : "User";
-        log.info("REST request to record NO egg reason for Queue Item ID: {}", id);
-        EggCollectionQueueDTOs.EggQueueItemResponse response = eggCollectionQueueService.noEggQueueItem(id, request, currentUser);
+        log.info("REST request to record NO egg reason for Queue Item / Hen: {}", id);
+        EggCollectionQueueDTOs.EggQueueItemResponse response;
+        if (id != null && id.matches("\\d+")) {
+            response = eggCollectionQueueService.noEggQueueItem(Long.parseLong(id), request, currentUser);
+        } else {
+            response = eggCollectionQueueService.noEggQueueItemByIdentifier(id, request, currentUser);
+        }
         return ResponseEntity.ok(ApiResponse.success(response, "No-egg reason recorded successfully"));
     }
 
     @PostMapping("/{id}/reschedule")
     public ResponseEntity<ApiResponse<EggCollectionQueueDTOs.EggQueueItemResponse>> rescheduleQueueItem(
-            @PathVariable Long id,
+            @PathVariable String id,
             @Valid @RequestBody EggCollectionQueueDTOs.RescheduleQueueItemRequest request,
             Authentication authentication) {
         String currentUser = authentication != null ? authentication.getName() : "User";
-        log.info("REST request to reschedule Queue Item ID: {} for {} minutes", id, request.getDurationMinutes());
-        EggCollectionQueueDTOs.EggQueueItemResponse response = eggCollectionQueueService.rescheduleQueueItem(id, request, currentUser);
+        log.info("REST request to reschedule Queue Item / Hen: {} for {} minutes", id, request.getDurationMinutes());
+        EggCollectionQueueDTOs.EggQueueItemResponse response;
+        if (id != null && id.matches("\\d+")) {
+            response = eggCollectionQueueService.rescheduleQueueItem(Long.parseLong(id), request, currentUser);
+        } else {
+            response = eggCollectionQueueService.rescheduleQueueItemByIdentifier(id, request, currentUser);
+        }
         return ResponseEntity.ok(ApiResponse.success(response, "Reminder rescheduled successfully"));
     }
 

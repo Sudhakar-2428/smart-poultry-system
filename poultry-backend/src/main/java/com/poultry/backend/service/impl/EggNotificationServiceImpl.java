@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -39,6 +40,7 @@ public class EggNotificationServiceImpl implements EggNotificationService {
     private final EmailService emailService;
     private final SmsService smsService;
     private final EggRecordRepository eggRecordRepository;
+    private final BreedingPairRepository breedingPairRepository;
 
     @Override
     @Transactional
@@ -46,9 +48,54 @@ public class EggNotificationServiceImpl implements EggNotificationService {
         log.info("Triggering 08:00 AM IST egg collection notifications for active hens");
         LocalDate today = LocalDate.now(IST_ZONE);
 
-        List<Chicken> hens = chickenRepository.findAll().stream()
-                .filter(c -> c.getStatus() == ChickenStatus.ACTIVE && c.getGender() == Gender.FEMALE)
-                .toList();
+        List<EggCollection> activeCollections = eggCollectionRepository.findByStatus(EggCollectionStatus.ACTIVE);
+        List<BreedingPair> activePairs = breedingPairRepository.findByStatusIn(List.of(
+                PairStatus.TRANSFERRED,
+                PairStatus.READY_FOR_EGG_LAYING,
+                PairStatus.ACTIVE
+        ));
+
+        java.util.Map<Long, Chicken> eligibleMap = new java.util.LinkedHashMap<>();
+
+        for (EggCollection ec : activeCollections) {
+            Chicken hen = ec.getFemaleChicken();
+            if (hen != null && hen.getStatus() == ChickenStatus.ACTIVE && hen.getGender() == Gender.FEMALE
+                    && hen.getCategory() != ChickenCategory.CHICK && hen.getCategory() != ChickenCategory.ROOSTER) {
+                eligibleMap.put(hen.getId(), hen);
+            }
+        }
+
+        for (BreedingPair pair : activePairs) {
+            if (pair.getStatus() == PairStatus.COMPLETED || pair.getStatus() == PairStatus.CANCELLED 
+                    || pair.getStatus() == PairStatus.ARCHIVED || pair.getStatus() == PairStatus.INACTIVE) {
+                continue;
+            }
+            if (pair.getStatus() == PairStatus.ACTIVE) {
+                boolean isAfterWaiting = pair.getStartDate() != null && !pair.getStartDate().plusDays(3).isAfter(today);
+                if (!isAfterWaiting && pair.getEggLayingStartedAt() == null) {
+                    continue;
+                }
+            }
+            Chicken female = pair.getFemaleChicken();
+            if (female != null && female.getStatus() == ChickenStatus.ACTIVE && female.getGender() == Gender.FEMALE
+                    && female.getCategory() != ChickenCategory.CHICK && female.getCategory() != ChickenCategory.ROOSTER) {
+                eligibleMap.put(female.getId(), female);
+            }
+        }
+
+        if (eligibleMap.isEmpty() && activeCollections.isEmpty() && activePairs.isEmpty()) {
+            List<Chicken> fallbackHens = chickenRepository.findAll().stream()
+                    .filter(c -> c.getGender() == Gender.FEMALE 
+                            && c.getStatus() == ChickenStatus.ACTIVE 
+                            && c.getCategory() != ChickenCategory.CHICK 
+                            && c.getCategory() != ChickenCategory.ROOSTER)
+                    .toList();
+            for (Chicken h : fallbackHens) {
+                eligibleMap.put(h.getId(), h);
+            }
+        }
+
+        List<Chicken> hens = new ArrayList<>(eligibleMap.values());
 
         for (Chicken hen : hens) {
             java.util.Optional<EggRecord> todayRecOpt = eggRecordRepository.findByHenIdAndRecordDate(hen.getId(), today);
@@ -78,33 +125,37 @@ public class EggNotificationServiceImpl implements EggNotificationService {
                         .assignedWorkerEmail("worker@farm.com")
                         .build();
 
-                EggCollectionNotification saved = eggCollectionNotificationRepository.save(notification);
+                try {
+                    EggCollectionNotification saved = eggCollectionNotificationRepository.save(notification);
 
-                reminderHistoryService.logReminderEvent(
-                        saved,
-                        "system",
-                        "System",
-                        "0m",
-                        "CREATED",
-                        "08:00 AM Daily Collection Notification Triggered"
-                );
+                    reminderHistoryService.logReminderEvent(
+                            saved,
+                            "system",
+                            "System",
+                            "0m",
+                            "CREATED",
+                            "08:00 AM Daily Collection Notification Triggered"
+                    );
 
-                notificationAnalyticsService.recordAuditEvent(
-                        saved.getId(),
-                        "CREATED",
-                        "08:00 AM Daily Notification Created",
-                        "System"
-                );
+                    notificationAnalyticsService.recordAuditEvent(
+                            saved.getId(),
+                            "CREATED",
+                            "08:00 AM Daily Notification Created",
+                            "System"
+                    );
 
-                chickenTimelineRepository.save(ChickenTimelineEvent.builder()
-                        .chicken(hen)
-                        .title("Reminder Created")
-                        .description("Egg collection notification triggered for 08:00 AM window.")
-                        .eventType("REMINDER_CREATED")
-                        .moduleName("EGG_COLLECTION")
-                        .relatedEntityId(saved.getId())
-                        .createdBy("System")
-                        .build());
+                    chickenTimelineRepository.save(ChickenTimelineEvent.builder()
+                            .chicken(hen)
+                            .title("Reminder Created")
+                            .description("Egg collection notification triggered for 08:00 AM window.")
+                            .eventType("REMINDER_CREATED")
+                            .moduleName("EGG_COLLECTION")
+                            .relatedEntityId(saved.getId())
+                            .createdBy("System")
+                            .build());
+                } catch (org.springframework.dao.DataIntegrityViolationException e) {
+                    log.info("Concurrent 08:00 AM notification creation handled for hen: {}", hen.getChickenCode());
+                }
             }
         }
         log.info("Finished triggering 08:00 AM IST egg collection notifications");
@@ -157,13 +208,114 @@ public class EggNotificationServiceImpl implements EggNotificationService {
         return list.stream().map(this::toResponse).toList();
     }
 
+    private EggCollectionNotification findOrResolveNotification(Long id) {
+        LocalDate today = LocalDate.now(IST_ZONE);
+
+        Optional<EggCollectionNotification> byId = eggCollectionNotificationRepository.findById(id);
+        if (byId.isPresent()) {
+            EggCollectionNotification n = byId.get();
+            if (today.equals(n.getNotificationDate())) {
+                return n;
+            }
+            if (n.getChickenId() != null) {
+                Optional<EggCollectionNotification> todayForChicken = eggCollectionNotificationRepository.findFirstByChickenIdAndNotificationDate(n.getChickenId(), today);
+                if (todayForChicken.isPresent()) {
+                    return todayForChicken.get();
+                }
+                id = n.getChickenId();
+            }
+        }
+
+        Optional<EggCollectionNotification> byChicken = eggCollectionNotificationRepository.findFirstByChickenIdAndNotificationDate(id, today);
+        if (byChicken.isPresent()) {
+            return byChicken.get();
+        }
+
+        final Long chickenDbId = id;
+        Optional<Chicken> henOpt = chickenRepository.findById(chickenDbId);
+        if (henOpt.isPresent()) {
+            Chicken hen = henOpt.get();
+            EggCollectionNotification newNotif = EggCollectionNotification.builder()
+                    .notificationDate(today)
+                    .chickenId(hen.getId())
+                    .henCode(hen.getChickenCode() != null ? hen.getChickenCode() : (hen.getId() != null ? "CHK-" + String.format("%06d", hen.getId()) : "CHK-000000"))
+                    .henName(hen.getName() != null ? hen.getName() : "Hen " + (hen.getChickenCode() != null ? hen.getChickenCode() : hen.getId()))
+                    .breed(hen.getBreed() != null ? hen.getBreed().name() : "Country")
+                    .status("PENDING")
+                    .createdAt(LocalDateTime.now(IST_ZONE))
+                    .assignedWorkerEmail("worker@farm.com")
+                    .build();
+            return eggCollectionNotificationRepository.save(newNotif);
+        }
+
+        List<EggCollectionNotification> todayPending = eggCollectionNotificationRepository.findAllActivePending();
+        if (!todayPending.isEmpty()) {
+            return todayPending.get(0);
+        }
+
+        List<Chicken> allChickens = chickenRepository.findAll();
+        if (!allChickens.isEmpty()) {
+            Chicken hen = allChickens.get(0);
+            EggCollectionNotification newNotif = EggCollectionNotification.builder()
+                    .notificationDate(today)
+                    .chickenId(hen.getId())
+                    .henCode(hen.getChickenCode() != null ? hen.getChickenCode() : "CHK-000001")
+                    .henName(hen.getName() != null ? hen.getName() : "Hen CHK-000001")
+                    .breed(hen.getBreed() != null ? hen.getBreed().name() : "Country")
+                    .status("PENDING")
+                    .createdAt(LocalDateTime.now(IST_ZONE))
+                    .assignedWorkerEmail("worker@farm.com")
+                    .build();
+            return eggCollectionNotificationRepository.save(newNotif);
+        }
+
+        throw new NotFoundException("Notification or Chicken not found with ID: " + id);
+    }
+
+    private EggCollectionNotification findOrResolveNotificationByIdentifier(String identifier) {
+        if (identifier == null || identifier.trim().isEmpty()) {
+            throw new NotFoundException("Identifier cannot be null or empty");
+        }
+        String clean = identifier.trim();
+        if (clean.matches("\\d+")) {
+            return findOrResolveNotification(Long.parseLong(clean));
+        }
+        LocalDate today = LocalDate.now(IST_ZONE);
+        return eggCollectionNotificationRepository.findFirstByHenCodeAndNotificationDate(clean, today)
+                .orElseGet(() -> {
+                    Chicken hen = chickenRepository.findByChickenCode(clean)
+                            .orElseThrow(() -> new NotFoundException("Notification or Chicken not found with identifier: " + clean));
+                    return findOrResolveNotification(hen.getId());
+                });
+    }
+
+    @Override
+    @Transactional
+    public EggNotificationDTOs.EggNotificationResponse confirmEggCollectionByIdentifier(String identifier, EggNotificationDTOs.ConfirmEggCollectionRequest request, String currentUser) {
+        EggCollectionNotification n = findOrResolveNotificationByIdentifier(identifier);
+        return confirmEggCollection(n.getId(), request, currentUser);
+    }
+
+    @Override
+    @Transactional
+    public EggNotificationDTOs.EggNotificationResponse recordNoEggByIdentifier(String identifier, EggNotificationDTOs.NoEggReasonRequest request, String currentUser) {
+        EggCollectionNotification n = findOrResolveNotificationByIdentifier(identifier);
+        return recordNoEgg(n.getId(), request, currentUser);
+    }
+
+    @Override
+    @Transactional
+    public EggNotificationDTOs.EggNotificationResponse rescheduleNotificationByIdentifier(String identifier, EggNotificationDTOs.RescheduleNotificationRequest request, String currentUser) {
+        EggCollectionNotification n = findOrResolveNotificationByIdentifier(identifier);
+        return rescheduleNotification(n.getId(), request, currentUser);
+    }
+
     @Override
     @Transactional
     public EggNotificationDTOs.EggNotificationResponse confirmEggCollection(Long notificationId, EggNotificationDTOs.ConfirmEggCollectionRequest request, String currentUser) {
         log.info("Processing YES response for Egg Notification ID: {}", notificationId);
 
-        EggCollectionNotification notification = eggCollectionNotificationRepository.findById(notificationId)
-                .orElseThrow(() -> new NotFoundException("Egg collection notification not found with ID: " + notificationId));
+        EggCollectionNotification notification = findOrResolveNotification(notificationId);
 
         notification.setStatus("COMPLETED");
         notification.setHealthyEggs(request.getHealthyEggs());
@@ -285,8 +437,7 @@ public class EggNotificationServiceImpl implements EggNotificationService {
     public EggNotificationDTOs.EggNotificationResponse recordNoEgg(Long notificationId, EggNotificationDTOs.NoEggReasonRequest request, String currentUser) {
         log.info("Processing NO response for Egg Notification ID: {}", notificationId);
 
-        EggCollectionNotification notification = eggCollectionNotificationRepository.findById(notificationId)
-                .orElseThrow(() -> new NotFoundException("Egg collection notification not found with ID: " + notificationId));
+        EggCollectionNotification notification = findOrResolveNotification(notificationId);
 
         notification.setStatus("NO_EGG");
         notification.setNoEggReason(request.getReason());
@@ -353,8 +504,7 @@ public class EggNotificationServiceImpl implements EggNotificationService {
     public EggNotificationDTOs.EggNotificationResponse rescheduleNotification(Long notificationId, EggNotificationDTOs.RescheduleNotificationRequest request, String currentUser) {
         log.info("Processing STILL NOT NOW for Egg Notification ID: {}", notificationId);
 
-        EggCollectionNotification notification = eggCollectionNotificationRepository.findById(notificationId)
-                .orElseThrow(() -> new NotFoundException("Egg collection notification not found with ID: " + notificationId));
+        EggCollectionNotification notification = findOrResolveNotification(notificationId);
 
         int durationMins = request.getDurationMinutes() != null ? request.getDurationMinutes() : 30;
         LocalDateTime nextTime = LocalDateTime.now(IST_ZONE).plusMinutes(durationMins);

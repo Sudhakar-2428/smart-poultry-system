@@ -327,6 +327,7 @@
         <!-- Navigation Tabs -->
         <div class="view-tab-bar" style="margin-bottom: 24px;">
           <span class="tab-item active" id="tab-sales-history"><i class="fa-solid fa-receipt"></i> Sales History</span>
+          <span class="tab-item" id="tab-sold-chickens"><i class="fa-solid fa-feather"></i> Sold Chickens</span>
           <span class="tab-item" id="tab-customers-registry"><i class="fa-solid fa-users"></i> Customer Profiles</span>
           <span class="tab-item" id="tab-sales-analytics"><i class="fa-solid fa-chart-column"></i> Sales Analytics</span>
         </div>
@@ -483,6 +484,55 @@
                 </table>
               </div>
             </div>
+          </div>
+        <!-- TAB SECTION 4: SOLD CHICKENS REGISTRY -->
+        <div id="pane-sold-chickens" class="tab-pane-content" style="display: none;">
+          <!-- Monthly and Total Sold Metrics Deck -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 20px;">
+            <div style="background: white; border: 1.5px solid #E2E8F0; border-radius: 14px; padding: 16px; display: flex; align-items: center; gap: 14px; box-shadow: 0 4px 12px rgba(15,23,42,0.02);">
+              <div style="width: 46px; height: 46px; border-radius: 12px; background: rgba(245,158,11,0.12); color: #D97706; display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
+                <i class="fa-solid fa-calendar-check"></i>
+              </div>
+              <div>
+                <span style="font-size: 0.75rem; color: #64748B; font-weight: 600; display: block; text-transform: uppercase;">Sold This Month</span>
+                <strong style="font-size: 1.5rem; color: #0F172A;" id="sold-stat-month">0</strong>
+                <span style="font-size: 0.7rem; color: #059669; display: block; font-weight: 500;">Day 1 to End of Month</span>
+              </div>
+            </div>
+
+            <div style="background: white; border: 1.5px solid #E2E8F0; border-radius: 14px; padding: 16px; display: flex; align-items: center; gap: 14px; box-shadow: 0 4px 12px rgba(15,23,42,0.02);">
+              <div style="width: 46px; height: 46px; border-radius: 12px; background: rgba(16,185,129,0.12); color: #059669; display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
+                <i class="fa-solid fa-hand-holding-dollar"></i>
+              </div>
+              <div>
+                <span style="font-size: 0.75rem; color: #64748B; font-weight: 600; display: block; text-transform: uppercase;">Total Sold Chickens</span>
+                <strong style="font-size: 1.5rem; color: #0F172A;" id="sold-stat-total">0</strong>
+                <span style="font-size: 0.7rem; color: #64748B; display: block; font-weight: 500;">Cumulative Lifetime</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Bar for Sold Chickens -->
+          <div class="flock-action-bar-card" style="margin-top:0px; padding: 16px 20px; margin-bottom: 20px;">
+            <div class="action-bar-top-row" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+              <div class="search-box-wrapper" style="max-width: 340px; flex: 1;">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="sold-chickens-search" placeholder="Search Sold Chicken ID, Breed...">
+              </div>
+              <div style="display: flex; gap: 10px; align-items: center;">
+                <span style="font-size: 0.8rem; color: #64748B; font-weight: 500;" id="sold-chickens-count-label">0 Chickens</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sold Chickens Grid -->
+          <div id="sold-chickens-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px;">
+            <!-- Rendered dynamically -->
+          </div>
+          <div id="sold-chickens-empty" style="display: none; text-align: center; padding: 48px; background: white; border-radius: 14px; border: 1.5px dashed #CBD5E1; color: #64748B;">
+            <i class="fa-solid fa-box-open" style="font-size: 2.5rem; color: #CBD5E1; margin-bottom: 12px; display: block;"></i>
+            <h4 style="font-size: 1.1rem; font-weight: 700; color: #334155; margin-bottom: 6px;">No Sold Chickens Found</h4>
+            <p style="font-size: 0.85rem;">Chickens marked as SOLD will automatically appear in this registry.</p>
           </div>
         </div>
       </div>
@@ -686,26 +736,32 @@ document.addEventListener("DOMContentLoaded", () => {
   const pageSize = 10;
 
   const tabHistory = document.getElementById("tab-sales-history");
+  const tabSoldChickens = document.getElementById("tab-sold-chickens");
   const tabCustomers = document.getElementById("tab-customers-registry");
   const tabAnalytics = document.getElementById("tab-sales-analytics");
 
   const paneHistory = document.getElementById("pane-sales-history");
+  const paneSoldChickens = document.getElementById("pane-sold-chickens");
   const paneCustomers = document.getElementById("pane-customers-registry");
   const paneAnalytics = document.getElementById("pane-sales-analytics");
 
   function switchTab(activeTab, activePane) {
-    [tabHistory, tabCustomers, tabAnalytics].forEach(t => t.classList.remove("active"));
-    [paneHistory, paneCustomers, paneAnalytics].forEach(p => p.style.display = "none");
-    activeTab.classList.add("active");
-    activePane.style.display = "block";
+    [tabHistory, tabSoldChickens, tabCustomers, tabAnalytics].filter(Boolean).forEach(t => t.classList.remove("active"));
+    [paneHistory, paneSoldChickens, paneCustomers, paneAnalytics].filter(Boolean).forEach(p => p.style.display = "none");
+    if (activeTab) activeTab.classList.add("active");
+    if (activePane) activePane.style.display = "block";
   }
 
-  tabHistory.addEventListener("click", () => switchTab(tabHistory, paneHistory));
-  tabCustomers.addEventListener("click", () => {
+  tabHistory?.addEventListener("click", () => switchTab(tabHistory, paneHistory));
+  tabSoldChickens?.addEventListener("click", () => {
+    switchTab(tabSoldChickens, paneSoldChickens);
+    loadAndRenderSoldChickens();
+  });
+  tabCustomers?.addEventListener("click", () => {
     switchTab(tabCustomers, paneCustomers);
     renderCustomersDirectory();
   });
-  tabAnalytics.addEventListener("click", () => {
+  tabAnalytics?.addEventListener("click", () => {
     switchTab(tabAnalytics, paneAnalytics);
     renderSalesAnalytics();
   });
@@ -1065,7 +1121,118 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // Customer search box filter
-  document.getElementById("customers-search").addEventListener("input", renderCustomersDirectory);
+  document.getElementById("customers-search")?.addEventListener("input", renderCustomersDirectory);
+
+  // Sold Chickens Registry Functions
+  let soldChickensData = [];
+
+  async function loadAndRenderSoldChickens() {
+    const grid = document.getElementById("sold-chickens-grid");
+    const empty = document.getElementById("sold-chickens-empty");
+    const monthEl = document.getElementById("sold-stat-month");
+    const totalEl = document.getElementById("sold-stat-total");
+    const countLabel = document.getElementById("sold-chickens-count-label");
+
+    if (!grid) return;
+
+    try {
+      const [chickensRes, statsRes] = await Promise.all([
+        Api.get("chickens?status=SOLD&size=200").catch(() => null),
+        Api.get("chickens/stats").catch(() => null)
+      ]);
+
+      const rawChickens = chickensRes?.data?.content || (Array.isArray(chickensRes?.data) ? chickensRes.data : (chickensRes?.content || []));
+      soldChickensData = rawChickens || [];
+
+      const stats = statsRes?.data || statsRes || {};
+      const thisMonthCount = stats.soldThisMonth !== undefined ? stats.soldThisMonth : (stats.sold || 0);
+      const totalSold = stats.sold !== undefined ? stats.sold : soldChickensData.length;
+
+      if (monthEl) monthEl.textContent = thisMonthCount;
+      if (totalEl) totalEl.textContent = totalSold;
+
+      renderSoldChickensCards();
+    } catch (e) {
+      console.error("Error loading sold chickens registry:", e);
+    }
+  }
+
+  function renderSoldChickensCards() {
+    const grid = document.getElementById("sold-chickens-grid");
+    const empty = document.getElementById("sold-chickens-empty");
+    const countLabel = document.getElementById("sold-chickens-count-label");
+    const searchInput = document.getElementById("sold-chickens-search");
+    const query = (searchInput ? searchInput.value.trim() : "").toLowerCase();
+
+    if (!grid) return;
+
+    const filtered = soldChickensData.filter(c => {
+      if (!query) return true;
+      const code = (c.chickenCode || "").toLowerCase();
+      const name = (c.name || "").toLowerCase();
+      const breed = (c.breed || "").toLowerCase();
+      const cat = (c.category || "").toLowerCase();
+      const remarks = (c.remarks || "").toLowerCase();
+      return code.includes(query) || name.includes(query) || breed.includes(query) || cat.includes(query) || remarks.includes(query);
+    });
+
+    if (countLabel) countLabel.textContent = `${filtered.length} Sold Chicken${filtered.length === 1 ? '' : 's'}`;
+
+    if (filtered.length === 0) {
+      grid.style.display = "none";
+      if (empty) empty.style.display = "block";
+      return;
+    }
+
+    if (empty) empty.style.display = "none";
+    grid.style.display = "grid";
+
+    grid.innerHTML = filtered.map(c => {
+      const photo = c.photoUrl ? `<img src="${c.photoUrl}" style="width:100%; height:100%; object-fit:cover;">` : '🐔';
+      const ageText = (c.ageInMonths ? `${c.ageInMonths} Months` : (c.ageInDays ? `${c.ageInDays} Days` : 'N/A'));
+      const saleDateStr = c.saleDate || (c.updatedAt ? String(c.updatedAt).substring(0, 10) : 'Recorded');
+      
+      return `
+        <div style="background: white; border: 1.5px solid #E2E8F0; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 4px 14px rgba(15,23,42,0.03); transition: transform 0.2s, box-shadow 0.2s;">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <div style="width: 48px; height: 48px; border-radius: 50%; background: #FEF3C7; border: 1px solid #FDE68A; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; overflow: hidden;">
+                ${photo}
+              </div>
+              <div>
+                <h4 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #0F172A;">${c.name || c.chickenCode}</h4>
+                <span style="font-size: 0.78rem; color: #2563EB; font-weight: 800; background: #EFF6FF; padding: 2px 6px; border-radius: 6px;">${c.chickenCode}</span>
+              </div>
+            </div>
+            <span style="font-size: 0.72rem; font-weight: 800; padding: 4px 10px; border-radius: 20px; text-transform: uppercase; background: #FEF3C7; color: #D97706; border: 1px solid #FDE68A;">
+              SOLD
+            </span>
+          </div>
+
+          <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px; font-size: 0.8rem; display: flex; flex-direction: column; gap: 6px;">
+            <div style="display:flex; justify-content:space-between; color: #64748B;">
+              <span>Breed / Category:</span>
+              <strong style="color: #0F172A;">${c.breed || 'Standard'} / ${c.category || 'Layer'}</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between; color: #64748B;">
+              <span>Gender & Age:</span>
+              <strong style="color: #0F172A;">${c.gender || 'Hen'} (${ageText})</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between; color: #64748B; border-top: 1px dashed #CBD5E1; padding-top: 6px;">
+              <span><i class="fa-solid fa-calendar-day" style="color:#D97706; margin-right:4px;"></i> Sale Date:</span>
+              <strong style="color: #D97706;">${saleDateStr}</strong>
+            </div>
+            ${c.remarks ? `
+            <div style="margin-top: 4px; font-size: 0.75rem; color: #475569; background: white; padding: 6px 8px; border-radius: 6px; border: 1px solid #E2E8F0;">
+              <i class="fa-solid fa-circle-info" style="color: #64748B; margin-right: 4px;"></i> ${c.remarks}
+            </div>` : ''}
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  document.getElementById("sold-chickens-search")?.addEventListener("input", renderSoldChickensCards);
   // Load report analytics KPIs and charts
   async function updateSalesMetrics() {
     try {

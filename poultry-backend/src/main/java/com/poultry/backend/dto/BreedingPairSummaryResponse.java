@@ -21,11 +21,13 @@ public class BreedingPairSummaryResponse {
     private String maleChickenCode;
     private String maleChickenName;
     private String maleChickenBreed;
+    private String maleChickenCategory;
     private String maleChickenPhotoUrl;
     private Long femaleChickenId;
     private String femaleChickenCode;
     private String femaleChickenName;
     private String femaleChickenBreed;
+    private String femaleChickenCategory;
     private String femaleChickenPhotoUrl;
     private PairStatus status;
     private BreedingPurpose breedingPurpose;

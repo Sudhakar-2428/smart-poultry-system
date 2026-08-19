@@ -107,7 +107,7 @@ public class EggServiceImpl implements EggService {
         LocalDateTime completedAt = LocalDateTime.now(ZoneId.of("Asia/Kolkata"));
 
         // Sync Queue Item
-        eggCollectionQueueRepository.findByQueueDateAndChickenId(recDate, hen.getId())
+        eggCollectionQueueRepository.findFirstByQueueDateAndChickenId(recDate, hen.getId())
                 .ifPresentOrElse(q -> {
                     q.setStatus("COMPLETED");
                     q.setHealthyEggs(healthyCount);
@@ -116,23 +116,34 @@ public class EggServiceImpl implements EggService {
                     q.setCompletedAt(completedAt);
                     eggCollectionQueueRepository.save(q);
                 }, () -> {
-                    EggCollectionQueueItem newItem = EggCollectionQueueItem.builder()
-                            .queueDate(recDate)
-                            .chickenId(hen.getId())
-                            .henCode(hen.getChickenCode())
-                            .henName(hen.getName() != null ? hen.getName() : "Hen " + hen.getChickenCode())
-                            .breed(hen.getBreed() != null ? hen.getBreed().name() : "Country")
-                            .pairingCode("PAIR-2026-001")
-                            .eggLayingStartDate(recDate.minusDays(14))
-                            .currentEggCount(12)
-                            .status("COMPLETED")
-                            .healthyEggs(healthyCount)
-                            .damagedEggs(damagedCount)
-                            .remarks(request.getRemarks())
-                            .completedAt(completedAt)
-                            .assignedWorkerEmail("worker@farm.com")
-                            .build();
-                    eggCollectionQueueRepository.save(newItem);
+                    try {
+                        EggCollectionQueueItem newItem = EggCollectionQueueItem.builder()
+                                .queueDate(recDate)
+                                .chickenId(hen.getId())
+                                .henCode(hen.getChickenCode())
+                                .henName(hen.getName() != null ? hen.getName() : "Hen " + hen.getChickenCode())
+                                .breed(hen.getBreed() != null ? hen.getBreed().name() : "Country")
+                                .pairingCode("PAIR-2026-001")
+                                .eggLayingStartDate(recDate.minusDays(14))
+                                .currentEggCount(12)
+                                .status("COMPLETED")
+                                .healthyEggs(healthyCount)
+                                .damagedEggs(damagedCount)
+                                .remarks(request.getRemarks())
+                                .completedAt(completedAt)
+                                .assignedWorkerEmail("worker@farm.com")
+                                .build();
+                        eggCollectionQueueRepository.save(newItem);
+                    } catch (org.springframework.dao.DataIntegrityViolationException e) {
+                        eggCollectionQueueRepository.findFirstByQueueDateAndChickenId(recDate, hen.getId()).ifPresent(q -> {
+                            q.setStatus("COMPLETED");
+                            q.setHealthyEggs(healthyCount);
+                            q.setDamagedEggs(damagedCount);
+                            q.setRemarks(request.getRemarks());
+                            q.setCompletedAt(completedAt);
+                            eggCollectionQueueRepository.save(q);
+                        });
+                    }
                 });
 
         // Sync Notification Record
@@ -145,23 +156,34 @@ public class EggServiceImpl implements EggService {
                     n.setCompletedAt(completedAt);
                     eggCollectionNotificationRepository.save(n);
                 }, () -> {
-                    EggCollectionNotification newNotif = EggCollectionNotification.builder()
-                            .chickenId(hen.getId())
-                            .henCode(hen.getChickenCode())
-                            .henName(hen.getName() != null ? hen.getName() : "Hen " + hen.getChickenCode())
-                            .breed(hen.getBreed() != null ? hen.getBreed().name() : "Country")
-                            .notificationDate(recDate)
-                            .status("COMPLETED")
-                            .healthyEggs(healthyCount)
-                            .damagedEggs(damagedCount)
-                            .remarks(request.getRemarks())
-                            .completedAt(completedAt)
-                            .reminderCount(0)
-                            .escalationCount(0)
-                            .maxRemindersBeforeEscalation(3)
-                            .assignedWorkerEmail("worker@farm.com")
-                            .build();
-                    eggCollectionNotificationRepository.save(newNotif);
+                    try {
+                        EggCollectionNotification newNotif = EggCollectionNotification.builder()
+                                .chickenId(hen.getId())
+                                .henCode(hen.getChickenCode())
+                                .henName(hen.getName() != null ? hen.getName() : "Hen " + hen.getChickenCode())
+                                .breed(hen.getBreed() != null ? hen.getBreed().name() : "Country")
+                                .notificationDate(recDate)
+                                .status("COMPLETED")
+                                .healthyEggs(healthyCount)
+                                .damagedEggs(damagedCount)
+                                .remarks(request.getRemarks())
+                                .completedAt(completedAt)
+                                .reminderCount(0)
+                                .escalationCount(0)
+                                .maxRemindersBeforeEscalation(3)
+                                .assignedWorkerEmail("worker@farm.com")
+                                .build();
+                        eggCollectionNotificationRepository.save(newNotif);
+                    } catch (org.springframework.dao.DataIntegrityViolationException e) {
+                        eggCollectionNotificationRepository.findFirstByChickenIdAndNotificationDate(hen.getId(), recDate).ifPresent(n -> {
+                            n.setStatus("COMPLETED");
+                            n.setHealthyEggs(healthyCount);
+                            n.setDamagedEggs(damagedCount);
+                            n.setRemarks(request.getRemarks());
+                            n.setCompletedAt(completedAt);
+                            eggCollectionNotificationRepository.save(n);
+                        });
+                    }
                 });
 
         // Log Timeline Event

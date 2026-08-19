@@ -162,7 +162,7 @@ public class ChickenRegistrationIntegrationTest {
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success", is(true)))
-                .andExpect(jsonPath("$.data.chickenCode", startsWith("CHK-")))
+                .andExpect(jsonPath("$.data.chickenCode", matchesRegex("^\\d{4}-\\d{2}-\\d{3}$")))
                 .andExpect(jsonPath("$.data.category", is("COUNTRY_CHICKEN")))
                 .andExpect(jsonPath("$.data.breed", is("RHODE_ISLAND_RED")))
                 .andExpect(jsonPath("$.data.gender", is("FEMALE")))

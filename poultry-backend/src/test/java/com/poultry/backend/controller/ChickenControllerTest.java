@@ -145,7 +145,7 @@ class ChickenControllerTest {
                 .gender(Gender.FEMALE)
                 .dateOfBirth(LocalDate.now().minusDays(20))
                 .weight(1.2)
-                .status(ChickenStatus.SOLD)
+                .status(ChickenStatus.ACTIVE)
                 .build();
 
         chickenRepository.save(c1);

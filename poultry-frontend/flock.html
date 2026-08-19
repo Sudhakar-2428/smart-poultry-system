@@ -297,6 +297,20 @@
             </div>
           </div>
           <div class="flock-stat-card">
+            <div class="stat-card-icon" style="background-color: rgba(16,185,129,0.1); color: #059669;"><i class="fa-solid fa-baby-carriage"></i></div>
+            <div class="stat-card-details">
+              <span class="stat-number count-anim" id="card-chicks-with-hen-val">0</span>
+              <span class="stat-label">Chicks With Hen</span>
+            </div>
+          </div>
+          <div class="flock-stat-card">
+            <div class="stat-card-icon" style="background-color: rgba(139,92,246,0.1); color: #8B5CF6;"><i class="fa-solid fa-venus-mars"></i></div>
+            <div class="stat-card-details">
+              <span class="stat-number count-anim" id="card-pending-gender-val">0</span>
+              <span class="stat-label">Pending Gender ID</span>
+            </div>
+          </div>
+          <div class="flock-stat-card">
             <div class="stat-card-icon" style="background-color: rgba(33,150,243,0.1); color: #1976D2;"><i class="fa-solid fa-heart-circle-check"></i></div>
             <div class="stat-card-details">
               <span class="stat-number count-anim" id="card-healthy-val">0</span>
@@ -314,14 +328,14 @@
             <div class="stat-card-icon" style="background-color: rgba(245,158,11,0.1); color: #F59E0B;"><i class="fa-solid fa-hand-holding-dollar"></i></div>
             <div class="stat-card-details">
               <span class="stat-number count-anim" id="card-sold-val">0</span>
-              <span class="stat-label">Sold</span>
+              <span class="stat-label">Sold (Month)</span>
             </div>
           </div>
           <div class="flock-stat-card">
             <div class="stat-card-icon" style="background-color: rgba(100,116,139,0.1); color: #64748B;"><i class="fa-solid fa-skull"></i></div>
             <div class="stat-card-details">
               <span class="stat-number count-anim" id="card-dead-val">0</span>
-              <span class="stat-label">Dead</span>
+              <span class="stat-label">Dead (Month)</span>
             </div>
           </div>
           <div class="flock-stat-card">
@@ -430,6 +444,7 @@
                     <option value="">All Genders</option>
                     <option value="Hen">Hen</option>
                     <option value="Rooster">Rooster</option>
+                    <option value="Pending Gender Identification">Pending Gender Identification</option>
                     <option value="Unknown">Unknown</option>
                   </select>
                 </div>
@@ -670,9 +685,12 @@
                   <h3 style="font-size: 1rem; font-weight: 700; margin: 0; color: var(--neutral-dark);">Step 1: Basic Information</h3>
                 </div>
 
-                <div class="floating-label-group" style="margin-bottom: 20px;">
-                  <input type="text" id="fm-bird-id" placeholder=" " readonly required style="height: 48px; background: #F8FAFC; font-family: monospace; font-weight: 700; color: #16A34A;">
-                  <label for="fm-bird-id">Chicken ID (Auto Generated)</label>
+                <div class="floating-label-group" style="margin-bottom: 20px; position: relative;">
+                  <input type="text" id="fm-bird-id" placeholder=" " readonly required style="height: 48px; background: #F8FAFC; font-family: monospace; font-weight: 700; color: #16A34A; padding-right: 140px;">
+                  <label for="fm-bird-id">Registration ID (Auto Generated)</label>
+                  <span id="fm-bird-id-badge" style="position: absolute; right: 12px; top: 12px; font-size: 0.68rem; font-weight: 700; background: #DCFCE7; color: #15803D; padding: 4px 8px; border-radius: 6px; border: 1px solid #86EFAC; letter-spacing: 0.5px; text-transform: uppercase;">
+                    <i class="fa-solid fa-lock" style="font-size: 0.65rem; margin-right: 3px;"></i> Auto-Generated
+                  </span>
                 </div>
 
                 <div class="floating-label-group" style="margin-bottom: 20px;">
@@ -687,6 +705,8 @@
                       <option value="Country Chicken">Country Chicken</option>
                       <option value="Broiler">Broiler</option>
                       <option value="Layer">Layer</option>
+                      <option value="Rooster">Rooster</option>
+                      <option value="Chick">Chick</option>
                       <option value="Other">Other</option>
                     </select>
                     <label for="fm-category">Category *</label>
@@ -770,16 +790,27 @@
                     <option value="Farm Born">Farm Born</option>
                     <option value="Purchased">Purchased</option>
                   </select>
-                  <label for="fm-origin">Origin *</label>
+                  <label for="fm-origin">Bird Source *</label>
                 </div>
 
                 <!-- Purchased Additional Fields -->
                 <div id="wrapper-purchased-fields" style="display: none; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 16px; margin-top: 16px;">
                   <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--neutral-dark); margin-bottom: 14px;">Purchased Details</h4>
+                  
+                  <div class="floating-label-group" style="margin-bottom: 16px;">
+                    <select id="fm-purchased-type" style="height: 48px;">
+                      <option value="" disabled selected hidden>Select Purchased Bird Type</option>
+                      <option value="Hen">Purchased Hen</option>
+                      <option value="Rooster">Purchased Rooster</option>
+                      <option value="Chick">Purchased Chick</option>
+                    </select>
+                    <label for="fm-purchased-type">Purchased Bird Type *</label>
+                  </div>
+
                   <div class="form-row" style="display: flex; gap: 16px; margin-bottom: 16px;">
                     <div class="floating-label-group" style="flex:1; margin-bottom: 0;">
                       <input type="date" id="fm-purchase-date" placeholder=" " style="height: 48px;">
-                      <label for="fm-purchase-date">Purchase Date</label>
+                      <label for="fm-purchase-date">Purchase Date *</label>
                     </div>
                     <div class="floating-label-group" style="flex:1; margin-bottom: 0;">
                       <input type="number" step="0.01" id="fm-purchase-cost" min="0" placeholder=" " style="height: 48px;">
@@ -1811,6 +1842,158 @@
           </div>
           <div class="custom-modal-footer" style="margin-top: 20px; display: flex; justify-content: flex-end;">
             <button type="button" class="btn btn-primary" id="btn-close-info-modal-ok" style="height: 36px; padding: 0 20px;">Done</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal: Separate Chicks Workflow -->
+      <div id="modal-separate-chicks-workflow" class="custom-modal-overlay" style="display: none; position:fixed; inset:0; background:rgba(15,23,42,0.6); z-index:9999; justify-content:center; align-items:center;">
+        <div class="custom-modal-card" style="width: 480px; background:#FFF; border-radius:16px; padding:24px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.1);">
+          <div class="custom-modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom: 1px solid #F1F5F9; padding-bottom: 12px;">
+            <h3 style="color: #0F172A; font-size: 1.2rem; margin: 0;"><i class="fa-solid fa-scissors" style="color:#059669; margin-right:8px;"></i>Separate Chicks From Hen</h3>
+            <button type="button" class="modal-close-btn" id="btn-close-separate-modal" style="background:none; border:none; font-size:1.2rem; cursor:pointer; color:#64748B;">&times;</button>
+          </div>
+          <div class="custom-modal-body" style="padding-top: 16px;">
+            <p style="font-size:0.85rem; color:#64748B; margin-bottom:12px;">Select the individual chicks you wish to separate from mother hen <strong id="sep-mother-code">CHK-000213</strong>. Separated chicks will enter the main flock.</p>
+            <input type="hidden" id="sep-mother-id">
+            <div id="sep-chicks-list-container" style="max-height:200px; overflow-y:auto; border:1px solid #E2E8F0; border-radius:8px; padding:8px 12px; margin-bottom:16px;">
+            </div>
+            <div style="font-size:0.88rem; font-weight:700; color:#0F172A; text-align:right;" id="sep-selected-count-label">Selected: 0 chicks</div>
+          </div>
+          <div class="custom-modal-footer" style="margin-top: 20px; display: flex; justify-content: flex-end; gap:10px;">
+            <button type="button" class="btn btn-outline" id="btn-cancel-separate">Cancel</button>
+            <button type="button" class="btn btn-primary" id="btn-confirm-separate" style="background:#059669; border-color:#059669;">Confirm Separation</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal: Post-Separation Gender Identification Prompt -->
+      <div id="modal-post-separation-gender-confirm" class="custom-modal-overlay" style="display: none; position:fixed; inset:0; background:rgba(15,23,42,0.6); z-index:9999; justify-content:center; align-items:center;">
+        <div class="custom-modal-card" style="width: 440px; background:#FFF; border-radius:16px; padding:24px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.1);">
+          <div class="custom-modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom: 1px solid #F1F5F9; padding-bottom: 12px;">
+            <h3 style="color: #0F172A; font-size: 1.15rem; margin: 0;"><i class="fa-solid fa-circle-check" style="color:#059669; margin-right:8px;"></i>Chick Separated Successfully</h3>
+            <button type="button" class="modal-close-btn" id="btn-close-post-sep-modal" style="background:none; border:none; font-size:1.2rem; cursor:pointer; color:#64748B;">&times;</button>
+          </div>
+          <div class="custom-modal-body" style="padding-top: 16px;">
+            <p style="font-size:0.9rem; color:#0F172A; margin-bottom:8px;">Registration ID: <strong id="post-sep-reg-id">213-02-26-01</strong></p>
+            <p style="font-size:0.88rem; color:#475569; margin-bottom:16px;">Can the gender of this chick be identified now?</p>
+            <input type="hidden" id="post-sep-chick-id">
+          </div>
+          <div class="custom-modal-footer" style="margin-top: 16px; display: flex; justify-content: flex-end; gap:10px;">
+            <button type="button" class="btn btn-outline" id="btn-post-sep-no">No, Identify Later</button>
+            <button type="button" class="btn btn-primary" id="btn-post-sep-yes" style="background:#059669; border-color:#059669;">Yes, Identify Gender</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal: Identify Chick Gender -->
+      <div id="modal-identify-chick-gender" class="custom-modal-overlay" style="display: none; position:fixed; inset:0; background:rgba(15,23,42,0.6); z-index:9999; justify-content:center; align-items:center;">
+        <div class="custom-modal-card" style="width: 440px; background:#FFF; border-radius:16px; padding:24px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.1);">
+          <div class="custom-modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom: 1px solid #F1F5F9; padding-bottom: 12px;">
+            <h3 style="color: #0F172A; font-size: 1.15rem; margin: 0;"><i class="fa-solid fa-venus-mars" style="color:#8B5CF6; margin-right:8px;"></i>Identify Chick Gender</h3>
+            <button type="button" class="modal-close-btn" id="btn-close-identify-modal" style="background:none; border:none; font-size:1.2rem; cursor:pointer; color:#64748B;">&times;</button>
+          </div>
+          <div class="custom-modal-body" style="padding-top: 16px;">
+            <p style="font-size:0.9rem; color:#0F172A; margin-bottom:12px;">Chick: <strong id="identify-chick-code">213-02-26-01</strong></p>
+            <input type="hidden" id="identify-chick-id">
+            <label style="font-size:0.85rem; font-weight:600; color:#475569; display:block; margin-bottom:8px;">Select Gender:</label>
+            <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;">
+              <label style="display:flex; align-items:center; gap:8px; font-size:0.9rem; cursor:pointer; padding:8px 12px; border:1px solid #E2E8F0; border-radius:8px;">
+                <input type="radio" name="modal-gender-choice" value="MALE"> 🐓 Male
+              </label>
+              <label style="display:flex; align-items:center; gap:8px; font-size:0.9rem; cursor:pointer; padding:8px 12px; border:1px solid #E2E8F0; border-radius:8px;">
+                <input type="radio" name="modal-gender-choice" value="FEMALE"> 🐔 Female
+              </label>
+            </div>
+          </div>
+          <div class="custom-modal-footer" style="margin-top: 16px; display: flex; justify-content: flex-end; gap:10px;">
+            <button type="button" class="btn btn-outline" id="btn-cancel-identify">Cancel</button>
+            <button type="button" class="btn btn-primary" id="btn-confirm-identify" style="background:#8B5CF6; border-color:#8B5CF6;">Confirm Gender</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal: Correct Chick Gender -->
+      <div id="modal-correct-chick-gender" class="custom-modal-overlay" style="display: none; position:fixed; inset:0; background:rgba(15,23,42,0.6); z-index:9999; justify-content:center; align-items:center;">
+        <div class="custom-modal-card" style="width: 440px; background:#FFF; border-radius:16px; padding:24px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.1);">
+          <div class="custom-modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom: 1px solid #F1F5F9; padding-bottom: 12px;">
+            <h3 style="color: #0F172A; font-size: 1.15rem; margin: 0;"><i class="fa-solid fa-pen-to-square" style="color:#EA580C; margin-right:8px;"></i>Correct Gender</h3>
+            <button type="button" class="modal-close-btn" id="btn-close-correct-modal" style="background:none; border:none; font-size:1.2rem; cursor:pointer; color:#64748B;">&times;</button>
+          </div>
+          <div class="custom-modal-body" style="padding-top: 16px;">
+            <input type="hidden" id="correct-chick-id">
+            <div style="font-size:0.88rem; color:#475569; margin-bottom:8px;">Current: <strong id="correct-current-gender">Female</strong></div>
+            <label style="font-size:0.85rem; font-weight:600; color:#475569; display:block; margin-bottom:6px;">New Gender:</label>
+            <select id="correct-new-gender" class="filter-input-field native-select" style="width:100%; margin-bottom:12px; padding:8px 12px; border-radius:8px; border:1px solid #CBD5E1;">
+              <option value="MALE">Male</option>
+              <option value="FEMALE">Female</option>
+            </select>
+            <label style="font-size:0.85rem; font-weight:600; color:#475569; display:block; margin-bottom:6px;">Reason for Correction *:</label>
+            <textarea id="correct-reason" rows="3" class="filter-input-field" style="width:100%; border-radius:8px; border:1px solid #CBD5E1; padding:8px; font-size:0.85rem;" placeholder="State reason for correcting gender..."></textarea>
+          </div>
+          <div class="custom-modal-footer" style="margin-top: 16px; display: flex; justify-content: flex-end; gap:10px;">
+            <button type="button" class="btn btn-outline" id="btn-cancel-correct">Cancel</button>
+            <button type="button" class="btn btn-primary" id="btn-confirm-correct" style="background:#EA580C; border-color:#EA580C;">Confirm Correction</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal: Transfer Chick Workflow -->
+      <div id="modal-transfer-chick-workflow" class="custom-modal-overlay" style="display: none; position:fixed; inset:0; background:rgba(15,23,42,0.6); z-index:9999; justify-content:center; align-items:center;">
+        <div class="custom-modal-card" style="width: 480px; background:#FFF; border-radius:16px; padding:24px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.1);">
+          <div class="custom-modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom: 1px solid #F1F5F9; padding-bottom: 12px;">
+            <h3 style="color: #0F172A; font-size: 1.15rem; margin: 0;"><i class="fa-solid fa-right-left" style="color:#2563EB; margin-right:8px;"></i>Transfer Chick to Another Hen</h3>
+            <button type="button" class="modal-close-btn" id="btn-close-transfer-modal" style="background:none; border:none; font-size:1.2rem; cursor:pointer; color:#64748B;">&times;</button>
+          </div>
+          <div class="custom-modal-body" style="padding-top: 16px;">
+            <input type="hidden" id="transfer-chick-id">
+            <p style="font-size:0.88rem; color:#0F172A; margin-bottom:4px;">Chick: <strong id="transfer-chick-code">213-02-26-01</strong></p>
+            <p style="font-size:0.85rem; color:#64748B; margin-bottom:4px;">Biological Mother: <strong id="transfer-bio-mother">213</strong></p>
+            <p style="font-size:0.85rem; color:#64748B; margin-bottom:12px;">Current Foster Hen: <strong id="transfer-curr-foster">None</strong></p>
+            
+            <label style="font-size:0.85rem; font-weight:600; color:#475569; display:block; margin-bottom:6px;">Select New Foster Hen *:</label>
+            <select id="transfer-dest-hen-select" class="filter-input-field native-select" style="width:100%; margin-bottom:12px; padding:8px 12px; border-radius:8px; border:1px solid #CBD5E1;">
+              <option value="" disabled selected>-- Select Destination Hen --</option>
+            </select>
+
+            <div id="transfer-preview-box" style="display:none; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:0.85rem;">
+              <div style="color:#0F172A; font-weight:700; margin-bottom:4px;">Destination Preview:</div>
+              <div>Destination Hen: <strong id="prev-hen-name">Hen 245</strong></div>
+              <div>Registration ID: <strong id="prev-hen-code">CHK-000245</strong></div>
+              <div>Current Chicks With Hen: <strong id="prev-hen-before">5</strong></div>
+              <div>After Transfer: <strong id="prev-hen-after" style="color:#059669;">6</strong></div>
+            </div>
+
+            <label style="font-size:0.85rem; font-weight:600; color:#475569; display:block; margin-bottom:6px;">Reason for Transfer *:</label>
+            <textarea id="transfer-reason" rows="2" class="filter-input-field" style="width:100%; border-radius:8px; border:1px solid #CBD5E1; padding:8px; font-size:0.85rem;" placeholder="State reason for transferring chick..."></textarea>
+          </div>
+          <div class="custom-modal-footer" style="margin-top: 16px; display: flex; justify-content: flex-end; gap:10px;">
+            <button type="button" class="btn btn-outline" id="btn-cancel-transfer-modal">Cancel</button>
+            <button type="button" class="btn btn-primary" id="btn-continue-transfer" style="background:#2563EB; border-color:#2563EB;">Continue</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal: Confirm Chick Transfer -->
+      <div id="modal-confirm-chick-transfer" class="custom-modal-overlay" style="display: none; position:fixed; inset:0; background:rgba(15,23,42,0.6); z-index:10000; justify-content:center; align-items:center;">
+        <div class="custom-modal-card" style="width: 440px; background:#FFF; border-radius:16px; padding:24px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.15);">
+          <div class="custom-modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom: 1px solid #F1F5F9; padding-bottom: 12px;">
+            <h3 style="color: #0F172A; font-size: 1.15rem; margin: 0;"><i class="fa-solid fa-circle-question" style="color:#2563EB; margin-right:8px;"></i>Confirm Chick Transfer</h3>
+            <button type="button" class="modal-close-btn" id="btn-close-confirm-transfer-modal" style="background:none; border:none; font-size:1.2rem; cursor:pointer; color:#64748B;">&times;</button>
+          </div>
+          <div class="custom-modal-body" style="padding-top: 16px; font-size:0.88rem; color:#334155;">
+            <div style="margin-bottom:6px;">Chick: <strong id="cfm-transfer-chick-code">213-02-26-01</strong></div>
+            <div style="margin-bottom:6px;">Biological Mother: <strong id="cfm-transfer-bio-mother">213</strong></div>
+            <div style="margin-bottom:6px;">Current Foster Hen: <strong id="cfm-transfer-curr-foster">None</strong></div>
+            <div style="margin-bottom:6px;">New Foster Hen: <strong id="cfm-transfer-new-foster" style="color:#2563EB;">245</strong></div>
+            <div style="margin-bottom:6px;">Current Chicks With Hen: <strong id="cfm-transfer-before">5</strong></div>
+            <div style="margin-bottom:6px;">After Transfer: <strong id="cfm-transfer-after" style="color:#059669;">6</strong></div>
+            <div style="margin-bottom:12px;">Reason: <span id="cfm-transfer-reason" style="font-style:italic;">Mother hen has insufficient chicks.</span></div>
+            <p style="font-size:0.85rem; color:#64748B; margin:0;">Are you sure you want to transfer this chick?</p>
+          </div>
+          <div class="custom-modal-footer" style="margin-top: 20px; display: flex; justify-content: flex-end; gap:10px;">
+            <button type="button" class="btn btn-outline" id="btn-cancel-confirm-transfer">Cancel</button>
+            <button type="button" class="btn btn-primary" id="btn-final-confirm-transfer" style="background:#059669; border-color:#059669;">Confirm Transfer</button>
           </div>
         </div>
       </div>

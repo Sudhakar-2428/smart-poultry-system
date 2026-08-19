@@ -4102,21 +4102,49 @@ function initChickenRegistrationWizard() {
 }
 
 function initEggNotificationFloatingSystem() {
+  const allowedEggQueuePages = [
+    'dashboard.html',
+    'egg-tracking.html'
+  ];
+
+  const currentPage = window.location.pathname.split('/').pop();
+  const shouldShowEggQueue = allowedEggQueuePages.includes(currentPage);
+
+  if (!shouldShowEggQueue) {
+    return;
+  }
+
   let pendingQueue = [];
   let currentNotif = null;
   let autoCollapseTimer = null;
+  const DISMISSAL_KEY = "eggQueuePopupDismissedAt";
+  const FIVE_MINUTES_MS = 5 * 60 * 1000;
 
-  const container = document.createElement("div");
-  container.id = "egg-notif-floating-container";
-  container.style.cssText = `
-    position: fixed; top: 75px; right: 24px; z-index: 9999; display: none; width: 380px;
-    background: rgba(255, 255, 255, 0.88); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 16px;
-    box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.15), 0 10px 10px -5px rgba(15, 23, 42, 0.05);
-    transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1); transform: translateY(-20px); opacity: 0;
-    font-family: inherit;
-  `;
-  document.body.appendChild(container);
+  function isDismissedRecently() {
+    const dismissedAt = localStorage.getItem(DISMISSAL_KEY);
+    if (!dismissedAt) return false;
+    const elapsed = Date.now() - parseInt(dismissedAt, 10);
+    return elapsed < FIVE_MINUTES_MS;
+  }
+
+  function recordDismissal() {
+    localStorage.setItem(DISMISSAL_KEY, Date.now().toString());
+  }
+
+  let container = document.getElementById("egg-notif-floating-container");
+  if (!container) {
+    container = document.createElement("div");
+    container.id = "egg-notif-floating-container";
+    container.style.cssText = `
+      position: fixed; top: 75px; right: 24px; z-index: 9999; display: none; width: 380px;
+      background: rgba(255, 255, 255, 0.88); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 16px;
+      box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.15), 0 10px 10px -5px rgba(15, 23, 42, 0.05);
+      transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1); transform: translateY(-20px); opacity: 0;
+      font-family: inherit;
+    `;
+    document.body.appendChild(container);
+  }
 
   function isPast06PMIst() {
     try {
@@ -4128,7 +4156,7 @@ function initEggNotificationFloatingSystem() {
   }
 
   async function checkPendingNotifications() {
-    if (isPast06PMIst()) {
+    if (isPast06PMIst() || isDismissedRecently()) {
       if (container) container.style.display = "none";
       return;
     }
@@ -4140,22 +4168,32 @@ function initEggNotificationFloatingSystem() {
         if (q.pendingCount > 0) {
           showConsolidatedQueuePopup(q);
           return;
+        } else {
+          if (container) container.style.display = "none";
+          return;
         }
+      } else if (!qRes) {
+        if (container) container.style.display = "none";
+        return;
       }
+
       const res = await window.Api.get("egg-notifications/pending").catch(() => null);
       if (res && res.success && Array.isArray(res.data) && res.data.length > 0) {
         pendingQueue = res.data.filter(n => !n.isRescheduledActive);
         if (pendingQueue.length > 0 && !currentNotif) {
           showFloatingPopup(pendingQueue[0]);
+          return;
         }
       }
+      if (container) container.style.display = "none";
     } catch (e) {
-      console.error(e);
+      console.error("Error checking pending egg collection queue:", e);
+      if (container) container.style.display = "none";
     }
   }
 
   function showConsolidatedQueuePopup(q) {
-    if (isPast06PMIst()) {
+    if (isPast06PMIst() || isDismissedRecently()) {
       if (container) container.style.display = "none";
       return;
     }
@@ -4192,10 +4230,18 @@ function initEggNotificationFloatingSystem() {
       container.style.opacity = "1";
     });
 
-    document.getElementById("btn-egg-notif-collapse")?.addEventListener("click", collapseFloatingPopup);
+    document.getElementById("btn-egg-notif-collapse")?.addEventListener("click", () => {
+      recordDismissal();
+      collapseFloatingPopup();
+    });
   }
 
   function showFloatingPopup(notif) {
+    if (isPast06PMIst() || isDismissedRecently()) {
+      if (container) container.style.display = "none";
+      return;
+    }
+
     currentNotif = notif;
     container.innerHTML = `
       <div style="padding: 16px;">
@@ -4259,7 +4305,10 @@ function initEggNotificationFloatingSystem() {
       collapseFloatingPopup();
     }, 5000);
 
-    document.getElementById("btn-egg-notif-collapse")?.addEventListener("click", collapseFloatingPopup);
+    document.getElementById("btn-egg-notif-collapse")?.addEventListener("click", () => {
+      recordDismissal();
+      collapseFloatingPopup();
+    });
     document.getElementById("btn-egg-yes")?.addEventListener("click", handleYesClick);
     document.getElementById("btn-egg-no")?.addEventListener("click", handleNoClick);
     document.getElementById("btn-egg-later")?.addEventListener("click", handleLaterClick);
@@ -4298,10 +4347,13 @@ function initEggNotificationFloatingSystem() {
         await window.Api.post(`egg-notifications/${currentNotif.id}/confirm`, {
           healthyEggs: h, brokenEggs: b, damagedEggs: d
         });
-        if (window.showSuccessToast) window.showSuccessToast("Egg collection confirmed!");
+        const henCode = currentNotif?.henCode || "";
+        if (window.showSuccessToast) window.showSuccessToast(`Egg collection recorded successfully for ${henCode || 'hen'}.`);
         collapseFloatingPopup();
+        if (typeof window.initDatabase === "function") window.initDatabase();
       } catch (err) {
-        alert("Failed to confirm: " + (err.message || err));
+        console.error("Failed to confirm egg collection:", err);
+        alert("Unable to record today's egg collection. Please try again.");
       }
     });
   }
@@ -4329,10 +4381,13 @@ function initEggNotificationFloatingSystem() {
 
       try {
         await window.Api.post(`egg-notifications/${currentNotif.id}/no-egg`, { reason });
-        if (window.showSuccessToast) window.showSuccessToast("Reason recorded: " + reason);
+        const henCode = currentNotif?.henCode || "";
+        if (window.showSuccessToast) window.showSuccessToast(`Today's egg result recorded as NO EGG for ${henCode || 'hen'}.`);
         collapseFloatingPopup();
+        if (typeof window.initDatabase === "function") window.initDatabase();
       } catch (err) {
-        alert("Failed to submit reason: " + (err.message || err));
+        console.error("Failed to record no-egg reason:", err);
+        alert("Unable to record today's egg collection. Please try again.");
       }
     });
   }
@@ -4360,10 +4415,13 @@ function initEggNotificationFloatingSystem() {
 
       try {
         await window.Api.post(`egg-notifications/${currentNotif.id}/reschedule`, { durationMinutes: mins });
-        if (window.showSuccessToast) window.showSuccessToast(`Rescheduled reminder for ${mins} mins`);
+        const henCode = currentNotif?.henCode || "";
+        if (window.showSuccessToast) window.showSuccessToast(`Reminder scheduled for ${henCode || 'hen'}.`);
         collapseFloatingPopup();
+        if (typeof window.initDatabase === "function") window.initDatabase();
       } catch (err) {
-        alert("Failed to reschedule: " + (err.message || err));
+        console.error("Failed to reschedule reminder:", err);
+        alert("Unable to schedule reminder. Please try again.");
       }
     });
   }
@@ -4371,6 +4429,98 @@ function initEggNotificationFloatingSystem() {
   // Initial check & interval polling
   checkPendingNotifications();
   setInterval(checkPendingNotifications, 60000);
+}
+
+function initChickLifecycleFloatingSystem() {
+  const allowedPages = ['dashboard.html'];
+  const currentPage = window.location.pathname.split('/').pop() || 'dashboard.html';
+
+  if (!allowedPages.includes(currentPage)) {
+    return;
+  }
+
+  let container = document.getElementById("chick-notif-floating-container");
+  if (!container) {
+    container = document.createElement("div");
+    container.id = "chick-notif-floating-container";
+    container.style.cssText = `
+      position: fixed; top: 180px; right: 24px; z-index: 9998; display: none; width: 380px;
+      background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(37, 99, 235, 0.2); border-radius: 16px;
+      box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.15), 0 10px 10px -5px rgba(15, 23, 42, 0.05);
+      transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1); transform: translateY(-20px); opacity: 0;
+      font-family: inherit; padding: 16px;
+    `;
+    document.body.appendChild(container);
+  }
+
+  async function checkChickNotifications() {
+    try {
+      const res = await window.Api.get('chick-notifications/active');
+      const list = (res && res.data) ? res.data : (res || []);
+
+      if (!Array.isArray(list) || list.length === 0) {
+        container.style.opacity = "0";
+        container.style.transform = "translateY(-20px)";
+        setTimeout(() => { container.style.display = "none"; }, 400);
+        return;
+      }
+
+      const notif = list[0];
+      let iconHtml = '<i class="fa-solid fa-bell" style="color:#2563EB;"></i>';
+      if (notif.notificationType === 'HATCHING_COMPLETED') iconHtml = '<i class="fa-solid fa-egg" style="color:#D97706;"></i>';
+      else if (notif.notificationType === 'SEPARATION_AVAILABLE') iconHtml = '<i class="fa-solid fa-drumstick-bite" style="color:#059669;"></i>';
+      else if (notif.notificationType === 'GENDER_IDENTIFICATION_PENDING') iconHtml = '<i class="fa-solid fa-venus-mars" style="color:#8B5CF6;"></i>';
+
+      container.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #F1F5F9; padding-bottom:8px; margin-bottom:10px;">
+          <div style="font-size:0.92rem; font-weight:700; color:#0F172A; display:flex; align-items:center; gap:8px;">
+            ${iconHtml} ${notif.title}
+          </div>
+          <button id="btn-close-chick-notif" style="background:none; border:none; color:#64748B; font-size:1.1rem; cursor:pointer;">&times;</button>
+        </div>
+        <div style="font-size:0.85rem; color:#334155; line-height:1.4; margin-bottom:12px;">
+          ${notif.message}
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button id="btn-view-chick-profile" style="background:#2563EB; color:white; border:none; padding:6px 12px; border-radius:8px; font-weight:600; font-size:0.8rem; cursor:pointer;">View Profile</button>
+        </div>
+      `;
+
+      container.style.display = "block";
+      setTimeout(() => {
+        container.style.opacity = "1";
+        container.style.transform = "translateY(0)";
+      }, 50);
+
+      document.getElementById("btn-close-chick-notif")?.addEventListener("click", async () => {
+        try {
+          await window.Api.post(`chick-notifications/${notif.id}/dismiss`);
+        } catch (e) {}
+        container.style.opacity = "0";
+        container.style.transform = "translateY(-20px)";
+        setTimeout(() => { container.style.display = "none"; }, 400);
+      });
+
+      document.getElementById("btn-view-chick-profile")?.addEventListener("click", () => {
+        if (notif.henId) {
+          window.location.href = `flock.html?id=${notif.henId}`;
+        } else if (notif.chickId) {
+          window.location.href = `flock.html?id=${notif.chickId}`;
+        } else if (notif.hatchBatchId) {
+          window.location.href = `hatching.html`;
+        } else {
+          window.location.href = `flock.html`;
+        }
+      });
+
+    } catch (err) {
+      console.error("Failed to fetch active chick notifications:", err);
+    }
+  }
+
+  checkChickNotifications();
+  setInterval(checkChickNotifications, 60000);
 }
 
 function initAiAssistantFloatingWidget() {
@@ -4680,6 +4830,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initFarmProfileManagement();
   initChickenRegistrationWizard();
   initEggNotificationFloatingSystem();
+  initChickLifecycleFloatingSystem();
   initAiAssistantFloatingWidget();
   initWorkerProductivityDashboard();
 

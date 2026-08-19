@@ -10,7 +10,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "egg_collection_queue_items")
+@Table(name = "egg_collection_queue_items", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_egg_queue_chicken_date", columnNames = {"chicken_id", "queue_date"})
+})
 @Data
 @Builder
 @NoArgsConstructor

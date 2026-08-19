@@ -12,5 +12,8 @@ import java.util.Optional;
 public interface EggCollectionQueueRepository extends JpaRepository<EggCollectionQueueItem, Long> {
     List<EggCollectionQueueItem> findByQueueDate(LocalDate queueDate);
     Optional<EggCollectionQueueItem> findByQueueDateAndChickenId(LocalDate queueDate, Long chickenId);
+    Optional<EggCollectionQueueItem> findFirstByQueueDateAndChickenId(LocalDate queueDate, Long chickenId);
+    Optional<EggCollectionQueueItem> findFirstByChickenIdAndQueueDate(Long chickenId, LocalDate queueDate);
+    boolean existsByQueueDateAndChickenId(LocalDate queueDate, Long chickenId);
     List<EggCollectionQueueItem> findByQueueDateAndStatus(LocalDate queueDate, String status);
 }

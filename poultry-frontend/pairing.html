@@ -904,7 +904,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function updateStats() {
     const activeList = activePairsData.filter(p => p.status !== "ARCHIVED" && p.status !== "COMPLETED" && p.status !== "CANCELLED");
-    const readyList = activePairsData.filter(p => p.status === "READY_FOR_EGG_LAYING" || (p.daysSincePairing >= 3 && p.status === "WAITING"));
+    const readyList = activePairsData.filter(p => (p.status === "READY_FOR_EGG_LAYING" || (p.daysSincePairing >= 3 && p.status === "WAITING")) && p.status !== "TRANSFERRED");
     const archivedList = historyPairsData.length > 0 ? historyPairsData : activePairsData.filter(p => p.status === "ARCHIVED");
 
     const hensInPairingCount = new Set(activeList.map(p => p.femaleChickenId)).size;
@@ -962,20 +962,24 @@ document.addEventListener("DOMContentLoaded", () => {
       emptyActive.style.display = "none";
       tbodyActive.innerHTML = filtered.map(pair => {
         const daysPaired = pair.daysSincePairing !== undefined ? pair.daysSincePairing : Math.max(0, Math.floor((new Date() - new Date(pair.startDate)) / (1000*60*60*24)));
-        const expectedEggDate = pair.expectedEggLayingDate || new Date(new Date(pair.startDate).getTime() + 3*24*60*60*1000).toISOString().split('T')[0];
+        const expectedEggDate = pair.expectedEggLayingDate || (pair.startDate ? new Date(new Date(pair.startDate).getTime() + 3*24*60*60*1000).toISOString().split('T')[0] : 'N/A');
         
-        let isReady = pair.status === "READY_FOR_EGG_LAYING" || (daysPaired >= 3 && pair.status !== "TRANSFERRED" && pair.status !== "ARCHIVED" && pair.status !== "COMPLETED");
+        const isTransferred = pair.status === "TRANSFERRED" || pair.eggLayingStartedAt != null;
+        const isReady = !isTransferred && (pair.status === "READY_FOR_EGG_LAYING" || (daysPaired >= 3 && pair.status !== "ARCHIVED" && pair.status !== "COMPLETED" && pair.status !== "CANCELLED"));
         
         let badgeHtml = `<span class="status-badge-pill badge-waiting"><i class="fa-solid fa-hourglass-start"></i> Waiting (${daysPaired}/3 Days)</span>`;
-        if (isReady && pair.status !== "TRANSFERRED") {
+        let actionBtnHtml = `<button class="btn-egg-laying-action" disabled style="padding:6px 12px; font-size:0.78rem; border-radius:10px; opacity:0.6; cursor:not-allowed;"><i class="fa-solid fa-hourglass-start"></i> Waiting (${daysPaired}/3 Days)</button>`;
+
+        if (isTransferred) {
+          badgeHtml = `<span class="status-badge-pill badge-transferred"><i class="fa-solid fa-circle-check"></i> Egg Laying Active</span>`;
+          actionBtnHtml = `<button class="btn-egg-laying-action btn-egg-laying-done" disabled style="background:#E2E8F0; color:#475569; border:1px solid #CBD5E1; cursor:not-allowed; opacity:0.9; padding:6px 12px; font-size:0.78rem; border-radius:10px; font-weight:600;"><i class="fa-solid fa-check" style="color:#10B981;"></i> Egg Laying Active</button>`;
+        } else if (isReady) {
           badgeHtml = `<span class="status-badge-pill badge-ready"><i class="fa-solid fa-circle-check"></i> Ready for Egg Laying</span>`;
-        } else if (pair.status === "TRANSFERRED") {
-          badgeHtml = `<span class="status-badge-pill badge-transferred"><i class="fa-solid fa-right-left"></i> Transferred (Egg Collection)</span>`;
+          actionBtnHtml = `<button class="btn-egg-laying-action btn-egg-laying-ready" data-pairid="${pair.id}" style="padding:6px 12px; font-size:0.78rem; border-radius:10px; font-weight:600; cursor:pointer;"><i class="fa-solid fa-egg"></i> Egg Laying</button>`;
         } else if (pair.status === "ARCHIVED") {
           badgeHtml = `<span class="status-badge-pill badge-archived"><i class="fa-solid fa-box-archive"></i> Archived</span>`;
+          actionBtnHtml = `<button class="btn-egg-laying-action" disabled style="opacity:0.5; padding:6px 12px; font-size:0.78rem; border-radius:10px;"><i class="fa-solid fa-box-archive"></i> Completed</button>`;
         }
-
-        const btnEggLayingDisabled = (!isReady || pair.status === "TRANSFERRED") ? "disabled" : "";
 
         return `
           <tr>
@@ -1003,9 +1007,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <td>${badgeHtml}</td>
             <td style="text-align: right;">
               <div style="display: flex; gap: 8px; justify-content: flex-end; align-items: center;">
-                <button class="btn-egg-laying-action" data-pairid="${pair.id}" ${btnEggLayingDisabled}>
-                  <i class="fa-solid fa-egg"></i> Egg Laying
-                </button>
+                ${actionBtnHtml}
                 <button class="btn btn-outline btn-view-timeline" data-pairid="${pair.id}" style="padding:6px 12px; font-size:0.78rem; border-radius:10px;">
                   <i class="fa-solid fa-eye"></i> Details
                 </button>
@@ -1016,23 +1018,35 @@ document.addEventListener("DOMContentLoaded", () => {
       }).join("");
 
       // Bind Egg Laying Buttons
-      tbodyActive.querySelectorAll(".btn-egg-laying-action").forEach(btn => {
+      tbodyActive.querySelectorAll(".btn-egg-laying-ready").forEach(btn => {
         btn.addEventListener("click", async () => {
           const id = btn.dataset.pairid;
-          if (!id) return;
+          if (!id || btn.disabled) return;
           try {
             btn.disabled = true;
-            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Processing...`;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Activating...`;
+            btn.style.opacity = "0.75";
+            btn.style.cursor = "not-allowed";
+
             const res = await Api.post(`pairs/${id}/egg-laying`, {});
             if (res?.success) {
-              showToast("✓ Hen automatically moved to Egg Collection module.");
+              showToast("✓ Hen activated for egg collection. Moved to Egg Tracking.");
               await loadData();
             } else {
+              btn.disabled = false;
+              btn.innerHTML = `<i class="fa-solid fa-egg"></i> Egg Laying`;
+              btn.style.opacity = "1";
+              btn.style.cursor = "pointer";
               showToast(res?.message || "Failed to execute Egg Laying action", true);
             }
           } catch(err) {
             console.error(err);
-            showToast("Error processing Egg Laying transition", true);
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fa-solid fa-egg"></i> Egg Laying`;
+            btn.style.opacity = "1";
+            btn.style.cursor = "pointer";
+            const errMsg = err?.message || "Error processing Egg Laying transition";
+            showToast(errMsg, true);
           }
         });
       });

@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -133,6 +134,7 @@ public class HealthRecordServiceImpl implements HealthRecordService {
         // Process integrations for DECEASED state
         if (saved.getHealthStatus() == HealthStatus.DECEASED) {
             chicken.setStatus(ChickenStatus.DEAD);
+            chicken.setDeathDate(saved.getRecordDate() != null ? saved.getRecordDate() : LocalDate.now(ZoneId.of("Asia/Kolkata")));
             chicken.setPairId(null);
             chickenRepository.save(chicken);
             log.info("AUDIT: Mortality Recorded. Chicken code: {}", chicken.getChickenCode());
@@ -251,6 +253,7 @@ public class HealthRecordServiceImpl implements HealthRecordService {
         // If status changed to DECEASED during update
         if (saved.getHealthStatus() == HealthStatus.DECEASED && chicken.getStatus() != ChickenStatus.DEAD) {
             chicken.setStatus(ChickenStatus.DEAD);
+            chicken.setDeathDate(saved.getRecordDate() != null ? saved.getRecordDate() : LocalDate.now(ZoneId.of("Asia/Kolkata")));
             chicken.setPairId(null);
             chickenRepository.save(chicken);
             log.info("AUDIT: Mortality Recorded. Chicken code: {}", chicken.getChickenCode());

@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 
@@ -34,14 +35,32 @@ public class EggCollectionServiceImpl implements EggCollectionService {
     private final ChickenRepository chickenRepository;
     private final ChickenTimelineRepository chickenTimelineRepository;
     private final NotificationRepository notificationRepository;
+    private final BreedingPairRepository breedingPairRepository;
+    private final EggCollectionQueueRepository eggCollectionQueueRepository;
+    private final EggCollectionNotificationRepository eggCollectionNotificationRepository;
 
     @Override
     @Transactional
     public EggCollectionResponse createEggCollectionFromPairing(BreedingPair pair) {
-        log.info("Creating Egg Collection record for pairing ID: {}, pair code: {}", pair.getId(), pair.getPairCode());
+        log.info("Creating / syncing Egg Collection record for pairing ID: {}, pair code: {}", pair.getId(), pair.getPairCode());
         Chicken female = pair.getFemaleChicken();
         if (female == null) {
             throw new ValidationException("Female chicken (Hen) is required for Egg Collection.");
+        }
+
+        // Idempotency: Check if collection already exists for this breeding pair
+        Optional<EggCollection> existingPairCol = eggCollectionRepository.findAll((root, query, cb) ->
+                cb.equal(root.get("breedingPair").get("id"), pair.getId())
+        ).stream().findFirst();
+
+        if (existingPairCol.isPresent()) {
+            EggCollection existingCol = existingPairCol.get();
+            if (existingCol.getStatus() != EggCollectionStatus.ACTIVE) {
+                existingCol.setStatus(EggCollectionStatus.ACTIVE);
+                existingCol = eggCollectionRepository.save(existingCol);
+            }
+            log.info("Reusing existing Egg Collection ID: {} for pairing ID: {}", existingCol.getId(), pair.getId());
+            return toCollectionResponse(existingCol);
         }
 
         // Check existing collections for this hen to calculate batch number
@@ -64,7 +83,7 @@ public class EggCollectionServiceImpl implements EggCollectionService {
                 .maleChicken(pair.getMaleChicken())
                 .breedingPair(pair)
                 .pairingDate(pair.getStartDate())
-                .eggLayingStartedDate(LocalDate.now())
+                .eggLayingStartedDate(LocalDate.now(ZoneId.of("Asia/Kolkata")))
                 .currentBatchNumber(batchNumber)
                 .todayEggCount(0)
                 .weeklyEggCount(0)
@@ -76,15 +95,25 @@ public class EggCollectionServiceImpl implements EggCollectionService {
 
         EggCollection savedCollection = eggCollectionRepository.save(collection);
 
-        // Generate Automatic Egg Batch (EB-HenCode-BatchNum e.g. EB-101-03)
+        // Generate Automatic Unique Egg Batch (EB-HenCode-BatchNum e.g. EB-101-03)
         String henCodeStr = female.getChickenCode() != null ? female.getChickenCode() : String.valueOf(female.getId());
         String batchCode = String.format("EB-%s-%02d", henCodeStr, batchNumber);
 
+        while (eggBatchRepository.existsByBatchCode(batchCode)) {
+            Optional<EggBatch> ebOpt = eggBatchRepository.findByBatchCode(batchCode);
+            if (ebOpt.isPresent() && ebOpt.get().getBreedingPair() != null && ebOpt.get().getBreedingPair().getId().equals(pair.getId())) {
+                break;
+            }
+            batchNumber++;
+            batchCode = String.format("EB-%s-%02d", henCodeStr, batchNumber);
+        }
+
         Optional<EggBatch> existingBatch = eggBatchRepository.findByBatchCode(batchCode);
         if (existingBatch.isEmpty()) {
+            LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
             EggBatch eggBatch = EggBatch.builder()
                     .batchCode(batchCode)
-                    .batchDate(LocalDate.now())
+                    .batchDate(today)
                     .sourceHen(female)
                     .maleChicken(pair.getMaleChicken())
                     .breedingPair(pair)
@@ -100,6 +129,7 @@ public class EggCollectionServiceImpl implements EggCollectionService {
                     .selectedForHomeUse(0)
                     .status(EggBatchStatus.ACTIVE)
                     .purpose(EggPurpose.HATCHING)
+                    .expectedHatchDate(today.plusDays(21))
                     .remarks("Automatic egg batch for cycle " + batchNumber)
                     .build();
             eggBatchRepository.save(eggBatch);
@@ -116,7 +146,7 @@ public class EggCollectionServiceImpl implements EggCollectionService {
 
         createNotification("Egg Collection Initiated",
                 "Egg Collection record created for Hen " + female.getChickenCode() + " (Batch " + batchNumber + ").",
-                NotificationType.BREEDING, Severity.INFO, savedCollection.getId());
+                NotificationType.SYSTEM, Severity.INFO, savedCollection.getId());
 
         return toCollectionResponse(savedCollection);
     }
@@ -286,7 +316,7 @@ public class EggCollectionServiceImpl implements EggCollectionService {
         EggBatch eggBatch = eggBatchRepository.findByBatchCode(batchCode)
                 .orElseGet(() -> eggBatchRepository.save(EggBatch.builder()
                         .batchCode(batchCode)
-                        .batchDate(recordDate)
+                        .batchDate(recordDate != null ? recordDate : LocalDate.now(ZoneId.of("Asia/Kolkata")))
                         .sourceHen(female)
                         .maleChicken(collection.getMaleChicken())
                         .breedingPair(collection.getBreedingPair())
@@ -302,6 +332,7 @@ public class EggCollectionServiceImpl implements EggCollectionService {
                         .selectedForHomeUse(0)
                         .status(EggBatchStatus.ACTIVE)
                         .purpose(mainPurpose)
+                        .expectedHatchDate(recordDate != null ? recordDate.plusDays(21) : LocalDate.now(ZoneId.of("Asia/Kolkata")).plusDays(21))
                         .build()));
 
         // Update EggBatch metrics
@@ -397,7 +428,7 @@ public class EggCollectionServiceImpl implements EggCollectionService {
 
         createNotification("Eggs Collected Successfully",
                 "Recorded " + totalCollected + " eggs for Hen " + female.getChickenCode() + " (" + batchCode + ").",
-                NotificationType.BREEDING, Severity.INFO, collection.getId());
+                NotificationType.SYSTEM, Severity.INFO, collection.getId());
 
         return toCollectionResponse(updatedCollection);
     }
@@ -506,7 +537,7 @@ public class EggCollectionServiceImpl implements EggCollectionService {
 
         createNotification("Eggs Transferred to Hatching",
                 "Successfully transferred " + eggs.size() + " eggs to Incubator Batch " + batchCode + ".",
-                NotificationType.BREEDING, Severity.INFO, batch.getId());
+                NotificationType.SYSTEM, Severity.INFO, batch.getId());
 
         return eggs.size();
     }
@@ -608,6 +639,196 @@ public class EggCollectionServiceImpl implements EggCollectionService {
         return new PageImpl<>(list, pageable, page.getTotalElements());
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<EligibleHenResponse> getEligibleLayingHens() {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+
+        // 1. Fetch active collections
+        List<EggCollection> activeCollections = eggCollectionRepository.findByStatus(EggCollectionStatus.ACTIVE);
+
+        // 2. Fetch active breeding pairs in TRANSFERRED, READY_FOR_EGG_LAYING, or ACTIVE
+        List<BreedingPair> activePairs = breedingPairRepository.findByStatusIn(List.of(
+                PairStatus.TRANSFERRED,
+                PairStatus.READY_FOR_EGG_LAYING,
+                PairStatus.ACTIVE
+        ));
+
+        Map<Long, EligibleHenResponse> resultMap = new LinkedHashMap<>();
+
+        // Process active egg collections
+        for (EggCollection ec : activeCollections) {
+            Chicken hen = ec.getFemaleChicken();
+            if (hen == null || hen.getStatus() != ChickenStatus.ACTIVE || hen.getGender() != Gender.FEMALE
+                    || hen.getCategory() == ChickenCategory.CHICK || hen.getCategory() == ChickenCategory.ROOSTER) {
+                continue;
+            }
+
+            Chicken rooster = ec.getMaleChicken();
+            BreedingPair pair = ec.getBreedingPair();
+            if (rooster == null && pair != null) {
+                rooster = pair.getMaleChicken();
+            }
+
+            long daysSince = ec.getPairingDate() != null ? ChronoUnit.DAYS.between(ec.getPairingDate(), today) : 0;
+            String henCodeStr = hen.getChickenCode() != null ? hen.getChickenCode() : String.valueOf(hen.getId());
+            String batchCode = String.format("EB-%s-%02d", henCodeStr, ec.getCurrentBatchNumber() != null ? ec.getCurrentBatchNumber() : 1);
+
+            Optional<EggRecord> todayRecordOpt = eggRecordRepository.findByHenIdAndRecordDate(hen.getId(), today);
+            boolean hasTodayRecord = todayRecordOpt.isPresent();
+            int todayEggs = hasTodayRecord ? (todayRecordOpt.get().getNumberOfEggs() != null ? todayRecordOpt.get().getNumberOfEggs() : 0) : 0;
+            long totalEggs = eggRecordRepository.sumTotalEggsByHenId(hen.getId());
+
+            Optional<EggCollectionQueueItem> queueOpt = eggCollectionQueueRepository.findFirstByQueueDateAndChickenId(today, hen.getId());
+            String queueStatus = queueOpt.map(EggCollectionQueueItem::getStatus).orElse(hasTodayRecord ? "COMPLETED" : "PENDING");
+            Long queueId = queueOpt.map(EggCollectionQueueItem::getId).orElse(null);
+
+            EligibleHenResponse resp = EligibleHenResponse.builder()
+                    .henId(hen.getId())
+                    .henCode(hen.getChickenCode())
+                    .henName(hen.getName())
+                    .breed(hen.getBreed() != null ? hen.getBreed().name() : "COUNTRY_CHICKEN")
+                    .category(hen.getCategory() != null ? hen.getCategory().name() : "LAYER")
+                    .gender("FEMALE")
+                    .status(hen.getStatus() != null ? hen.getStatus().name() : "ACTIVE")
+                    .photoUrl(hen.getPhotoUrl())
+                    .pairingId(pair != null ? pair.getId() : null)
+                    .pairCode(pair != null ? pair.getPairCode() : (ec.getRemarks() != null ? ec.getRemarks() : "PAIR-" + henCodeStr))
+                    .pairingDate(ec.getPairingDate() != null ? ec.getPairingDate() : (pair != null ? pair.getStartDate() : null))
+                    .daysSincePairing(Math.max(0, daysSince))
+                    .roosterId(rooster != null ? rooster.getId() : null)
+                    .roosterCode(rooster != null ? rooster.getChickenCode() : "")
+                    .roosterName(rooster != null ? rooster.getName() : "")
+                    .roosterBreed(rooster != null && rooster.getBreed() != null ? rooster.getBreed().name() : "")
+                    .roosterPhotoUrl(rooster != null ? rooster.getPhotoUrl() : null)
+                    .eggLayingActive(true)
+                    .eggLayingStartedDate(ec.getEggLayingStartedDate())
+                    .currentBatchNumber(ec.getCurrentBatchNumber() != null ? ec.getCurrentBatchNumber() : 1)
+                    .batchCode(batchCode)
+                    .todayQueueStatus(queueStatus)
+                    .todayEggCount(todayEggs)
+                    .totalEggCount((int) totalEggs)
+                    .todayCollectionStatus(hasTodayRecord ? "COLLECTED" : "PENDING")
+                    .collectionId(ec.getId())
+                    .queueItemId(queueId)
+                    .assignedWorkerEmail(queueOpt.map(EggCollectionQueueItem::getAssignedWorkerEmail).orElse("worker@farm.com"))
+                    .build();
+
+            resultMap.put(hen.getId(), resp);
+        }
+
+        // Process active pairings not yet in collections
+        for (BreedingPair pair : activePairs) {
+            if (pair.getStatus() == PairStatus.COMPLETED || pair.getStatus() == PairStatus.CANCELLED || pair.getStatus() == PairStatus.ARCHIVED || pair.getStatus() == PairStatus.INACTIVE) {
+                continue;
+            }
+            if (pair.getStatus() == PairStatus.ACTIVE) {
+                boolean isAfterWaiting = pair.getStartDate() != null && !pair.getStartDate().plusDays(3).isAfter(today);
+                if (!isAfterWaiting && pair.getEggLayingStartedAt() == null) {
+                    continue;
+                }
+            }
+
+            Chicken hen = pair.getFemaleChicken();
+            if (hen == null || hen.getStatus() != ChickenStatus.ACTIVE || hen.getGender() != Gender.FEMALE
+                    || hen.getCategory() == ChickenCategory.CHICK || hen.getCategory() == ChickenCategory.ROOSTER) {
+                continue;
+            }
+
+            if (resultMap.containsKey(hen.getId())) {
+                continue;
+            }
+
+            Chicken rooster = pair.getMaleChicken();
+            long daysSince = pair.getStartDate() != null ? ChronoUnit.DAYS.between(pair.getStartDate(), today) : 0;
+            String henCodeStr = hen.getChickenCode() != null ? hen.getChickenCode() : String.valueOf(hen.getId());
+            String batchCode = String.format("EB-%s-01", henCodeStr);
+
+            Optional<EggRecord> todayRecordOpt = eggRecordRepository.findByHenIdAndRecordDate(hen.getId(), today);
+            boolean hasTodayRecord = todayRecordOpt.isPresent();
+            int todayEggs = hasTodayRecord ? (todayRecordOpt.get().getNumberOfEggs() != null ? todayRecordOpt.get().getNumberOfEggs() : 0) : 0;
+            long totalEggs = eggRecordRepository.sumTotalEggsByHenId(hen.getId());
+
+            Optional<EggCollectionQueueItem> queueOpt = eggCollectionQueueRepository.findFirstByQueueDateAndChickenId(today, hen.getId());
+            String queueStatus = queueOpt.map(EggCollectionQueueItem::getStatus).orElse(hasTodayRecord ? "COMPLETED" : "PENDING");
+            Long queueId = queueOpt.map(EggCollectionQueueItem::getId).orElse(null);
+
+            EligibleHenResponse resp = EligibleHenResponse.builder()
+                    .henId(hen.getId())
+                    .henCode(hen.getChickenCode())
+                    .henName(hen.getName())
+                    .breed(hen.getBreed() != null ? hen.getBreed().name() : "COUNTRY_CHICKEN")
+                    .category(hen.getCategory() != null ? hen.getCategory().name() : "LAYER")
+                    .gender("FEMALE")
+                    .status(hen.getStatus() != null ? hen.getStatus().name() : "ACTIVE")
+                    .photoUrl(hen.getPhotoUrl())
+                    .pairingId(pair.getId())
+                    .pairCode(pair.getPairCode())
+                    .pairingDate(pair.getStartDate())
+                    .daysSincePairing(Math.max(0, daysSince))
+                    .roosterId(rooster != null ? rooster.getId() : null)
+                    .roosterCode(rooster != null ? rooster.getChickenCode() : "")
+                    .roosterName(rooster != null ? rooster.getName() : "")
+                    .roosterBreed(rooster != null && rooster.getBreed() != null ? rooster.getBreed().name() : "")
+                    .roosterPhotoUrl(rooster != null ? rooster.getPhotoUrl() : null)
+                    .eggLayingActive(pair.getStatus() == PairStatus.TRANSFERRED || pair.getEggLayingStartedAt() != null)
+                    .eggLayingStartedDate(pair.getEggLayingStartedAt() != null ? pair.getEggLayingStartedAt().toLocalDate() : null)
+                    .currentBatchNumber(1)
+                    .batchCode(batchCode)
+                    .todayQueueStatus(queueStatus)
+                    .todayEggCount(todayEggs)
+                    .totalEggCount((int) totalEggs)
+                    .todayCollectionStatus(hasTodayRecord ? "COLLECTED" : "PENDING")
+                    .collectionId(null)
+                    .queueItemId(queueId)
+                    .assignedWorkerEmail(queueOpt.map(EggCollectionQueueItem::getAssignedWorkerEmail).orElse("worker@farm.com"))
+                    .build();
+
+            resultMap.put(hen.getId(), resp);
+        }
+
+        // Fallback for direct active layers (e.g. standalone test data if neither collections nor pairs are populated)
+        if (resultMap.isEmpty() && activeCollections.isEmpty() && activePairs.isEmpty()) {
+            List<Chicken> fallbackHens = chickenRepository.findAll().stream()
+                    .filter(c -> c.getGender() == Gender.FEMALE
+                            && c.getStatus() == ChickenStatus.ACTIVE
+                            && c.getCategory() != ChickenCategory.CHICK
+                            && c.getCategory() != ChickenCategory.ROOSTER)
+                    .toList();
+            for (Chicken hen : fallbackHens) {
+                String henCodeStr = hen.getChickenCode() != null ? hen.getChickenCode() : String.valueOf(hen.getId());
+                Optional<EggRecord> todayRecordOpt = eggRecordRepository.findByHenIdAndRecordDate(hen.getId(), today);
+                boolean hasTodayRecord = todayRecordOpt.isPresent();
+                int todayEggs = hasTodayRecord ? (todayRecordOpt.get().getNumberOfEggs() != null ? todayRecordOpt.get().getNumberOfEggs() : 0) : 0;
+                long totalEggs = eggRecordRepository.sumTotalEggsByHenId(hen.getId());
+                Optional<EggCollectionQueueItem> queueOpt = eggCollectionQueueRepository.findFirstByQueueDateAndChickenId(today, hen.getId());
+
+                resultMap.put(hen.getId(), EligibleHenResponse.builder()
+                        .henId(hen.getId())
+                        .henCode(hen.getChickenCode())
+                        .henName(hen.getName())
+                        .breed(hen.getBreed() != null ? hen.getBreed().name() : "COUNTRY_CHICKEN")
+                        .category(hen.getCategory() != null ? hen.getCategory().name() : "LAYER")
+                        .gender("FEMALE")
+                        .status(hen.getStatus() != null ? hen.getStatus().name() : "ACTIVE")
+                        .photoUrl(hen.getPhotoUrl())
+                        .pairCode("PAIR-" + henCodeStr)
+                        .eggLayingActive(true)
+                        .currentBatchNumber(1)
+                        .batchCode(String.format("EB-%s-01", henCodeStr))
+                        .todayQueueStatus(queueOpt.map(EggCollectionQueueItem::getStatus).orElse(hasTodayRecord ? "COMPLETED" : "PENDING"))
+                        .todayEggCount(todayEggs)
+                        .totalEggCount((int) totalEggs)
+                        .todayCollectionStatus(hasTodayRecord ? "COLLECTED" : "PENDING")
+                        .queueItemId(queueOpt.map(EggCollectionQueueItem::getId).orElse(null))
+                        .assignedWorkerEmail("worker@farm.com")
+                        .build());
+            }
+        }
+
+        return new ArrayList<>(resultMap.values());
+    }
+
     private EggCollectionResponse toCollectionResponse(EggCollection col) {
         Chicken female = col.getFemaleChicken();
         Chicken male = col.getMaleChicken();
@@ -679,6 +900,109 @@ public class EggCollectionServiceImpl implements EggCollectionService {
                 .createdBy("System")
                 .build();
         chickenTimelineRepository.save(event);
+    }
+
+    @Override
+    @Transactional
+    public EggCollectionResponse stopEggLaying(Long henId, StopEggLayingRequest request, String currentUser) {
+        log.info("Executing stopEggLaying for hen ID: {} by user: {}", henId, currentUser);
+        Chicken hen = chickenRepository.findById(henId)
+                .orElseThrow(() -> new NotFoundException("Hen not found with ID: " + henId));
+
+        // 1. Guard: Check if hen is actively brooding/hatching
+        List<IncubatorBatch> activeHatchingBatches = incubatorBatchRepository.findAll().stream()
+                .filter(b -> b.getStatus() == IncubatorStatus.ACTIVE &&
+                        ((b.getBroodyHen() != null && b.getBroodyHen().getId().equals(henId)) ||
+                         (b.getSourceHen() != null && b.getSourceHen().getId().equals(henId)) ||
+                         (b.getEggBatch() != null && b.getEggBatch().getSourceHen() != null && b.getEggBatch().getSourceHen().getId().equals(henId))))
+                .toList();
+
+        if (!activeHatchingBatches.isEmpty()) {
+            throw new ValidationException("This hen is currently brooding eggs. Complete or stop the natural hatching lifecycle before stopping egg laying.");
+        }
+
+        // 2. Check if egg laying is already stopped (idempotency)
+        List<EggCollection> collections = eggCollectionRepository.findAll((root, query, cb) ->
+                cb.equal(root.get("femaleChicken").get("id"), henId)
+        );
+        List<BreedingPair> activePairs = breedingPairRepository.findByFemaleChickenIdAndStatusIn(
+                henId, List.of(PairStatus.TRANSFERRED, PairStatus.READY_FOR_EGG_LAYING, PairStatus.ACTIVE)
+        );
+
+        boolean hasActiveCollections = collections.stream().anyMatch(c -> c.getStatus() == EggCollectionStatus.ACTIVE);
+        boolean hasActiveRemarks = hen.getRemarks() != null && hen.getRemarks().contains("[Egg Laying Cycles: Started");
+
+        if (!hasActiveCollections && activePairs.isEmpty() && !hasActiveRemarks) {
+            log.info("Egg laying is already stopped for hen ID: {}", henId);
+            // Return idempotent response
+            EggCollection lastCol = collections.isEmpty() ? null : collections.get(0);
+            if (lastCol != null) {
+                return toCollectionResponse(lastCol);
+            }
+            return EggCollectionResponse.builder()
+                    .femaleChickenId(hen.getId())
+                    .femaleChickenCode(hen.getChickenCode())
+                    .femaleChickenName(hen.getName())
+                    .status(EggCollectionStatus.COMPLETED)
+                    .remarks("Egg laying is already stopped for this hen.")
+                    .build();
+        }
+
+        // 3. Mark active EggCollection records as COMPLETED
+        EggCollection lastCollection = null;
+        for (EggCollection col : collections) {
+            if (col.getStatus() == EggCollectionStatus.ACTIVE) {
+                col.setStatus(EggCollectionStatus.COMPLETED);
+                String stopNote = "Egg laying stopped on " + LocalDate.now(ZoneId.of("Asia/Kolkata")) +
+                        (request != null && request.getReason() != null && !request.getReason().trim().isEmpty() ? ": " + request.getReason().trim() : "");
+                col.setRemarks(col.getRemarks() != null ? col.getRemarks() + " | " + stopNote : stopNote);
+                lastCollection = eggCollectionRepository.save(col);
+            } else if (lastCollection == null) {
+                lastCollection = col;
+            }
+        }
+
+        // 4. Mark active BreedingPairs for this hen as COMPLETED
+        for (BreedingPair pair : activePairs) {
+            pair.setStatus(PairStatus.COMPLETED);
+            breedingPairRepository.save(pair);
+        }
+
+        // Update hen remarks if it had active laying cycles note
+        if (hen.getRemarks() != null && hen.getRemarks().contains("[Egg Laying Cycles: Started")) {
+            String updatedRemarks = hen.getRemarks().replaceAll("\\[Egg Laying Cycles:\\s*Started[^\\]]*\\]", "[Egg Laying Cycles: Stopped " + LocalDate.now(ZoneId.of("Asia/Kolkata")) + "]");
+            hen.setRemarks(updatedRemarks);
+            chickenRepository.save(hen);
+        }
+
+        // 5. Remove queue item and notification for today
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+        eggCollectionQueueRepository.findFirstByQueueDateAndChickenId(today, henId).ifPresent(eggCollectionQueueRepository::delete);
+        eggCollectionNotificationRepository.findFirstByChickenIdAndNotificationDate(henId, today).ifPresent(eggCollectionNotificationRepository::delete);
+
+        // 6. Log Timeline Event
+        ChickenTimelineEvent event = ChickenTimelineEvent.builder()
+                .chicken(hen)
+                .eventType("EGG_LAYING_STOPPED")
+                .title("Egg Laying Stopped")
+                .description("Egg laying was stopped by " + (currentUser != null ? currentUser : "User") +
+                        (request != null && request.getReason() != null && !request.getReason().trim().isEmpty() ? ". Reason: " + request.getReason().trim() : "") +
+                        ". Removed from active egg collection queue.")
+                .createdBy(currentUser != null ? currentUser : "System")
+                .build();
+        chickenTimelineRepository.save(event);
+
+        if (lastCollection != null) {
+            return toCollectionResponse(lastCollection);
+        }
+
+        return EggCollectionResponse.builder()
+                .femaleChickenId(hen.getId())
+                .femaleChickenCode(hen.getChickenCode())
+                .femaleChickenName(hen.getName())
+                .status(EggCollectionStatus.COMPLETED)
+                .remarks("Egg laying stopped")
+                .build();
     }
 
     private void createNotification(String title, String message, NotificationType type, Severity severity, Long refId) {

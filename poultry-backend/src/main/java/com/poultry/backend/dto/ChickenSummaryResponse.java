@@ -31,6 +31,8 @@ public class ChickenSummaryResponse {
     private ChickenStatus status;
     private HealthStatus healthStatus;
     private ChickenOrigin origin;
+    private LocalDate saleDate;
+    private LocalDate deathDate;
     private String photoUrl;
     private String legBandNumber;
     private String wingTagNumber;

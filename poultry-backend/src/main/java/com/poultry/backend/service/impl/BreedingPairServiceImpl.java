@@ -9,6 +9,7 @@ import com.poultry.backend.mapper.BreedingPairMapper;
 import com.poultry.backend.repository.*;
 import com.poultry.backend.service.BreedingPairService;
 import com.poultry.backend.service.EggCollectionService;
+import com.poultry.backend.service.EggCollectionQueueService;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +32,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class BreedingPairServiceImpl implements BreedingPairService {
 
+    private static final ZoneId IST_ZONE = ZoneId.of("Asia/Kolkata");
+
     private final BreedingPairRepository breedingPairRepository;
     private final ChickenRepository chickenRepository;
     private final ChickenTimelineRepository chickenTimelineRepository;
@@ -37,6 +41,7 @@ public class BreedingPairServiceImpl implements BreedingPairService {
     private final HatchResultRepository hatchResultRepository;
     private final NotificationRepository notificationRepository;
     private final EggCollectionService eggCollectionService;
+    private final EggCollectionQueueService eggCollectionQueueService;
     private final BreedingPairMapper pairMapper;
 
     private static final List<PairStatus> ACTIVE_PAIR_STATUSES = List.of(
@@ -232,43 +237,80 @@ public class BreedingPairServiceImpl implements BreedingPairService {
         BreedingPair pair = breedingPairRepository.findById(pairId)
                 .orElseThrow(() -> new NotFoundException("Breeding pair not found with ID: " + pairId));
 
+        if (pair.getStatus() == PairStatus.COMPLETED || pair.getStatus() == PairStatus.CANCELLED || pair.getStatus() == PairStatus.ARCHIVED || pair.getStatus() == PairStatus.INACTIVE) {
+            throw new ValidationException("Cannot activate egg laying for an inactive, completed, or cancelled pairing.");
+        }
+
         Chicken female = pair.getFemaleChicken();
         if (female == null) {
             throw new ValidationException("Pair does not have an assigned female chicken.");
         }
+        if (female.getGender() != Gender.FEMALE) {
+            throw new ValidationException("Assigned chicken is not female.");
+        }
+        if (female.getStatus() != ChickenStatus.ACTIVE) {
+            throw new ValidationException("Mother hen is not active.");
+        }
 
-        // 1. Create Egg Record & Egg Collection Record
-        EggRecord eggRecord = EggRecord.builder()
-                .hen(female)
-                .recordDate(LocalDate.now())
-                .numberOfEggs(1)
-                .damagedEggs(0)
-                .remarks("Egg laying started from pairing code " + pair.getPairCode())
-                .build();
-        eggRecordRepository.save(eggRecord);
+        Chicken male = pair.getMaleChicken();
+        if (male != null) {
+            if (male.getGender() != Gender.MALE) {
+                throw new ValidationException("Assigned partner is not a male rooster.");
+            }
+            if (male.getStatus() != ChickenStatus.ACTIVE) {
+                throw new ValidationException("Partner rooster is not active.");
+            }
+        }
 
-        // Auto-create Egg Collection record
+        LocalDate today = LocalDate.now(IST_ZONE);
+        LocalDate startDate = pair.getStartDate() != null ? pair.getStartDate() : today;
+        boolean isAfterWaitingPeriod = !startDate.plusDays(3).isAfter(today);
+        boolean isAlreadyReadyOrTransferred = pair.getStatus() == PairStatus.READY_FOR_EGG_LAYING || pair.getStatus() == PairStatus.TRANSFERRED;
+
+        if (!isAfterWaitingPeriod && !isAlreadyReadyOrTransferred) {
+            throw new ValidationException("Pairing is not yet eligible for egg laying. Waiting period of 3 days required.");
+        }
+
+        // Idempotency: If already transferred / activated, return existing state safely
+        if (pair.getStatus() == PairStatus.TRANSFERRED && pair.getEggLayingStartedAt() != null) {
+            log.info("Breeding pair ID {} is already active for egg laying. Returning existing state.", pairId);
+            eggCollectionService.createEggCollectionFromPairing(pair);
+            return pairMapper.toResponse(pair);
+        }
+
+        // 1. Auto-create / Ensure Egg Collection & Batch record (Initial 0 eggs, NO fake daily record created)
         eggCollectionService.createEggCollectionFromPairing(pair);
 
         // 2. Update Pairing Status to TRANSFERRED and record timestamp
         pair.setStatus(PairStatus.TRANSFERRED);
-        pair.setEggLayingStartedAt(LocalDateTime.now());
+        if (pair.getEggLayingStartedAt() == null) {
+            pair.setEggLayingStartedAt(LocalDateTime.now(IST_ZONE));
+        }
         BreedingPair savedPair = breedingPairRepository.save(pair);
 
-        // 3. Record Timeline Events
-        recordTimelineEvent(female, "EGG_LAYING_STARTED", "Moved to Egg Collection",
-                "Hen moved automatically to Egg Collection module after pairing " + pair.getPairCode());
-        if (pair.getMaleChicken() != null) {
-            recordTimelineEvent(pair.getMaleChicken(), "EGG_LAYING_STARTED", "Hen Egg Laying Started",
-                    "Partner Hen " + female.getChickenCode() + " initiated egg laying cycle.");
+        // 3. Immediately sync hen to today's Egg Collection Queue & Notifications
+        if (female.getId() != null) {
+            try {
+                eggCollectionQueueService.syncHenToTodayQueue(female.getId());
+            } catch (Exception e) {
+                log.warn("Non-critical error syncing hen ID {} to today's queue: {}", female.getId(), e.getMessage());
+            }
         }
 
-        // 4. Trigger Notification
+        // 4. Record Timeline Events
+        recordTimelineEvent(female, "EGG_LAYING_ACTIVATED", "Egg Laying Activated",
+                "Hen activated for egg collection after pairing " + pair.getPairCode());
+        if (male != null) {
+            recordTimelineEvent(male, "EGG_LAYING_ACTIVATED", "Egg Laying Activated with Partner",
+                    "Partner Hen " + female.getChickenCode() + " activated for egg collection cycle.");
+        }
+
+        // 5. Trigger Notification
         createNotification("Hen Ready & Egg Collection Started",
-                "Hen " + female.getChickenCode() + " (" + (female.getName() != null ? female.getName() : "Hen") + ") started egg laying and was automatically moved to Egg Collection.",
+                "Hen " + female.getChickenCode() + " (" + (female.getName() != null ? female.getName() : "Hen") + ") started egg laying and was moved to Egg Collection.",
                 NotificationType.SYSTEM, Severity.INFO, pair.getId());
 
-        log.info("AUDIT: Egg Laying triggered. Pair ID: {}, Hen ID: {}", pairId, female.getId());
+        log.info("AUDIT: Egg Laying activated successfully. Pair ID: {}, Hen ID: {}", pairId, female.getId());
 
         return pairMapper.toResponse(savedPair);
     }
@@ -350,7 +392,8 @@ public class BreedingPairServiceImpl implements BreedingPairService {
 
         Page<BreedingPair> page = breedingPairRepository.findAll(spec, pageable);
         List<PairingHistoryResponse> historyList = page.getContent().stream().map(pair -> {
-            int eggsCount = (int) eggRecordRepository.sumTotalEggsByHenId(pair.getFemaleChicken().getId());
+            Chicken female = pair.getFemaleChicken();
+            int eggsCount = female != null && female.getId() != null ? (int) eggRecordRepository.sumTotalEggsByHenId(female.getId()) : 0;
             int hatchBatches = (int) hatchResultRepository.count();
             int totalChicks = (int) hatchResultRepository.sumHatchedChicksInRange(LocalDate.of(2020, 1, 1), LocalDate.now().plusYears(1));
             return pairMapper.toHistoryResponse(pair, eggsCount, hatchBatches, totalChicks);

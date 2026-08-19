@@ -63,6 +63,41 @@ public class AiResponseGeneratorImpl implements AiResponseGenerator {
             return formatWriteActionConfirmation(userPrompt, intent, data, lang);
         }
 
+        // Module 9 - Mother Hen Chicks Query
+        if ("GET_CHICKS_WITH_HEN".equals(intentType)) {
+            return formatChicksWithHenResponse(data, lang, links);
+        }
+
+        // Module 9 - Chick Biological Mother Query
+        if ("GET_CHICK_BIOLOGICAL_MOTHER".equals(intentType)) {
+            return formatChickBiologicalMotherResponse(data, lang, links);
+        }
+
+        // Module 9 - Chick Location / Foster Query
+        if ("GET_CHICK_LOCATION_STATUS".equals(intentType)) {
+            return formatChickLocationResponse(data, lang, links);
+        }
+
+        // Module 9 - Chick Profile Query
+        if ("GET_CHICK_PROFILE".equals(intentType) || (henFound && "CHICK".equalsIgnoreCase((String) data.get("category")))) {
+            return formatChickProfileResponse(data, lang, links);
+        }
+
+        // Module 9 - Purchased Birds Count Query
+        if ("GET_PURCHASED_BIRDS_COUNT".equals(intentType)) {
+            return formatPurchasedBirdsCountResponse(data, lang);
+        }
+
+        // Module 9 - Pending Gender Count Query
+        if ("GET_PENDING_GENDER_CHICKS".equals(intentType)) {
+            return formatPendingGenderResponse(data, lang);
+        }
+
+        // Module 9 - Ready for Separation Query
+        if ("GET_READY_FOR_SEPARATION_CHICKS".equals(intentType)) {
+            return formatReadyForSeparationResponse(data, lang);
+        }
+
         // Single Hen Profile Queries
         if (henFound && (intentType.equals("GET_CHICKEN_FULL_PROFILE") || intentType.equals("GET_CHICKEN_HEALTH") || (intentType.equals("GET_EGG_PRODUCTION") && code != null))) {
             return formatHenProfileResponse(data, lang, links, classification);
@@ -366,6 +401,164 @@ public class AiResponseGeneratorImpl implements AiResponseGenerator {
             
             - **Sick/Unhealthy Chickens (%d):** **%s** (Status: **SICK**)
             """, count, codesStr);
+    }
+
+    private String formatChicksWithHenResponse(Map<String, Object> data, String lang, List<String> links) {
+        String henCode = (String) data.get("chickenCode");
+        String henName = (String) data.get("henName");
+        int count = (int) data.getOrDefault("motherHenChicksCount", 0);
+        int total = (int) data.getOrDefault("motherHenTotalChicks", 0);
+        @SuppressWarnings("unchecked")
+        List<String> chickCodes = (List<String>) data.get("motherHenChickCodes");
+        String codesStr = (chickCodes != null && !chickCodes.isEmpty()) ? String.join(", ", chickCodes) : "None currently";
+
+        links.add("/chick-growth.html");
+
+        if ("TAMIL".equals(lang)) {
+            return String.format("""
+                ### 🐥 தாய் கோழி %s குஞ்சுகள் விவரம்
+                
+                - **தற்போது தாயுடன் உள்ள குஞ்சுகள்:** **%d**
+                - **மொத்த குஞ்சுகள் (வாழ்நாள்):** **%d**
+                - **குஞ்சுகள் ஐடிகள்:** **%s**
+                """, henCode != null ? henCode : "", count, total, codesStr);
+        } else if ("TANGLISH".equals(lang)) {
+            return String.format("""
+                ### 🐥 Mother Hen %s Chicks Summary
+                
+                - **Chicks currently with hen:** **%d**
+                - **Lifetime total chicks:** **%d**
+                - **Chick IDs:** **%s**
+                """, henCode != null ? henCode : "", count, total, codesStr);
+        } else {
+            return String.format("""
+                ### 🐥 Mother Hen %s (%s) — Chicks Summary
+                
+                - **Chicks Currently With Hen:** **%d**
+                - **Total Hatched Offspring:** **%d**
+                - **Offspring IDs:** **%s**
+                """, henCode != null ? henCode : "Hen", henName != null ? henName : "Mother", count, total, codesStr);
+        }
+    }
+
+    private String formatChickBiologicalMotherResponse(Map<String, Object> data, String lang, List<String> links) {
+        String chickCode = (String) data.get("chickenCode");
+        String motherCode = (String) data.get("motherCode");
+        String motherName = (String) data.get("motherName");
+        String motherOrigin = (String) data.get("motherOrigin");
+
+        links.add("/chick-growth.html");
+
+        if ("TAMIL".equals(lang)) {
+            return String.format("""
+                ### 🧬 குஞ்சு %s தாய் விவரம்
+                
+                - **உயிரியல் தாய் (Biological Mother):** **%s** (%s)
+                - **தாயின் தோற்றம்:** **%s**
+                """, chickCode != null ? chickCode : "", motherCode, motherName, motherOrigin);
+        } else {
+            return String.format("""
+                ### 🧬 Biological Mother for Chick %s
+                
+                - **Biological Mother ID:** **%s** (%s)
+                - **Mother Origin:** **%s**
+                """, chickCode != null ? chickCode : "Chick", motherCode, motherName, motherOrigin);
+        }
+    }
+
+    private String formatChickLocationResponse(Map<String, Object> data, String lang, List<String> links) {
+        String chickCode = (String) data.get("chickenCode");
+        String location = (String) data.get("currentLocation");
+        String status = (String) data.get("chickStatus");
+        String fosterCode = (String) data.get("fosterCode");
+
+        links.add("/chick-growth.html");
+
+        if ("TAMIL".equals(lang)) {
+            return String.format("""
+                ### 📍 குஞ்சு %s இருப்பிடம்
+                
+                - **தற்போதைய இருப்பிடம்:** **%s**
+                - **குஞ்சு நிலை:** **%s**
+                """, chickCode != null ? chickCode : "", location, status);
+        } else {
+            return String.format("""
+                ### 📍 Current Location for Chick %s
+                
+                - **Current Location / Status:** **%s**
+                - **Chick Status:** **%s**
+                %s
+                """, chickCode != null ? chickCode : "Chick", location, status,
+                fosterCode != null ? ("- **Foster Hen:** **" + fosterCode + "**") : "");
+        }
+    }
+
+    private String formatChickProfileResponse(Map<String, Object> data, String lang, List<String> links) {
+        String chickCode = (String) data.get("chickenCode");
+        String breed = (String) data.get("breed");
+        String gender = (String) data.get("gender");
+        String genderStatus = (String) data.get("genderStatus");
+        String status = (String) data.get("chickStatus");
+        String motherCode = (String) data.get("motherCode");
+        String location = (String) data.get("currentLocation");
+        long ageDays = (long) data.getOrDefault("chickAgeDays", 0L);
+
+        links.add("/chick-growth.html");
+
+        if ("TAMIL".equals(lang)) {
+            return String.format("""
+                ### 🐥 குஞ்சு %s சுயவிவரம்
+                
+                - **வயது:** **%d நாட்கள்** | **இனம்:** %s
+                - **உயிரியல் தாய்:** **%s**
+                - **பாலினம்:** **%s** (நிலை: **%s**)
+                - **தற்போதைய இருப்பிடம்:** **%s**
+                - **நிலை:** **%s**
+                """, chickCode != null ? chickCode : "", ageDays, breed, motherCode, gender, genderStatus, location, status);
+        } else {
+            return String.format("""
+                ### 🐥 Chick Profile — %s
+                
+                - **Age:** **%d days** | **Breed:** %s
+                - **Biological Mother:** **%s**
+                - **Gender:** **%s** (Status: **%s**)
+                - **Current Location:** **%s**
+                - **Chick Status:** **%s**
+                """, chickCode != null ? chickCode : "Chick", ageDays, breed, motherCode, gender, genderStatus, location, status);
+        }
+    }
+
+    private String formatPurchasedBirdsCountResponse(Map<String, Object> data, String lang) {
+        long count = (long) data.getOrDefault("purchasedBirdsCount", 0L);
+        if ("TAMIL".equals(lang)) {
+            return String.format("பண்ணையில் தற்போது **%d** விலைக்கு வாங்கப்பட்ட கோழிகள் (Purchased Birds) பதிவு செய்யப்பட்டுள்ளன.", count);
+        } else if ("TANGLISH".equals(lang)) {
+            return String.format("Farm la total-ah **%d** purchased chickens irukku.", count);
+        } else {
+            return String.format("There are currently **%d** active purchased birds registered in the farm.", count);
+        }
+    }
+
+    private String formatPendingGenderResponse(Map<String, Object> data, String lang) {
+        long count = (long) data.getOrDefault("pendingGenderCount", 0L);
+        if ("TAMIL".equals(lang)) {
+            return String.format("தற்போது **%d** குஞ்சுகளுக்கு பாலின அடையாளம் (Gender Identification) நிலுவையில் உள்ளது.", count);
+        } else if ("TANGLISH".equals(lang)) {
+            return String.format("Total-ah **%d** chicks ku gender identification pending la irukku.", count);
+        } else {
+            return String.format("There are currently **%d** growing chicks pending gender identification.", count);
+        }
+    }
+
+    private String formatReadyForSeparationResponse(Map<String, Object> data, String lang) {
+        long count = (long) data.getOrDefault("readyForSeparationCount", 0L);
+        if ("TAMIL".equals(lang)) {
+            return String.format("தற்போது **%d** குஞ்சுகள் தாயிடமிருந்து பிரிக்க தகுதியான வயதை (35+ நாட்கள்) எட்டியுள்ளன.", count);
+        } else if ("TANGLISH".equals(lang)) {
+            return String.format("Total-ah **%d** chicks mother kitta irunthu separate panna ready-ah (35+ days) irukku.", count);
+        } else {
+            return String.format("There are currently **%d** chicks ready for separation from mother hens (age >= 35 days).", count);
+        }
     }
 
     private String formatFarmSummaryResponse(Map<String, Object> data, String lang, List<String> links) {

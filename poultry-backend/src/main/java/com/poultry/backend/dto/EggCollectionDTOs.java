@@ -221,4 +221,51 @@ public class EggCollectionDTOs {
         private Integer totalHatchedChicks;
         private List<RoosterHenSummary> henSummaries;
     }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class EligibleHenResponse {
+        private Long henId;
+        private String henCode;
+        private String henName;
+        private String breed;
+        private String category;
+        private String gender;
+        private String status;
+        private String photoUrl;
+
+        private Long pairingId;
+        private String pairCode;
+        private LocalDate pairingDate;
+        private Long daysSincePairing;
+
+        private Long roosterId;
+        private String roosterCode;
+        private String roosterName;
+        private String roosterBreed;
+        private String roosterPhotoUrl;
+
+        private Boolean eggLayingActive;
+        private LocalDate eggLayingStartedDate;
+        private Integer currentBatchNumber;
+        private String batchCode;
+
+        private String todayQueueStatus;
+        private Integer todayEggCount;
+        private Integer totalEggCount;
+        private String todayCollectionStatus;
+        private Long collectionId;
+        private Long queueItemId;
+        private String assignedWorkerEmail;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class StopEggLayingRequest {
+        private String reason;
+    }
 }

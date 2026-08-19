@@ -122,13 +122,18 @@ public class Notification {
         }
 
         if (sourceModule == null) {
-            switch (notificationType) {
-                case HEALTH: sourceModule = SourceModule.HEALTH; break;
-                case FEED: sourceModule = SourceModule.FEED; break;
-                case SALES: sourceModule = SourceModule.SALES; break;
-                case FINANCE: sourceModule = SourceModule.FINANCE; break;
-                case REPORT: sourceModule = SourceModule.REPORTS; break;
-                default: sourceModule = SourceModule.SYSTEM; break;
+            if (notificationType == NotificationType.HEALTH) {
+                sourceModule = SourceModule.HEALTH;
+            } else if (notificationType == NotificationType.FEED) {
+                sourceModule = SourceModule.FEED;
+            } else if (notificationType == NotificationType.SALES) {
+                sourceModule = SourceModule.SALES;
+            } else if (notificationType == NotificationType.FINANCE) {
+                sourceModule = SourceModule.FINANCE;
+            } else if (notificationType == NotificationType.REPORT) {
+                sourceModule = SourceModule.REPORTS;
+            } else {
+                sourceModule = SourceModule.SYSTEM;
             }
         }
 
@@ -195,7 +200,7 @@ public class Notification {
             targetId = referenceId;
         }
         if (type == null && notificationType != null) {
-            type = notificationType.name();
+            type = (notificationType == NotificationType.BREEDING) ? "SYSTEM" : notificationType.name();
         }
     }
 }

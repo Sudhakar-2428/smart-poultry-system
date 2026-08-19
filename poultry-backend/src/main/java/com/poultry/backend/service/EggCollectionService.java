@@ -24,4 +24,6 @@ public interface EggCollectionService {
     List<BatchSummaryResponse> getHenBatchHistory(Long henId);
     RoosterLayingProfileResponse getRoosterLayingProfile(Long roosterId);
     Page<BatchSummaryResponse> getEggBatches(Pageable pageable);
+    List<EligibleHenResponse> getEligibleLayingHens();
+    EggCollectionResponse stopEggLaying(Long henId, StopEggLayingRequest request, String currentUser);
 }

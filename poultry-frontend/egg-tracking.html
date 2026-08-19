@@ -728,6 +728,10 @@
               <span style="background: #FEF2F2; color: #E11D48; border: 1px solid #FECDD3; padding: 6px 14px; border-radius: 12px;" id="lbl-queue-escalated">Escalated: 0</span>
             </div>
           </div>
+          <div id="queue-cards-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-top: 20px;"></div>
+          <div id="queue-empty-msg" style="display: none; margin-top: 16px; font-size: 0.85rem; color: #059669; font-weight: 600; text-align: center; background: #ECFDF5; border: 1px dashed #A7F3D0; padding: 12px; border-radius: 12px;">
+            🎉 All laying hens have completed egg collection for today!
+          </div>
         </div>
 
         <!-- Action/Filter Bar -->
@@ -747,6 +751,24 @@
           <span class="filter-pill" data-filter="pending">Pending Today</span>
           <span class="filter-pill" data-filter="healthy">Healthy Only</span>
           <span class="filter-pill" data-filter="sick">Observation / Sick</span>
+        </div>
+
+        <!-- Informational Banner for Hatching Eligibility Threshold -->
+        <div style="background: linear-gradient(135deg, #FAF5FF, #F3E8FF); border: 1.5px solid #D8B4FE; border-radius: 14px; padding: 14px 20px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(124, 58, 237, 0.12); color: #7C3AED; display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">
+              <i class="fa-solid fa-feather"></i>
+            </div>
+            <div>
+              <div style="font-size: 0.92rem; font-weight: 800; color: #581C87;">Natural Hatching Recommendation Rule</div>
+              <div style="font-size: 0.82rem; color: #6B21A8; margin-top: 2px;">
+                Natural hatching is recommended when a hen has 8 or more undamaged eggs. Only undamaged eggs are counted for hatching eligibility.
+              </div>
+            </div>
+          </div>
+          <span style="background: #7C3AED; color: white; font-weight: 700; font-size: 0.72rem; padding: 4px 10px; border-radius: 20px; text-transform: uppercase; letter-spacing: 0.3px;">
+            Threshold: &ge; 8 Undamaged Eggs
+          </span>
         </div>
 
         <!-- Outer Hen Cards Grid (Responsive 3 Columns Desktop) -->
@@ -826,7 +848,7 @@
           </div>
 
           <!-- Today's Egg Collection Box -->
-          <div id="detail-workflow-box" style="background: linear-gradient(135deg, #F0F9FF, #E0F2FE); border: 1.5px solid #BAE6FD; border-radius: 16px; padding: 20px; margin-bottom: 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+          <div id="detail-workflow-box" style="background: linear-gradient(135deg, #F0F9FF, #E0F2FE); border: 1.5px solid #BAE6FD; border-radius: 16px; padding: 20px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
             <div>
               <h4 id="detail-workflow-title" style="margin: 0; font-size: 1.05rem; font-weight: 800; color: #0369A1;">Today's Egg Collection Workflow</h4>
               <p id="detail-workflow-desc" style="margin: 4px 0 0 0; font-size: 0.85rem; color: #0284C7;">Has this hen laid egg(s) today?</p>
@@ -842,6 +864,22 @@
                 <i class="fa-solid fa-clock"></i> ◷ STILL NOT NOW
               </button>
             </div>
+          </div>
+
+          <!-- Distinct Natural Hatching Recommendation Box (Undamaged Eggs >= 8) -->
+          <div id="detail-ready-to-hatch-box" style="display: none; background: linear-gradient(135deg, #FAF5FF, #F3E8FF); border: 1.5px solid #D8B4FE; border-radius: 16px; padding: 18px 20px; margin-bottom: 24px; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+            <div style="flex: 1; min-width: 240px;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="background: #7C3AED; color: white; border-radius: 6px; padding: 2px 8px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">Natural Hatching</span>
+                <h4 style="margin: 0; font-size: 1rem; font-weight: 800; color: #581C87;">Natural Hatching Recommended</h4>
+              </div>
+              <p style="margin: 4px 0 0 0; font-size: 0.82rem; color: #6B21A8;">
+                Undamaged eggs for this hen reached <strong id="ready-to-hatch-egg-count">8</strong> (&ge; 8 undamaged eggs threshold). This hen is eligible for natural brooding.
+              </p>
+            </div>
+            <button type="button" id="btn-detail-ready-to-hatch" class="btn" style="background: #7C3AED; color: white; border: none; height: 42px; font-weight: 800; font-size: 0.88rem; padding: 0 22px; border-radius: 10px; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.25); cursor: pointer; display: flex; align-items: center; gap: 8px;">
+              <i class="fa-solid fa-feather"></i> START NATURAL HATCHING →
+            </button>
           </div>
 
           <!-- Tab Navigation Bar -->
@@ -861,22 +899,69 @@
             <!-- OVERVIEW TAB -->
             <div class="tab-pane active" data-pane="overview" style="display: block;">
               <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px;">
+                
+                <!-- Card 1: Hen Profile & Identity -->
                 <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px;">
-                  <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 700; color: #0F172A;">Flock & Age Metrics</h5>
+                  <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 700; color: #0F172A;">
+                    <i class="fa-solid fa-id-card" style="color: #2563EB; margin-right: 6px;"></i> Hen Profile & Identity
+                  </h5>
                   <div style="display: flex; flex-direction: column; gap: 8px; font-size: 0.85rem; color: #475569;">
-                    <div style="display:flex; justify-content:space-between;"><span>Laying Start Date:</span> <strong id="overview-start-date" style="color:#0F172A;">N/A</strong></div>
-                    <div style="display:flex; justify-content:space-between;"><span>Days Since Laying Started:</span> <strong id="overview-days-started" style="color:#0F172A;">N/A</strong></div>
-                    <div style="display:flex; justify-content:space-between;"><span>Current Laying Cycle:</span> <strong id="overview-cycle-status" style="color:#2563EB;">Active Laying Cycle</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Hen Code:</span> <strong id="overview-hen-code" style="color:#0F172A; font-family: monospace;">-</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Hen Name:</span> <strong id="overview-hen-name" style="color:#0F172A;">-</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Breed:</span> <strong id="overview-hen-breed" style="color:#0F172A;">-</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Category / Gender:</span> <strong id="overview-hen-category" style="color:#0F172A;">Layer • Female</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Health Status:</span> <strong id="overview-hen-health" style="color:#059669;">HEALTHY</strong></div>
                   </div>
                 </div>
+
+                <!-- Card 2: Paired Rooster & Lineage -->
                 <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px;">
-                  <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 700; color: #0F172A;">Offspring & Lineage</h5>
+                  <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 700; color: #0F172A;">
+                    <i class="fa-solid fa-venus-mars" style="color: #3B82F6; margin-right: 6px;"></i> Paired Rooster & Lineage
+                  </h5>
                   <div style="display: flex; flex-direction: column; gap: 8px; font-size: 0.85rem; color: #475569;">
-                    <div style="display:flex; justify-content:space-between;"><span>Total Lifetime Chicks:</span> <strong id="overview-chicks-count" style="color:#0F172A;">0 Chicks</strong></div>
-                    <div style="display:flex; justify-content:space-between;"><span>Latest Hatch Date:</span> <strong id="overview-latest-hatch" style="color:#0F172A;">N/A</strong></div>
-                    <div style="display:flex; justify-content:space-between;"><span>Breed Lineage:</span> <strong id="overview-lineage" style="color:#0F172A;">Standard Laying Breed</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Paired Rooster:</span> <strong id="overview-rooster-code" style="color:#2563EB;">None / N/A</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Pairing Date:</span> <strong id="overview-start-date" style="color:#0F172A;">N/A</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Days Since Pairing:</span> <strong id="overview-days-started" style="color:#0F172A;">N/A</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Laying Status:</span> <strong id="overview-cycle-status" style="color:#059669;">EGG LAYING ACTIVE</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Total Chicks Born:</span> <strong id="overview-chicks-count" style="color:#0F172A;">0 Chicks</strong></div>
                   </div>
                 </div>
+
+                <!-- Card 3: Egg Summary & Natural Hatching -->
+                <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <h5 style="margin: 0; font-size: 0.95rem; font-weight: 700; color: #0F172A;">
+                      <i class="fa-solid fa-egg" style="color: #7C3AED; margin-right: 6px;"></i> Egg Yield & Hatching
+                    </h5>
+                    <button type="button" id="btn-overview-view-hatching" class="btn btn-outline" style="padding: 3px 10px; font-size: 0.75rem; border-color: #CBD5E1; color: #6D28D9; background: #FFF; font-weight: 700;">
+                      <i class="fa-solid fa-arrow-up-right-from-square"></i> Natural Hatching
+                    </button>
+                  </div>
+                  <div style="display: flex; flex-direction: column; gap: 8px; font-size: 0.85rem; color: #475569;">
+                    <div style="display:flex; justify-content:space-between;"><span>Total Eggs Laid:</span> <strong id="overview-total-eggs-laid" style="color:#0F172A;">0</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Damaged Eggs:</span> <strong id="overview-damaged-eggs" style="color:#DC2626;">0</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Undamaged (Eligible):</span> <strong id="overview-undamaged-eggs" style="color:#059669; font-weight: 800;">0</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Last Collection Date:</span> <strong id="overview-last-collection-date" style="color:#0F172A;">-</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span>Active Brooding Batch:</span> <strong id="overview-hatch-active" style="color:#059669;">No</strong></div>
+                  </div>
+                </div>
+
+                <!-- More Actions: Stop Egg Laying Lifecycle Action -->
+                <div style="grid-column: 1 / -1; margin-top: 10px; padding: 18px 20px; background: #FEF2F2; border: 1.5px solid #FECDD3; border-radius: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+                  <div>
+                    <div style="font-weight: 800; font-size: 0.95rem; color: #991B1B; display: flex; align-items: center; gap: 8px;">
+                      <i class="fa-solid fa-triangle-exclamation"></i> More Actions / Egg Laying Lifecycle
+                    </div>
+                    <div style="font-size: 0.82rem; color: #B91C1C; margin-top: 4px;">
+                      Stop egg laying cycle if this hen is ill, resting, or retired. This removes the hen from the active collection queue while strictly preserving all historical data.
+                    </div>
+                  </div>
+                  <button type="button" id="btn-open-stop-laying-modal" class="btn" style="background: white; color: #DC2626; border: 1.5px solid #EF4444; padding: 10px 20px; border-radius: 10px; font-weight: 800; font-size: 0.88rem; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 1px 3px rgba(220,38,38,0.1); transition: all 0.2s ease;">
+                    <i class="fa-solid fa-ban"></i> Stop Egg Laying
+                  </button>
+                </div>
+
               </div>
             </div>
 
@@ -1530,10 +1615,53 @@ document.addEventListener("DOMContentLoaded", () => {
     setTimeout(() => { toast.style.transform = "translateY(0)"; toast.style.opacity = "1"; }, 50);
     setTimeout(() => { toast.style.transform = "translateY(100px)"; toast.style.opacity = "0"; }, 3000);
   }
+
+  function showErrorToast(message) {
+    let toast = document.getElementById("error-toast-container");
+    if (!toast) {
+      toast = document.createElement("div");
+      toast.id = "error-toast-container";
+      toast.style.cssText = `position: fixed; bottom: 24px; right: 24px; background: #991B1B; color: #FFFFFF; padding: 12px 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 11000; display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 0.9rem; border: 1px solid rgba(255,255,255,0.1); transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1); transform: translateY(100px); opacity: 0;`;
+      document.body.appendChild(toast);
+    }
+    toast.innerHTML = `<i class="fa-solid fa-circle-exclamation" style="color:#FECDD3; margin-right:4px;"></i> ${message}`;
+    setTimeout(() => { toast.style.transform = "translateY(0)"; toast.style.opacity = "1"; }, 50);
+    setTimeout(() => { toast.style.transform = "translateY(100px)"; toast.style.opacity = "0"; }, 3500);
+  }
   async function initDatabase() {
     try {
-      const chickensRes = await Api.get('chickens?gender=FEMALE&status=ACTIVE&size=100');
-      if (chickensRes?.success) {
+      const [eligibleRes, chickensRes] = await Promise.all([
+        Api.get('egg-collections/eligible-hens').catch(() => null),
+        Api.get('chickens?gender=FEMALE&status=ACTIVE&size=100').catch(() => null)
+      ]);
+
+      if (eligibleRes?.success && Array.isArray(eligibleRes.data) && eligibleRes.data.length > 0) {
+        activeHens = eligibleRes.data.map(item => {
+          let ageText = "N/A";
+          let layingStartDate = item.eggLayingStartedDate || item.pairingDate || "";
+          let pairedRooster = item.roosterCode ? (item.roosterName ? `${item.roosterName} (${item.roosterCode})` : item.roosterCode) : "N/A";
+          return {
+            id: item.henCode,
+            dbId: item.henId,
+            name: item.henName || ("Hen " + item.henCode),
+            breed: BREEDS_REV[item.breed] || item.breed || "Other",
+            ageText: ageText,
+            layingStartDate: layingStartDate,
+            pairedRooster: pairedRooster,
+            roosterCode: item.roosterCode || "",
+            roosterName: item.roosterName || "",
+            pairingCode: item.pairCode || "",
+            pairingDate: item.pairingDate || "",
+            batchCode: item.batchCode || "",
+            todayQueueStatus: item.todayQueueStatus || "PENDING",
+            todayEggCount: item.todayEggCount || 0,
+            totalEggCount: item.totalEggCount || 0,
+            remarks: item.pairCode ? `[Pairing: ${item.pairCode}]` : "",
+            health: "Healthy",
+            status: "Egg Laying"
+          };
+        });
+      } else if (chickensRes?.success && chickensRes.data?.content) {
         activeHens = chickensRes.data.content.map(item => {
           let ageText = "N/A";
           if (item.ageInDays !== null) {
@@ -1552,6 +1680,10 @@ document.addEventListener("DOMContentLoaded", () => {
             breed: BREEDS_REV[item.breed] || item.breed || "Other",
             ageText: ageText,
             layingStartDate: layingStartDate,
+            pairedRooster: "N/A",
+            roosterCode: "",
+            roosterName: "",
+            pairingCode: "",
             remarks: item.remarks,
             health: "Healthy",
             status: "Egg Laying"
@@ -1559,20 +1691,33 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       }
 
-      const [recordsRes, batchesRes, incRes, hatchRes, brooderRes, chicksRes] = await Promise.all([
+      const [recordsRes, batchesRes, incRes, hatchRes, brooderRes, chicksRes, queueRes] = await Promise.all([
         Api.get('egg-records?size=1000').catch(() => null),
         Api.get('egg-batches?size=1000').catch(() => null),
         Api.get('incubators?size=500').catch(() => null),
         Api.get('hatch-results?size=500').catch(() => null),
         Api.get('brooders?size=500').catch(() => null),
-        Api.get('chickens?category=CHICK&size=500').catch(() => null)
+        Api.get('chickens?category=CHICK&size=500').catch(() => null),
+        Api.get('egg-queue/today').catch(() => null)
       ]);
 
-      eggRecords = recordsRes?.success ? recordsRes.data.content : [];
-      eggBatches = batchesRes?.success ? batchesRes.data.content : [];
-      incubatorBatches = incRes?.success ? incRes.data.content : [];
-      hatchResults = hatchRes?.success ? hatchRes.data.content : [];
-      brooderBatches = brooderRes?.success ? brooderRes.data.content : [];
+      eggRecords = recordsRes?.success ? (Array.isArray(recordsRes.data?.content) ? recordsRes.data.content : (Array.isArray(recordsRes.data) ? recordsRes.data : [])) : [];
+      eggBatches = batchesRes?.success ? (Array.isArray(batchesRes.data?.content) ? batchesRes.data.content : (Array.isArray(batchesRes.data) ? batchesRes.data : [])) : [];
+      incubatorBatches = incRes?.success ? (Array.isArray(incRes.data?.content) ? incRes.data.content : (Array.isArray(incRes.data) ? incRes.data : [])) : [];
+      hatchResults = hatchRes?.success ? (Array.isArray(hatchRes.data?.content) ? hatchRes.data.content : (Array.isArray(hatchRes.data) ? hatchRes.data : [])) : [];
+      brooderBatches = brooderRes?.success ? (Array.isArray(brooderRes.data?.content) ? brooderRes.data.content : (Array.isArray(brooderRes.data) ? brooderRes.data : [])) : [];
+
+      if (queueRes && queueRes.success && queueRes.data) {
+        const qSummary = queueRes.data;
+        const rawItems = qSummary.items || [];
+        const seenKeys = new Set();
+        queueDataItems = rawItems.filter(i => {
+          const key = `${i.chickenId || i.henCode}_${i.queueDate || getTodayStr()}`;
+          if (seenKeys.has(key)) return false;
+          seenKeys.add(key);
+          return true;
+        });
+      }
 
       if (chicksRes?.success && chicksRes.data) {
         const list = chicksRes.data.content;
@@ -1583,8 +1728,8 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       activeHens.forEach(hen => {
-        const henRecords = eggRecords.filter(r => r.henId === hen.dbId);
-        const henBatches = eggBatches.filter(b => b.sourceHenId === hen.dbId);
+        const henRecords = eggRecords.filter(r => String(r.henId) === String(hen.dbId) || (r.henCode && String(r.henCode) === String(hen.id)));
+        const henBatches = eggBatches.filter(b => String(b.sourceHenId) === String(hen.dbId) || (b.sourceHenCode && String(b.sourceHenCode) === String(hen.id)));
         
         let latestBatchDate = null;
         if (henBatches.length > 0) {
@@ -1681,7 +1826,10 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const todayStr = getTodayStr(); // YYYY-MM-DD in Asia/Kolkata timezone
-    const todayRecord = eggRecords.find(r => r.henId === hen.dbId && r.recordDate === todayStr);
+    const todayRecord = eggRecords.find(r => 
+      (String(r.henId) === String(hen.dbId) || (r.henCode && String(r.henCode) === String(hen.id))) && 
+      (r.recordDate && String(r.recordDate).startsWith(todayStr))
+    );
 
     if (todayRecord) {
       return {
@@ -1698,7 +1846,10 @@ document.addEventListener("DOMContentLoaded", () => {
       };
     }
 
-    const qItem = queueDataItems.find(i => (String(i.chickenId) === String(hen.dbId) || String(i.henCode) === String(hen.id)) && i.queueDate === todayStr);
+    const qItem = queueDataItems.find(i => 
+      (String(i.chickenId) === String(hen.dbId) || String(i.henCode) === String(hen.id)) && 
+      (!i.queueDate || String(i.queueDate).startsWith(todayStr))
+    );
 
     if (qItem && qItem.status === "NO_EGG") {
       return {
@@ -1761,6 +1912,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let selectedHenDbId = null;
 
+  function getSelectedHen() {
+    return activeHens.find(h => String(h.dbId) === String(selectedHenDbId) || String(h.dbId) === String(currentHenDbId)) || null;
+  }
+
   function selectHen(hen) {
     if (!hen) return;
     selectedHenDbId = hen.dbId;
@@ -1791,11 +1946,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const todayStr = getTodayStr();
     const todayStatus = getHenTodayStatus(hen);
-    const todayRecord = eggRecords.find(r => r.henId === hen.dbId && r.recordDate === todayStr);
+    const todayRecord = eggRecords.find(r => 
+      (String(r.henId) === String(hen.dbId) || (r.henCode && String(r.henCode) === String(hen.id))) && 
+      (r.recordDate && String(r.recordDate).startsWith(todayStr))
+    );
     const hasLogged = !!todayRecord;
     const eggsCount = hasLogged ? (todayRecord.numberOfEggs || 0) : 0;
 
-    const henRecords = eggRecords.filter(r => r.henId === hen.dbId);
+    const henRecords = eggRecords.filter(r => String(r.henId) === String(hen.dbId) || (r.henCode && String(r.henCode) === String(hen.id)));
     const totalEggsLaid = henRecords.reduce((sum, r) => sum + (r.numberOfEggs || 0), 0);
     const damagedEggs = henRecords.reduce((sum, r) => sum + (r.damagedEggs || 0), 0);
     const notDamagedEggs = Math.max(0, totalEggsLaid - damagedEggs);
@@ -1863,12 +2021,12 @@ document.addEventListener("DOMContentLoaded", () => {
       if (btnNo) {
         btnNo.disabled = false;
         btnNo.style.cssText = "color: #D97706; border-color: #D97706; opacity: 1; cursor: pointer; height: 40px; font-weight: 700; padding: 0 20px;";
-        btnNo.onclick = () => openNoEggModal(qItem ? qItem.id : null, hen.id);
+        btnNo.onclick = () => openNoEggModal(qItem ? qItem.id : null, hen.id, hen.dbId);
       }
       if (btnReschedule) {
         btnReschedule.disabled = false;
         btnReschedule.style.cssText = "background: #2563EB; color: white; border-color: #2563EB; opacity: 1; cursor: pointer; height: 40px; font-weight: 700; padding: 0 20px;";
-        btnReschedule.onclick = () => openReminderModal(qItem ? qItem.id : null, hen.id);
+        btnReschedule.onclick = () => openReminderModal(qItem ? qItem.id : null, hen.id, hen.dbId);
       }
       if (btnRecordDrawer) {
         btnRecordDrawer.disabled = false;
@@ -1883,7 +2041,35 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("detail-stat-damaged").textContent = damagedEggs;
     document.getElementById("detail-stat-not-damaged").textContent = notDamagedEggs;
 
-    // Overview Tab
+    // Overview Tab - Complete Profile Fields
+    const henCodeEl = document.getElementById("overview-hen-code");
+    if (henCodeEl) henCodeEl.textContent = hen.id || "-";
+    const henNameEl = document.getElementById("overview-hen-name");
+    if (henNameEl) henNameEl.textContent = hen.name || "-";
+    const henBreedEl = document.getElementById("overview-hen-breed");
+    if (henBreedEl) henBreedEl.textContent = hen.breed || "-";
+    const henCategoryEl = document.getElementById("overview-hen-category");
+    if (henCategoryEl) henCategoryEl.textContent = `${hen.category || 'Layer'} • Female`;
+    const henHealthEl = document.getElementById("overview-hen-health");
+    if (henHealthEl) {
+      henHealthEl.textContent = (hen.health || "HEALTHY").toUpperCase();
+      henHealthEl.style.color = hen.health === "Sick" ? "#DC2626" : "#059669";
+    }
+
+    const roosterCodeEl = document.getElementById("overview-rooster-code");
+    if (roosterCodeEl) roosterCodeEl.textContent = hen.roosterCode || hen.pairedRooster || "None / N/A";
+
+    const totalEggsEl = document.getElementById("overview-total-eggs-laid");
+    if (totalEggsEl) totalEggsEl.textContent = totalEggsLaid;
+    const damagedEggsEl = document.getElementById("overview-damaged-eggs");
+    if (damagedEggsEl) damagedEggsEl.textContent = damagedEggs;
+    const undamagedEggsEl = document.getElementById("overview-undamaged-eggs");
+    if (undamagedEggsEl) undamagedEggsEl.textContent = notDamagedEggs;
+
+    const latestEggDate = henRecords.length > 0 ? henRecords.map(r => r.recordDate).filter(Boolean).sort().reverse()[0] : "N/A";
+    const lastColDateEl = document.getElementById("overview-last-collection-date");
+    if (lastColDateEl) lastColDateEl.textContent = latestEggDate || "N/A";
+
     document.getElementById("overview-start-date").textContent = hen.layingStartDate || "N/A";
     let daysStr = "N/A";
     if (hen.layingStartDate) {
@@ -1895,6 +2081,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const children = allChicksDetails.filter(c => c.motherId === hen.dbId);
     document.getElementById("overview-chicks-count").textContent = `${children.length} Chick${children.length === 1 ? '' : 's'}`;
+
+    // Hook up Stop Egg Laying button
+    const btnOpenStopLaying = document.getElementById("btn-open-stop-laying-modal");
+    if (btnOpenStopLaying) {
+      btnOpenStopLaying.onclick = () => openStopLayingModal(hen);
+    }
 
     // Collection Tab
     document.getElementById("col-status-text").textContent = currentStatus;
@@ -1934,6 +2126,70 @@ document.addEventListener("DOMContentLoaded", () => {
         remindersEl.innerHTML = `<span style="color: #64748B;">No active daytime reminders set for this hen.</span>`;
       }
     }
+
+    // Module 7: Ready to Hatch Banner Logic (Undamaged Eggs >= 8 threshold)
+    const readyToHatchBox = document.getElementById("detail-ready-to-hatch-box");
+    const readyEggCountEl = document.getElementById("ready-to-hatch-egg-count");
+    const btnReadyToHatch = document.getElementById("btn-detail-ready-to-hatch");
+    
+    const hasActiveHatch = incubatorBatches && incubatorBatches.some(b => b.status === "ACTIVE" && (String(b.sourceHenId) === String(hen.dbId) || String(b.sourceHenCode) === String(hen.id)));
+
+    if (readyToHatchBox) {
+      if (notDamagedEggs >= 8 && !hasActiveHatch) {
+        readyToHatchBox.style.display = "flex";
+        if (readyEggCountEl) readyEggCountEl.textContent = notDamagedEggs;
+        if (btnReadyToHatch) {
+          btnReadyToHatch.onclick = () => {
+            window.location.href = `hatching.html?startHenId=${hen.dbId}`;
+          };
+        }
+      } else {
+        readyToHatchBox.style.display = "none";
+      }
+    }
+
+    // Module 7: Populate Overview Hatching Card
+    const hatchActiveEl = document.getElementById("overview-hatch-active");
+    const btnViewHatch = document.getElementById("btn-overview-view-hatching");
+
+    if (btnViewHatch) {
+      btnViewHatch.onclick = () => {
+        window.location.href = `hatching.html?startHenId=${hen.dbId}`;
+      };
+    }
+
+    // Fetch eligible & active hatching info asynchronously
+    try {
+      window.Api.get(`hatching/eligible/${hen.dbId}`).then(res => {
+        const data = res?.data || res;
+        if (data) {
+          if (data.hasActiveHatchingBatch) {
+            if (hatchActiveEl) {
+              hatchActiveEl.textContent = "Yes (Active)";
+              hatchActiveEl.style.color = "#2563EB";
+            }
+            if (btnViewHatch) {
+              btnViewHatch.onclick = () => {
+                window.location.href = `hatching.html?batchId=${data.activeHatchingBatchId || ''}`;
+              };
+            }
+          } else {
+            if (hatchActiveEl) {
+              hatchActiveEl.textContent = "No";
+              hatchActiveEl.style.color = "#64748B";
+            }
+          }
+
+          if (data.eligibleEggsAvailable >= 8 && readyToHatchBox && !data.hasActiveHatchingBatch) {
+            readyToHatchBox.style.display = "flex";
+            if (readyEggCountEl) readyEggCountEl.textContent = data.eligibleEggsAvailable;
+          } else if (data.hasActiveHatchingBatch && readyToHatchBox) {
+            // Already hatching
+            readyToHatchBox.style.display = "none";
+          }
+        }
+      }).catch(() => {});
+    } catch(e) {}
 
     // Show panel
     panel.style.display = "block";
@@ -1977,6 +2233,162 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  // Stop Egg Laying Lifecycle Modal Management
+  let currentStopHen = null;
+
+  function openStopLayingModal(hen) {
+    if (!hen && selectedHenDbId) {
+      hen = activeHens.find(h => String(h.dbId) === String(selectedHenDbId));
+    }
+    if (!hen && activeHens.length > 0) {
+      hen = activeHens[0];
+    }
+    if (!hen) return;
+    currentStopHen = hen;
+
+    const modal = document.getElementById("stop-laying-modal");
+    const henIdEl = document.getElementById("stop-modal-hen-id");
+    const henNameEl = document.getElementById("stop-modal-hen-name");
+    const henBreedEl = document.getElementById("stop-modal-hen-breed");
+    const henStatusEl = document.getElementById("stop-modal-hen-status");
+    const totalEggsEl = document.getElementById("stop-modal-total-eggs");
+    const undamagedEggsEl = document.getElementById("stop-modal-undamaged-eggs");
+
+    const broodingWarning = document.getElementById("stop-modal-brooding-warning");
+    const hatchCodeSpan = document.getElementById("stop-modal-hatch-code");
+    const formBody = document.getElementById("stop-modal-form-body");
+    const inputConfirm = document.getElementById("input-stop-confirm");
+    const btnConfirm = document.getElementById("btn-confirm-stop-laying");
+
+    if (!modal) return;
+
+    const records = Array.isArray(eggRecords) ? eggRecords : [];
+    const henRecords = records.filter(r => String(r.henId) === String(hen.dbId) || (r.henCode && String(r.henCode) === String(hen.id)));
+    const totalEggsLaid = henRecords.reduce((sum, r) => sum + (r.numberOfEggs || 0), 0);
+    const damagedEggs = henRecords.reduce((sum, r) => sum + (r.damagedEggs || 0), 0);
+    const notDamagedEggs = Math.max(0, totalEggsLaid - damagedEggs);
+
+    if (henIdEl) henIdEl.textContent = hen.id || `CHK-${hen.dbId}`;
+    if (henNameEl) henNameEl.textContent = hen.name || "Unnamed";
+    if (henBreedEl) henBreedEl.textContent = hen.breed || "Country Chicken";
+    if (henStatusEl) henStatusEl.textContent = hen.status || "EGG LAYING ACTIVE";
+    if (totalEggsEl) totalEggsEl.textContent = totalEggsLaid;
+    if (undamagedEggsEl) undamagedEggsEl.textContent = notDamagedEggs;
+
+    if (inputConfirm) inputConfirm.value = "";
+    if (btnConfirm) {
+      btnConfirm.disabled = true;
+      btnConfirm.style.opacity = "0.45";
+      btnConfirm.style.cursor = "not-allowed";
+    }
+
+    const batches = Array.isArray(incubatorBatches) ? incubatorBatches : [];
+    // Check if hen has active hatching batch
+    const activeBatch = batches.find(b => 
+      b.status === "ACTIVE" && (
+        String(b.sourceHenId) === String(hen.dbId) || 
+        String(b.sourceHenCode) === String(hen.id) ||
+        String(b.broodyHenId) === String(hen.dbId) ||
+        (b.sourceHen && (String(b.sourceHen.id) === String(hen.dbId) || String(b.sourceHen.chickenCode) === String(hen.id)))
+      )
+    );
+
+    if (activeBatch) {
+      if (broodingWarning) {
+        broodingWarning.style.display = "block";
+        if (hatchCodeSpan) hatchCodeSpan.textContent = activeBatch.batchCode || `HB-NAT-${hen.id}`;
+      }
+      if (formBody) formBody.style.display = "none";
+      if (btnConfirm) btnConfirm.style.display = "none";
+    } else {
+      if (broodingWarning) broodingWarning.style.display = "none";
+      if (formBody) formBody.style.display = "block";
+      if (btnConfirm) btnConfirm.style.display = "inline-flex";
+    }
+
+    modal.style.display = "flex";
+  }
+
+  function closeStopLayingModal() {
+    const modal = document.getElementById("stop-laying-modal");
+    if (modal) modal.style.display = "none";
+    currentStopHen = null;
+  }
+
+  async function handleConfirmStopLaying() {
+    if (!currentStopHen) return;
+    const inputConfirm = document.getElementById("input-stop-confirm");
+    if (!inputConfirm || inputConfirm.value.trim() !== "STOP") {
+      showErrorToast("Please type STOP in capital letters to confirm.");
+      return;
+    }
+
+    const btnConfirm = document.getElementById("btn-confirm-stop-laying");
+    if (btnConfirm) {
+      btnConfirm.disabled = true;
+      btnConfirm.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Stopping...`;
+    }
+
+    try {
+      const henId = currentStopHen.dbId;
+      const res = await Api.post(`egg-collections/hen/${henId}/stop-laying`, { reason: "User requested stop egg laying" });
+      if (res && res.success !== false) {
+        showSuccessToast("Egg laying stopped successfully for this hen.");
+        closeStopLayingModal();
+        closeSelectedHenDetailPanel();
+        await initDatabase();
+      } else {
+        showErrorToast(res?.message || "Failed to stop egg laying. Please check active batches.");
+      }
+    } catch (err) {
+      console.error("Error stopping egg laying:", err);
+      showErrorToast(err?.message || "Failed to stop egg laying. Please check backend connection.");
+    } finally {
+      if (btnConfirm) {
+        btnConfirm.disabled = false;
+        btnConfirm.innerHTML = `<i class="fa-solid fa-ban"></i> Confirm Stop Egg Laying`;
+      }
+    }
+  }
+
+  // Setup Stop Laying Event Listeners
+  const inputStopConfirm = document.getElementById("input-stop-confirm");
+  const btnConfirmStop = document.getElementById("btn-confirm-stop-laying");
+  const btnCancelStop = document.getElementById("btn-cancel-stop-modal");
+
+  if (inputStopConfirm && btnConfirmStop) {
+    inputStopConfirm.addEventListener("input", () => {
+      if (inputStopConfirm.value.trim() === "STOP") {
+        btnConfirmStop.disabled = false;
+        btnConfirmStop.style.opacity = "1";
+        btnConfirmStop.style.cursor = "pointer";
+      } else {
+        btnConfirmStop.disabled = true;
+        btnConfirmStop.style.opacity = "0.45";
+        btnConfirmStop.style.cursor = "not-allowed";
+      }
+    });
+
+    btnConfirmStop.addEventListener("click", handleConfirmStopLaying);
+  }
+
+  if (btnCancelStop) {
+    btnCancelStop.addEventListener("click", closeStopLayingModal);
+  }
+
+  // Delegated click listener as a reliable fallback
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("#btn-open-stop-laying-modal");
+    if (btn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const currentHen = activeHens.find(h => String(h.dbId) === String(selectedHenDbId)) || activeHens[0];
+      if (currentHen) {
+        openStopLayingModal(currentHen);
+      }
+    }
+  });
+
   function renderHens() {
     if (!grid) return;
 
@@ -1984,7 +2396,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const matchesSearch = b.id.toLowerCase().includes(searchQuery) || b.name.toLowerCase().includes(searchQuery) || b.breed.toLowerCase().includes(searchQuery);
       let matchesFilter = true;
       const todayStr = getTodayStr();
-      const hasRecordToday = eggRecords.some(r => r.henId === b.dbId && r.recordDate === todayStr);
+      const hasRecordToday = eggRecords.some(r => 
+        (String(r.henId) === String(b.dbId) || (r.henCode && String(r.henCode) === String(b.id))) && 
+        (r.recordDate && String(r.recordDate).startsWith(todayStr))
+      );
 
       if (activeFilter === "recorded") matchesFilter = hasRecordToday;
       else if (activeFilter === "pending") matchesFilter = !hasRecordToday;
@@ -2031,11 +2446,14 @@ document.addEventListener("DOMContentLoaded", () => {
       let healthVal = hen.health === "Healthy" ? "healthy" : "treatment";
       
       const todayStatus = getHenTodayStatus(hen);
-      const todayRecord = eggRecords.find(r => r.henId === hen.dbId && r.recordDate === todayStr);
+      const todayRecord = eggRecords.find(r => 
+        (String(r.henId) === String(hen.dbId) || (r.henCode && String(r.henCode) === String(hen.id))) && 
+        (r.recordDate && String(r.recordDate).startsWith(todayStr))
+      );
       const hasLogged = !!todayRecord;
       const eggsCount = hasLogged ? (todayRecord.numberOfEggs || 0) : 0;
 
-      const henRecords = eggRecords.filter(r => r.henId === hen.dbId);
+      const henRecords = eggRecords.filter(r => String(r.henId) === String(hen.dbId) || (r.henCode && String(r.henCode) === String(hen.id)));
       const totalEggsLaid = henRecords.reduce((sum, r) => sum + (r.numberOfEggs || 0), 0);
       const damagedEggs = henRecords.reduce((sum, r) => sum + (r.damagedEggs || 0), 0);
       const notDamagedEggs = Math.max(0, totalEggsLaid - damagedEggs);
@@ -2059,7 +2477,7 @@ document.addEventListener("DOMContentLoaded", () => {
           </div>
           <div style="font-size: 0.78rem; color: #64748B; margin-top: 4px; display: flex; justify-content: space-between;">
             <span>Breed: <strong>${hen.breed}</strong></span>
-            <span>Age: <strong>${hen.ageText}</strong></span>
+            <span>Rooster: <strong>${hen.roosterCode || hen.pairedRooster || 'N/A'}</strong></span>
           </div>
           
           <div class="flock-card-status-badges" style="margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap;">
@@ -2101,12 +2519,45 @@ document.addEventListener("DOMContentLoaded", () => {
               <i class="fa-solid fa-clock"></i> STILL NOT NOW
             </button>
           </div>
+
+          <!-- Natural Hatching Recommendation or Progress Status -->
+          ${(notDamagedEggs >= 8 && (!incubatorBatches || !incubatorBatches.some(b => b.status === "ACTIVE" && (String(b.sourceHenId) === String(hen.dbId) || String(b.sourceHenCode) === String(hen.id))))) ? `
+          <div class="natural-hatch-recommend-card" data-hen-db-id="${hen.dbId}" style="margin-top: 12px; padding: 12px 14px; background: linear-gradient(135deg, #FAF5FF, #F3E8FF); border: 1.5px solid #C084FC; border-radius: 12px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 3px 10px rgba(168,85,247,0.08);">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="font-size: 0.72rem; font-weight: 800; color: #7E22CE; text-transform: uppercase; letter-spacing: 0.4px; display: flex; align-items: center; gap: 5px;">
+                <i class="fa-solid fa-feather"></i> NATURAL HATCHING
+              </span>
+              <span style="background: #7E22CE; color: #FFFFFF; font-size: 0.7rem; font-weight: 800; padding: 2px 8px; border-radius: 12px;">
+                ${notDamagedEggs} undamaged eggs
+              </span>
+            </div>
+            <div style="font-size: 0.88rem; font-weight: 800; color: #581C87;">
+              Natural Hatching Recommended
+            </div>
+            <button type="button" class="btn btn-start-natural-hatch" data-hen-db-id="${hen.dbId}" style="width: 100%; padding: 9px 12px; font-size: 0.82rem; font-weight: 800; background: linear-gradient(135deg, #7C3AED, #6D28D9); color: white; border: none; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 3px 8px rgba(124, 58, 237, 0.28); transition: all 0.2s ease; white-space: nowrap;">
+              <i class="fa-solid fa-feather"></i> START NATURAL HATCHING <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+          ` : `
+          <div style="margin-top: 10px; padding: 8px 12px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; font-size: 0.76rem; color: #64748B; display: flex; align-items: center; justify-content: space-between;">
+            <span><i class="fa-solid fa-egg" style="color: #94A3B8; margin-right: 4px;"></i> <strong>${notDamagedEggs}</strong> undamaged egg${notDamagedEggs === 1 ? '' : 's'}</span>
+            <span style="color: #475569; font-weight: 600;">Need ${Math.max(1, 8 - notDamagedEggs)} more for natural hatching</span>
+          </div>
+          `}
         </div>
       `;
 
       card.addEventListener("click", () => {
         selectHen(hen);
       });
+
+      const hatchBtn = card.querySelector(".btn-start-natural-hatch");
+      if (hatchBtn) {
+        hatchBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          window.location.href = `hatching.html?startHenId=${hen.dbId}`;
+        });
+      }
 
       const btnYes = card.querySelector(".btn-queue-yes");
       if (btnYes) {
@@ -2122,7 +2573,7 @@ document.addEventListener("DOMContentLoaded", () => {
         btnNo.addEventListener("click", (e) => {
           e.stopPropagation();
           selectHen(hen);
-          if (!todayStatus.isFinal) openNoEggModal(qItem ? qItem.id : null, hen.id);
+          if (!todayStatus.isFinal) openNoEggModal(qItem ? qItem.id : null, hen.id, hen.dbId);
         });
       }
 
@@ -2131,7 +2582,7 @@ document.addEventListener("DOMContentLoaded", () => {
         btnReschedule.addEventListener("click", (e) => {
           e.stopPropagation();
           selectHen(hen);
-          if (!todayStatus.isFinal) openReminderModal(qItem ? qItem.id : null, hen.id);
+          if (!todayStatus.isFinal) openReminderModal(qItem ? qItem.id : null, hen.id, hen.dbId);
         });
       }
 
@@ -2152,10 +2603,25 @@ document.addEventListener("DOMContentLoaded", () => {
     const profileView = document.getElementById("drawer-hen-profile-view");
     const selectView = document.getElementById("drawer-hen-select-view");
 
+    if (selectHen) {
+      selectHen.innerHTML = '<option value="" disabled hidden>Choose an active laying hen</option>';
+      activeHens.forEach(h => {
+        const opt = document.createElement("option");
+        opt.value = h.dbId;
+        opt.textContent = `${h.id} - ${h.name}`;
+        if (hen && String(h.dbId) === String(hen.dbId)) {
+          opt.selected = true;
+        }
+        selectHen.appendChild(opt);
+      });
+    }
+
     if (hen) {
       if (profileView) profileView.style.display = "flex";
       if (selectView) selectView.style.display = "none";
 
+      currentHenDbId = hen.dbId;
+      if (selectHen) selectHen.value = hen.dbId;
       document.getElementById("rec-hen-id").value = hen.dbId;
       document.getElementById("rec-hen-id-display").value = hen.id;
       document.getElementById("drawer-hen-name").textContent = hen.name;
@@ -2167,14 +2633,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (profileView) profileView.style.display = "none";
       if (selectView) selectView.style.display = "flex";
 
-      selectHen.innerHTML = '<option value="" disabled selected hidden>Choose an active laying hen</option>';
-      activeHens.forEach(h => {
-        const opt = document.createElement("option");
-        opt.value = h.dbId;
-        opt.textContent = `${h.id} - ${h.name}`;
-        selectHen.appendChild(opt);
-      });
-
+      if (selectHen) selectHen.value = "";
       document.getElementById("rec-hen-id").value = "";
       document.getElementById("rec-hen-id-display").value = "";
       document.getElementById("drawer-hen-name").textContent = "Select a Hen";
@@ -2188,10 +2647,14 @@ document.addEventListener("DOMContentLoaded", () => {
         confirmBtn.style.opacity = "1";
         confirmBtn.style.pointerEvents = "auto";
       }
+    }
 
+    if (selectHen) {
       selectHen.onchange = (e) => {
+        if (selectView && selectView.style.display === "none") return;
         const selectedHen = activeHens.find(h => String(h.dbId) === String(e.target.value));
         if (selectedHen) {
+          currentHenDbId = selectedHen.dbId;
           document.getElementById("rec-hen-id").value = selectedHen.dbId;
           document.getElementById("rec-hen-id-display").value = selectedHen.id;
           if (profileView) profileView.style.display = "flex";
@@ -2237,7 +2700,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const todayStr = getTodayStr();
 
     // Retrieve today's existing record for this specific hen
-    const todayRecord = eggRecords.find(r => r.henId === currentHenDbId && r.recordDate === todayStr);
+    const todayRecord = eggRecords.find(r => String(r.henId) === String(currentHenDbId) && (r.recordDate && String(r.recordDate).startsWith(todayStr)));
     const existingDamagedCount = todayRecord ? (todayRecord.damagedEggs || 0) : 0;
 
     if (isDamaged) {
@@ -2376,7 +2839,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("drawer-title").innerHTML = `<i class="fa-solid fa-egg" style="color: var(--primary-green); margin-right: 4px;"></i> Record Daily Eggs`;
     delete document.getElementById("form-egg-recorder").dataset.existingRecordId;
 
-    const todayRecord = eggRecords.find(r => r.henId === henDbId && r.recordDate === todayStr);
+    const todayRecord = eggRecords.find(r => String(r.henId) === String(henDbId) && (r.recordDate && String(r.recordDate).startsWith(todayStr)));
     if (todayRecord) {
       if (warningEl) {
         warningEl.style.display = "flex";
@@ -2442,22 +2905,46 @@ document.addEventListener("DOMContentLoaded", () => {
       e.stopPropagation();
     }
     const confirmBtn = document.getElementById("btn-drawer-save");
-    let henDbId = document.getElementById("rec-hen-id").value;
-    const displayId = document.getElementById("rec-hen-id-display").value;
+    const displayId = document.getElementById("rec-hen-id-display")?.value;
+    let henDbId = document.getElementById("rec-hen-id")?.value;
 
-    if (!henDbId || henDbId === "undefined" || isNaN(parseInt(henDbId, 10))) {
-      const found = activeHens.find(h => String(h.id) === String(displayId) || String(h.dbId) === String(displayId) || String(h.code) === String(displayId));
-      if (found) henDbId = found.dbId;
+    let foundHen = null;
+    if (displayId) {
+      foundHen = activeHens.find(h => String(h.id) === String(displayId) || String(h.code) === String(displayId));
+    }
+    if (!foundHen && henDbId) {
+      foundHen = activeHens.find(h => String(h.dbId) === String(henDbId));
+    }
+    if (!foundHen && currentHenDbId) {
+      foundHen = activeHens.find(h => String(h.dbId) === String(currentHenDbId));
     }
 
-    if (!henDbId || isNaN(parseInt(henDbId, 10))) {
-      alert("Please select a valid active hen before saving.");
+    let henCode = displayId;
+    if (foundHen) {
+      henDbId = foundHen.dbId;
+      henCode = foundHen.id;
+    }
+
+    let numericHenId = parseInt(henDbId, 10);
+    if ((isNaN(numericHenId) || !numericHenId) && foundHen && foundHen.dbId) {
+      numericHenId = parseInt(foundHen.dbId, 10);
+    }
+
+    if (!numericHenId || isNaN(numericHenId)) {
+      showErrorToast("Please select a valid active hen before saving.");
       return;
     }
 
     let recDate = document.getElementById("rec-date").value;
-    if (!recDate) {
+    if (!recDate || recDate.length < 10) {
       recDate = getTodayStr();
+    } else if (recDate.includes("/")) {
+      const parts = recDate.split("/");
+      if (parts.length === 3 && parts[2].length === 4) {
+        recDate = `${parts[2]}-${parts[0].padStart(2, '0')}-${parts[1].padStart(2, '0')}`;
+      } else {
+        recDate = getTodayStr();
+      }
     }
 
     const damagedRadio = document.querySelector('input[name="rec-condition"][value="DAMAGED"]');
@@ -2467,34 +2954,33 @@ document.addEventListener("DOMContentLoaded", () => {
     const notesVal = document.getElementById("rec-notes").value.trim();
 
     if (isNaN(countVal) || countVal < 1) {
-      alert("Total eggs collected must be 1 or more.");
+      showErrorToast("Total eggs collected must be 1 or more.");
       return;
     }
 
     if (isDamagedSelected && (countVal <= 0)) {
-      alert("Total eggs collected must be greater than 0 to report damaged eggs.");
+      showErrorToast("Total eggs collected must be greater than 0 to report damaged eggs.");
       return;
     }
 
     if (isDamagedSelected && (isNaN(damagedVal) || damagedVal <= 0)) {
-      alert("Please enter a valid damaged egg count (at least 1).");
+      showErrorToast("Please enter a valid damaged egg count (at least 1).");
       return;
     }
 
     if (isDamagedSelected && damagedVal > countVal) {
-      alert(`Damaged eggs (${damagedVal}) cannot be greater than total eggs collected (${countVal}).`);
+      showErrorToast(`Damaged eggs (${damagedVal}) cannot be greater than total eggs collected (${countVal}).`);
       return;
     }
 
     const recordPayload = {
-      henId: parseInt(henDbId, 10),
+      henId: numericHenId,
       recordDate: recDate,
       numberOfEggs: countVal,
       damagedEggs: damagedVal,
       remarks: notesVal || "Daily egg collection"
     };
 
-    // Immediate UX loading feedback
     if (confirmBtn) {
       confirmBtn.disabled = true;
       confirmBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Saving...`;
@@ -2502,12 +2988,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
     try {
       await Api.post('egg-records', recordPayload);
-      if (window.showSuccessToast) showSuccessToast("✓ Today's egg record saved & synchronized successfully.");
+      const codeLabel = henCode ? henCode : ("ID " + henDbId);
+      if (window.showSuccessToast) showSuccessToast(`Egg collection recorded successfully for ${codeLabel}.`);
       await initDatabase();
       closeDrawer();
     } catch (error) {
-      console.error("Failed to save egg record:", error);
-      alert("Unable to save today's egg record: " + (error.message || "Failed to reach backend server."));
+      console.error("Failed to save egg record directly, retrying queue confirm endpoint:", error);
+      try {
+        await Api.post(`egg-queue/${numericHenId}/confirm`, {
+          healthyEggs: Math.max(0, countVal - damagedVal),
+          brokenEggs: 0,
+          damagedEggs: damagedVal,
+          remarks: notesVal || "Daily egg collection"
+        });
+        const codeLabel = henCode ? henCode : ("ID " + henDbId);
+        if (window.showSuccessToast) showSuccessToast(`Egg collection recorded successfully for ${codeLabel}.`);
+        await initDatabase();
+        closeDrawer();
+        return;
+      } catch (err2) {
+        console.error("Both egg record endpoints failed:", err2);
+      }
+      showErrorToast("Unable to record today's egg collection. Please try again.");
     } finally {
       if (confirmBtn) {
         confirmBtn.disabled = false;
@@ -2522,9 +3024,17 @@ document.addEventListener("DOMContentLoaded", () => {
     eggForm.addEventListener("submit", handleEggRecordSave);
   }
   const saveBtn = document.getElementById("btn-drawer-save");
+  if (saveBtn) {
+    saveBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      handleEggRecordSave(e);
+    });
+  }
   let queueDataItems = [];
   let activeRescheduleQueueId = null;
+  let activeRescheduleHenCode = null;
   let activeNoEggQueueId = null;
+  let activeNoEggHenCode = null;
   let reminderDueItem = null;
 
   function isPast06PMIst() {
@@ -2545,20 +3055,53 @@ document.addEventListener("DOMContentLoaded", () => {
     const lblRescheduled = document.getElementById("lbl-queue-rescheduled");
     const lblEscalated = document.getElementById("lbl-queue-escalated");
 
-    if (!queueSection || !queueGrid) return;
+    if (!queueSection) return;
+
+    let completed = 0, pending = 0, rescheduled = 0, escalated = 0;
 
     try {
       const res = await Api.get("egg-queue/today").catch(() => null);
       if (res && res.success && res.data) {
         const qSummary = res.data;
-        queueDataItems = qSummary.items || [];
+        const rawItems = qSummary.items || [];
+        const seenKeys = new Set();
+        queueDataItems = rawItems.filter(i => {
+          const key = `${i.chickenId || i.henCode}_${i.queueDate || getTodayStr()}`;
+          if (seenKeys.has(key)) return false;
+          seenKeys.add(key);
+          return true;
+        });
+        completed = qSummary.completedCount || 0;
+        pending = qSummary.pendingCount || 0;
+        rescheduled = qSummary.rescheduledCount || 0;
+        escalated = qSummary.escalatedCount || 0;
+      }
+    } catch (e) {
+      console.warn("Error fetching queue summary:", e);
+    }
 
-        if (lblCompleted) lblCompleted.textContent = `Completed: ${qSummary.completedCount || 0}`;
-        if (lblPending) lblPending.textContent = `Pending: ${qSummary.pendingCount || 0}`;
-        if (lblRescheduled) lblRescheduled.textContent = `Rescheduled: ${qSummary.rescheduledCount || 0}`;
-        if (lblEscalated) lblEscalated.textContent = `Escalated: ${qSummary.escalatedCount || 0}`;
+    // Dynamic count calculation from items/hens if summary counts are zero or unpopulated
+    if (queueDataItems.length > 0) {
+      completed = queueDataItems.filter(i => i.status === "COMPLETED" || i.status === "NO_EGG").length;
+      pending = queueDataItems.filter(i => i.status === "PENDING" || !i.status).length;
+      rescheduled = queueDataItems.filter(i => i.status === "RESCHEDULED").length;
+      escalated = queueDataItems.filter(i => i.status === "ESCALATED").length;
+    } else if (activeHens.length > 0) {
+      activeHens.forEach(h => {
+        const st = getHenTodayStatus(h);
+        if (st.status === "COMPLETED" || st.status === "NO_EGG") completed++;
+        else if (st.status === "ESCALATED") escalated++;
+        else if (st.status === "RESCHEDULED") rescheduled++;
+        else pending++;
+      });
+    }
 
-        const pendingItems = queueDataItems.filter(i => i.status !== "COMPLETED" && i.status !== "NO_EGG");
+    if (lblCompleted) lblCompleted.textContent = `Completed: ${completed}`;
+    if (lblPending) lblPending.textContent = `Pending: ${pending}`;
+    if (lblRescheduled) lblRescheduled.textContent = `Rescheduled: ${rescheduled}`;
+    if (lblEscalated) lblEscalated.textContent = `Escalated: ${escalated}`;
+
+    const pendingItems = queueDataItems.filter(i => i.status !== "COMPLETED" && i.status !== "NO_EGG");
 
         if (pendingItems.length === 0) {
           queueGrid.style.display = "none";
@@ -2615,89 +3158,217 @@ document.addEventListener("DOMContentLoaded", () => {
           queueGrid.querySelectorAll(".btn-queue-no").forEach(btn => {
             btn.addEventListener("click", () => {
               const qId = btn.getAttribute("data-q-id");
+              const henId = btn.getAttribute("data-chicken-id");
               const henCode = btn.getAttribute("data-hen-code");
-              openNoEggModal(qId, henCode);
+              openNoEggModal(qId, henCode, henId);
             });
           });
 
           queueGrid.querySelectorAll(".btn-queue-reschedule").forEach(btn => {
             btn.addEventListener("click", () => {
               const qId = btn.getAttribute("data-q-id");
+              const henId = btn.getAttribute("data-chicken-id");
               const henCode = btn.getAttribute("data-hen-code");
-              openReminderModal(qId, henCode);
+              openReminderModal(qId, henCode, henId);
             });
           });
         }
-      }
-    } catch (e) {
-      console.error("Failed to load egg queue workspace:", e);
-    }
   }
 
-  function openReminderModal(qId, henCode) {
-    activeRescheduleQueueId = qId;
+  function openReminderModal(qId, henCode, henDbId) {
+    let targetHen = activeHens.find(h => 
+      (henCode && String(h.id) === String(henCode)) || 
+      (henDbId && String(h.dbId) === String(henDbId)) ||
+      (qId && String(h.dbId) === String(qId))
+    );
+    if (!targetHen) targetHen = getSelectedHen();
+
+    const code = targetHen ? targetHen.id : (henCode || qId);
+    activeRescheduleHenCode = code;
+    activeRescheduleQueueId = code;
+
     const modal = document.getElementById("modal-reminder-picker");
     const label = document.getElementById("reminder-hen-label");
-    if (label) label.textContent = henCode ? `Hen ${henCode}` : "Hen";
-    if (modal) modal.style.display = "flex";
+    if (label) label.textContent = code ? `Hen ${code}` : "Hen";
+    if (modal) {
+      modal.classList.add("open");
+      modal.style.display = "flex";
+      modal.style.opacity = "1";
+      modal.style.visibility = "visible";
+      modal.style.pointerEvents = "auto";
+      modal.style.zIndex = "25000";
+    }
   }
+  window.openReminderModal = openReminderModal;
 
   function closeReminderModal() {
     const modal = document.getElementById("modal-reminder-picker");
-    if (modal) modal.style.display = "none";
+    if (modal) {
+      modal.classList.remove("open");
+      modal.style.display = "none";
+      modal.style.pointerEvents = "none";
+    }
     activeRescheduleQueueId = null;
+    activeRescheduleHenCode = null;
   }
+  window.closeReminderModal = closeReminderModal;
 
-  document.getElementById("btn-cancel-reminder")?.addEventListener("click", closeReminderModal);
-  document.getElementById("btn-confirm-reminder")?.addEventListener("click", async () => {
-    if (!activeRescheduleQueueId) return;
+  async function submitReminderModal() {
+    let targetCode = activeRescheduleHenCode || activeRescheduleQueueId;
+    if (!targetCode) {
+      const selHen = getSelectedHen();
+      if (selHen) targetCode = selHen.id;
+    }
+    if (!targetCode) {
+      const label = document.getElementById("reminder-hen-label");
+      if (label && label.textContent) {
+        const textCode = label.textContent.replace(/^Hen\s+/i, "").trim();
+        const found = activeHens.find(h => String(h.id) === String(textCode) || String(h.dbId) === String(textCode) || String(h.code) === String(textCode));
+        if (found) targetCode = found.id;
+        else if (textCode) targetCode = textCode;
+      }
+    }
+
+    if (!targetCode) {
+      showErrorToast("No active hen selected for scheduling reminder.");
+      return;
+    }
     const selectedRadio = document.querySelector('input[name="reminder-duration"]:checked');
     const mins = selectedRadio ? parseInt(selectedRadio.value, 10) : 30;
 
+    const confirmBtn = document.getElementById("btn-confirm-reminder");
+    if (confirmBtn) {
+      confirmBtn.disabled = true;
+      confirmBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Setting...`;
+    }
+
     try {
-      await Api.post(`egg-queue/${activeRescheduleQueueId}/reschedule`, { durationMinutes: mins });
-      if (window.showSuccessToast) showSuccessToast(`✓ Reminder scheduled for ${mins < 60 ? mins + ' minutes' : (mins/60) + ' hour(s)'} later.`);
+      await Api.post(`egg-queue/${targetCode}/reschedule`, { durationMinutes: mins });
+      if (window.showSuccessToast) showSuccessToast(`Reminder scheduled for Hen ${targetCode}.`);
       closeReminderModal();
       await initDatabase();
     } catch (err) {
-      console.error("Reschedule failed:", err);
-      alert("Failed to set reminder: " + (err.message || err));
+      console.error("Egg queue reschedule failed, retrying notification endpoint:", err);
+      try {
+        await Api.post(`egg-notifications/${targetCode}/reschedule`, { durationMinutes: mins });
+        if (window.showSuccessToast) showSuccessToast(`Reminder scheduled for Hen ${targetCode}.`);
+        closeReminderModal();
+        await initDatabase();
+        return;
+      } catch (err2) {
+        console.error("Both reschedule endpoints failed:", err2);
+      }
+      showErrorToast("Unable to schedule reminder. Please try again.");
+    } finally {
+      if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.innerHTML = `Set Reminder`;
+      }
     }
-  });
+  }
+  window.submitReminderModal = submitReminderModal;
 
-  function openNoEggModal(qId, henCode) {
-    activeNoEggQueueId = qId;
+  document.getElementById("btn-cancel-reminder")?.addEventListener("click", closeReminderModal);
+  document.getElementById("btn-confirm-reminder")?.addEventListener("click", submitReminderModal);
+
+  function openNoEggModal(qId, henCode, henDbId) {
+    let targetHen = activeHens.find(h => 
+      (henCode && String(h.id) === String(henCode)) || 
+      (henDbId && String(h.dbId) === String(henDbId)) ||
+      (qId && String(h.dbId) === String(qId))
+    );
+    if (!targetHen) targetHen = getSelectedHen();
+
+    const code = targetHen ? targetHen.id : (henCode || qId);
+    activeNoEggHenCode = code;
+    activeNoEggQueueId = code;
+
     const modal = document.getElementById("modal-no-egg-picker");
     const label = document.getElementById("no-egg-hen-label");
-    if (label) label.textContent = henCode ? `Hen ${henCode}` : "Hen";
-    if (modal) modal.style.display = "flex";
+    if (label) label.textContent = code ? `Hen ${code}` : "Hen";
+    if (modal) {
+      modal.classList.add("open");
+      modal.style.display = "flex";
+      modal.style.opacity = "1";
+      modal.style.visibility = "visible";
+      modal.style.pointerEvents = "auto";
+      modal.style.zIndex = "25000";
+    }
   }
+  window.openNoEggModal = openNoEggModal;
 
   function closeNoEggModal() {
     const modal = document.getElementById("modal-no-egg-picker");
-    if (modal) modal.style.display = "none";
+    if (modal) {
+      modal.classList.remove("open");
+      modal.style.display = "none";
+      modal.style.pointerEvents = "none";
+    }
     activeNoEggQueueId = null;
+    activeNoEggHenCode = null;
   }
+  window.closeNoEggModal = closeNoEggModal;
 
-  document.getElementById("btn-cancel-no-egg")?.addEventListener("click", closeNoEggModal);
-  document.getElementById("btn-confirm-no-egg")?.addEventListener("click", async () => {
-    if (!activeNoEggQueueId) return;
+  async function submitNoEggModal() {
+    let targetCode = activeNoEggHenCode || activeNoEggQueueId;
+    if (!targetCode) {
+      const selHen = getSelectedHen();
+      if (selHen) targetCode = selHen.id;
+    }
+    if (!targetCode) {
+      const label = document.getElementById("no-egg-hen-label");
+      if (label && label.textContent) {
+        const textCode = label.textContent.replace(/^Hen\s+/i, "").trim();
+        const found = activeHens.find(h => String(h.id) === String(textCode) || String(h.dbId) === String(textCode) || String(h.code) === String(textCode));
+        if (found) targetCode = found.id;
+        else if (textCode) targetCode = textCode;
+      }
+    }
+
+    if (!targetCode) {
+      showErrorToast("No active hen selected for recording no-egg result.");
+      return;
+    }
     const reasonSelect = document.getElementById("no-egg-reason-select");
     const notesInput = document.getElementById("no-egg-notes");
 
     const reason = reasonSelect ? reasonSelect.value : "No Egg Today";
     const notes = notesInput ? notesInput.value.trim() : "";
 
+    const confirmBtn = document.getElementById("btn-confirm-no-egg");
+    if (confirmBtn) {
+      confirmBtn.disabled = true;
+      confirmBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Saving...`;
+    }
+
     try {
-      await Api.post(`egg-queue/${activeNoEggQueueId}/no-egg`, { reason: reason, remarks: notes });
-      if (window.showSuccessToast) showSuccessToast(`✓ Recorded No Egg (${reason}).`);
+      await Api.post(`egg-queue/${targetCode}/no-egg`, { reason: reason, remarks: notes });
+      if (window.showSuccessToast) showSuccessToast(`Today's egg result recorded as NO EGG for Hen ${targetCode}.`);
       closeNoEggModal();
       await initDatabase();
     } catch (err) {
-      console.error("Failed to record no-egg reason:", err);
-      alert("Failed to save reason: " + (err.message || err));
+      console.error("Egg queue no-egg failed, retrying notification endpoint:", err);
+      try {
+        await Api.post(`egg-notifications/${targetCode}/no-egg`, { reason: reason, remarks: notes });
+        if (window.showSuccessToast) showSuccessToast(`Today's egg result recorded as NO EGG for Hen ${targetCode}.`);
+        closeNoEggModal();
+        await initDatabase();
+        return;
+      } catch (err2) {
+        console.error("Both no-egg endpoints failed:", err2);
+      }
+      showErrorToast("Unable to record today's egg collection. Please try again.");
+    } finally {
+      if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.innerHTML = `Save Result`;
+      }
     }
-  });
+  }
+  window.submitNoEggModal = submitNoEggModal;
+
+  document.getElementById("btn-cancel-no-egg")?.addEventListener("click", closeNoEggModal);
+  document.getElementById("btn-confirm-no-egg")?.addEventListener("click", submitNoEggModal);
 
   async function checkScheduledRemindersDue() {
     if (isPast06PMIst()) return;
@@ -2708,14 +3379,25 @@ document.addEventListener("DOMContentLoaded", () => {
         const nowMs = new Date().getTime();
         const todayStr = getTodayStr();
 
-        const dueItem = res.data.items.find(item => {
+        const seenKeys = new Set();
+        const uniqueItems = res.data.items.filter(i => {
+          const key = `${i.chickenId || i.henCode}_${i.queueDate || todayStr}`;
+          if (seenKeys.has(key)) return false;
+          seenKeys.add(key);
+          return true;
+        });
+
+        const dueItem = uniqueItems.find(item => {
           if (item.status !== "RESCHEDULED" || !item.rescheduledUntil) return false;
           const untilMs = new Date(item.rescheduledUntil).getTime();
           if (nowMs < untilMs) return false;
 
-          // Check if hen already has a completed egg_record today (Requirement 9)
-          const alreadyRecorded = eggRecords.some(r => r.henId === item.chickenId && r.recordDate === todayStr);
-          return !alreadyRecorded;
+          const alreadyRecorded = eggRecords.some(r => (String(r.henId) === String(item.chickenId) || (r.henCode && String(r.henCode) === String(item.henCode))) && (r.recordDate && String(r.recordDate).startsWith(todayStr)));
+          if (alreadyRecorded) return false;
+
+          if (item.status === "COMPLETED" || item.status === "NO_EGG") return false;
+
+          return true;
         });
 
         if (dueItem && (!reminderDueItem || reminderDueItem.id !== dueItem.id)) {
@@ -2815,7 +3497,9 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
         <div class="flock-card-glow" style="background: radial-gradient(circle at top right, rgba(76, 175, 80, 0.1), transparent 60%);"></div>
       `;
-      card.querySelector(".btn-manage-batch").addEventListener("click", () => openBatchDrawer(hen, false));
+      card.querySelector(".btn-manage-batch").addEventListener("click", () => {
+        window.location.href = `hatching.html?startHenId=${hen.dbId}`;
+      });
       batchesGrid.appendChild(card);
     });
 
@@ -2865,9 +3549,13 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
         <div class="flock-card-glow" style="background: radial-gradient(circle at top right, rgba(76, 175, 80, 0.1), transparent 60%);"></div>
       `;
-      card.querySelector(".btn-manage-batch").addEventListener("click", () => openBatchDrawer(batch, true));
+      card.querySelector(".btn-manage-batch").addEventListener("click", () => {
+        window.location.href = `hatching.html?startHenId=${batch.sourceHenId || ''}`;
+      });
       if (isReadyHatch) {
-        card.querySelector(".btn-start-brooding").addEventListener("click", () => openBroodingDrawer(batch));
+        card.querySelector(".btn-start-brooding").addEventListener("click", () => {
+          window.location.href = `hatching.html?startHenId=${batch.sourceHenId || ''}`;
+        });
       }
       batchesGrid.appendChild(card);
     });
@@ -2981,7 +3669,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("bm-total-eggs").textContent = totalEggs;
 
     const historyList = document.getElementById("bm-egg-history-list");
-    const sorted = eggRecords.filter(r => r.henId === hen.dbId).sort((a,b) => new Date(b.recordDate) - new Date(a.recordDate));
+    const sorted = eggRecords.filter(r => String(r.henId) === String(hen.dbId) || (r.henCode && String(r.henCode) === String(hen.id))).sort((a,b) => new Date(b.recordDate) - new Date(a.recordDate));
     if (sorted.length === 0) {
       historyList.innerHTML = `<span style="font-style: italic; color: #94A3B8;">No records logged yet.</span>`;
     } else {
@@ -4123,11 +4811,10 @@ function triggerPrintView() {
     </div>
   </div>
 </div>
-</script>
 
   <!-- Modal: Reminder Duration Picker (STILL NOT NOW) -->
-  <div id="modal-reminder-picker" class="custom-modal-overlay" style="display: none; z-index: 10000; position: fixed; inset: 0; background: rgba(15,23,42,0.6); backdrop-filter: blur(4px); align-items: center; justify-content: center;">
-    <div class="custom-modal-card" style="width: 440px; border-radius: 16px; padding: 24px; background: white; box-shadow: 0 20px 40px rgba(0,0,0,0.15);">
+  <div id="modal-reminder-picker" class="custom-modal-overlay" style="display: none; z-index: 25000; position: fixed; inset: 0; background: rgba(15,23,42,0.6); backdrop-filter: blur(4px); align-items: center; justify-content: center;">
+    <div class="custom-modal-card" style="width: 440px; border-radius: 16px; padding: 24px; background: white; box-shadow: 0 20px 40px rgba(0,0,0,0.15); pointer-events: auto; transform: scale(1);">
       <h3 style="margin-top: 0; font-size: 1.15rem; font-weight: 700; color: #0F172A; display: flex; align-items: center; gap: 8px;">
         <i class="fa-solid fa-clock" style="color: #2563EB;"></i> Remind me later
       </h3>
@@ -4161,15 +4848,15 @@ function triggerPrintView() {
       </div>
 
       <div style="display: flex; justify-content: flex-end; gap: 10px;">
-        <button type="button" class="btn btn-outline" id="btn-cancel-reminder" style="height: 38px;">Cancel</button>
-        <button type="button" class="btn btn-primary" id="btn-confirm-reminder" style="height: 38px; background: #2563EB; border-color: #2563EB;">Set Reminder</button>
+        <button type="button" class="btn btn-outline" id="btn-cancel-reminder" onclick="closeReminderModal()" style="height: 38px;">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-confirm-reminder" onclick="submitReminderModal()" style="height: 38px; background: #2563EB; border-color: #2563EB;">Set Reminder</button>
       </div>
     </div>
   </div>
 
   <!-- Modal: Record No Egg Reason (NO) -->
-  <div id="modal-no-egg-picker" class="custom-modal-overlay" style="display: none; z-index: 10000; position: fixed; inset: 0; background: rgba(15,23,42,0.6); backdrop-filter: blur(4px); align-items: center; justify-content: center;">
-    <div class="custom-modal-card" style="width: 440px; border-radius: 16px; padding: 24px; background: white; box-shadow: 0 20px 40px rgba(0,0,0,0.15);">
+  <div id="modal-no-egg-picker" class="custom-modal-overlay" style="display: none; z-index: 25000; position: fixed; inset: 0; background: rgba(15,23,42,0.6); backdrop-filter: blur(4px); align-items: center; justify-content: center;">
+    <div class="custom-modal-card" style="width: 440px; border-radius: 16px; padding: 24px; background: white; box-shadow: 0 20px 40px rgba(0,0,0,0.15); pointer-events: auto; transform: scale(1);">
       <h3 style="margin-top: 0; font-size: 1.15rem; font-weight: 700; color: #0F172A; display: flex; align-items: center; gap: 8px;">
         <i class="fa-solid fa-circle-xmark" style="color: #D97706;"></i> Record No Egg Today
       </h3>
@@ -4193,8 +4880,8 @@ function triggerPrintView() {
       </div>
 
       <div style="display: flex; justify-content: flex-end; gap: 10px;">
-        <button type="button" class="btn btn-outline" id="btn-cancel-no-egg" style="height: 38px;">Cancel</button>
-        <button type="button" class="btn btn-primary" id="btn-confirm-no-egg" style="height: 38px; background: #D97706; border-color: #D97706;">Save Reason</button>
+        <button type="button" class="btn btn-outline" id="btn-cancel-no-egg" onclick="closeNoEggModal()" style="height: 38px;">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-confirm-no-egg" onclick="submitNoEggModal()" style="height: 38px; background: #D97706; border-color: #D97706;">Save Reason</button>
       </div>
     </div>
   </div>
@@ -4218,6 +4905,78 @@ function triggerPrintView() {
         </button>
         <button type="button" class="btn btn-cancel" id="btn-reminder-due-reschedule" style="height: 40px; font-weight: 600;">
           <i class="fa-solid fa-clock"></i> Remind Me Later
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Stop Egg Laying Confirmation (Requires exact STOP typed) -->
+  <div id="stop-laying-modal" class="custom-modal-overlay" style="display: none; z-index: 30000; position: fixed; inset: 0; background: rgba(15,23,42,0.65); backdrop-filter: blur(6px); align-items: center; justify-content: center;">
+    <div class="custom-modal-card" style="width: 520px; max-width: 92%; border-radius: 20px; padding: 28px; background: white; border: 1.5px solid #FECDD3; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);">
+      <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 16px;">
+        <div style="width: 48px; height: 48px; border-radius: 14px; background: #FEE2E2; color: #DC2626; display: flex; align-items: center; justify-content: center; font-size: 1.4rem;">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div>
+          <h3 style="margin: 0; font-size: 1.25rem; font-weight: 800; color: #991B1B;">Stop Egg Laying?</h3>
+          <span style="font-size: 0.82rem; font-weight: 600; color: #64748B;">Confirmation Required</span>
+        </div>
+      </div>
+
+      <!-- Active Brooding Warning (if applicable) -->
+      <div id="stop-modal-brooding-warning" style="display: none; background: #FEF2F2; border: 1.5px solid #FCA5A5; border-radius: 12px; padding: 14px; margin-bottom: 18px; font-size: 0.84rem; color: #991B1B; line-height: 1.4;">
+        <i class="fa-solid fa-circle-exclamation" style="margin-right: 6px;"></i>
+        <strong>Action Prevented:</strong> This hen is currently brooding eggs (<span id="stop-modal-hatch-code" style="font-weight: 800; font-family: monospace;">HB-NAT-01</span>). Complete or stop the natural hatching lifecycle before stopping egg laying.
+      </div>
+
+      <!-- Main Confirmation Body -->
+      <div id="stop-modal-form-body">
+        <div style="background: #FFF1F2; border: 1px solid #FFE4E6; border-radius: 12px; padding: 14px 16px; font-size: 0.84rem; color: #9F1239; line-height: 1.5; margin-bottom: 18px;">
+          This will stop the hen's active egg-laying cycle and remove her from the active daily egg collection queue. All previously recorded egg and lifecycle history will be preserved.
+        </div>
+
+        <!-- Hen Profile Information Box -->
+        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 14px 16px; margin-bottom: 18px; font-size: 0.84rem;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div>
+              <span style="color: #64748B; font-size: 0.76rem; display: block; font-weight: 700; text-transform: uppercase;">Hen ID</span>
+              <strong id="stop-modal-hen-id" style="color: #0F172A; font-size: 0.9rem;">-</strong>
+            </div>
+            <div>
+              <span style="color: #64748B; font-size: 0.76rem; display: block; font-weight: 700; text-transform: uppercase;">Hen Name</span>
+              <strong id="stop-modal-hen-name" style="color: #0F172A; font-size: 0.9rem;">-</strong>
+            </div>
+            <div>
+              <span style="color: #64748B; font-size: 0.76rem; display: block; font-weight: 700; text-transform: uppercase;">Breed</span>
+              <strong id="stop-modal-hen-breed" style="color: #0F172A; font-size: 0.9rem;">-</strong>
+            </div>
+            <div>
+              <span style="color: #64748B; font-size: 0.76rem; display: block; font-weight: 700; text-transform: uppercase;">Status</span>
+              <span id="stop-modal-hen-status" style="background: #DCFCE7; color: #166534; font-weight: 800; font-size: 0.72rem; padding: 2px 8px; border-radius: 6px; display: inline-block;">EGG LAYING ACTIVE</span>
+            </div>
+            <div>
+              <span style="color: #64748B; font-size: 0.76rem; display: block; font-weight: 700; text-transform: uppercase;">Total Eggs Laid</span>
+              <strong id="stop-modal-total-eggs" style="color: #0F172A; font-size: 0.9rem;">0</strong>
+            </div>
+            <div>
+              <span style="color: #64748B; font-size: 0.76rem; display: block; font-weight: 700; text-transform: uppercase;">Undamaged Eggs</span>
+              <strong id="stop-modal-undamaged-eggs" style="color: #16A34A; font-size: 0.9rem;">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <label for="input-stop-confirm" style="display: block; font-weight: 700; font-size: 0.86rem; color: #334155; margin-bottom: 6px;">
+          To confirm, please type <span style="font-family: monospace; font-weight: 900; color: #DC2626; background: #FEE2E2; padding: 2px 6px; border-radius: 4px;">STOP</span> below:
+        </label>
+        <input type="text" id="input-stop-confirm" placeholder="Type STOP to confirm" autocomplete="off" style="width: 100%; padding: 12px 14px; border: 2px solid #CBD5E1; border-radius: 10px; font-size: 1rem; font-weight: 800; color: #0F172A; outline: none; margin-bottom: 20px; box-sizing: border-box;">
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 12px;">
+        <button type="button" id="btn-cancel-stop-modal" class="btn" style="background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; padding: 10px 18px; border-radius: 10px; font-weight: 700; font-size: 0.88rem; cursor: pointer;">
+          Cancel
+        </button>
+        <button type="button" id="btn-confirm-stop-laying" class="btn" disabled style="background: #DC2626; color: white; border: none; padding: 10px 20px; border-radius: 10px; font-weight: 800; font-size: 0.88rem; cursor: not-allowed; opacity: 0.45; transition: all 0.2s ease;">
+          <i class="fa-solid fa-ban"></i> Confirm Stop Egg Laying
         </button>
       </div>
     </div>

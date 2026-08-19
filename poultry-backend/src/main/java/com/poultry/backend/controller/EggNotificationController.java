@@ -60,12 +60,17 @@ public class EggNotificationController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Confirm YES egg laying response", description = "Confirms healthy/broken/damaged egg collection for a hen and updates counts & timeline.")
     public ResponseEntity<ApiResponse<EggNotificationDTOs.EggNotificationResponse>> confirmEggCollection(
-            @PathVariable Long id,
+            @PathVariable String id,
             @Valid @RequestBody EggNotificationDTOs.ConfirmEggCollectionRequest request,
             Authentication authentication) {
         String currentUser = authentication != null ? authentication.getName() : "User";
-        log.info("REST request YES response for notification ID: {} by user: {}", id, currentUser);
-        EggNotificationDTOs.EggNotificationResponse response = eggNotificationService.confirmEggCollection(id, request, currentUser);
+        log.info("REST request YES response for notification ID / Hen: {} by user: {}", id, currentUser);
+        EggNotificationDTOs.EggNotificationResponse response;
+        if (id != null && id.matches("\\d+")) {
+            response = eggNotificationService.confirmEggCollection(Long.parseLong(id), request, currentUser);
+        } else {
+            response = eggNotificationService.confirmEggCollectionByIdentifier(id, request, currentUser);
+        }
         return ResponseEntity.ok(ApiResponse.success(response, "Egg collection confirmed successfully"));
     }
 
@@ -73,12 +78,17 @@ public class EggNotificationController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Record NO egg response with reason", description = "Stores reason (No Egg Today, Brooding, Sick, Stress, Low Feed Intake, Other) for no egg laid.")
     public ResponseEntity<ApiResponse<EggNotificationDTOs.EggNotificationResponse>> recordNoEgg(
-            @PathVariable Long id,
+            @PathVariable String id,
             @Valid @RequestBody EggNotificationDTOs.NoEggReasonRequest request,
             Authentication authentication) {
         String currentUser = authentication != null ? authentication.getName() : "User";
-        log.info("REST request NO response for notification ID: {} by user: {}", id, currentUser);
-        EggNotificationDTOs.EggNotificationResponse response = eggNotificationService.recordNoEgg(id, request, currentUser);
+        log.info("REST request NO response for notification ID / Hen: {} by user: {}", id, currentUser);
+        EggNotificationDTOs.EggNotificationResponse response;
+        if (id != null && id.matches("\\d+")) {
+            response = eggNotificationService.recordNoEgg(Long.parseLong(id), request, currentUser);
+        } else {
+            response = eggNotificationService.recordNoEggByIdentifier(id, request, currentUser);
+        }
         return ResponseEntity.ok(ApiResponse.success(response, "No-egg response recorded successfully"));
     }
 
@@ -86,12 +96,17 @@ public class EggNotificationController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Reschedule STILL NOT NOW notification", description = "Reschedules reminder for selected duration (30m, 1h, 2h, 3h, 4h, 5h).")
     public ResponseEntity<ApiResponse<EggNotificationDTOs.EggNotificationResponse>> rescheduleNotification(
-            @PathVariable Long id,
+            @PathVariable String id,
             @Valid @RequestBody EggNotificationDTOs.RescheduleNotificationRequest request,
             Authentication authentication) {
         String currentUser = authentication != null ? authentication.getName() : "User";
-        log.info("REST request STILL NOT NOW reschedule for notification ID: {} by user: {}", id, currentUser);
-        EggNotificationDTOs.EggNotificationResponse response = eggNotificationService.rescheduleNotification(id, request, currentUser);
+        log.info("REST request STILL NOT NOW reschedule for notification ID / Hen: {} by user: {}", id, currentUser);
+        EggNotificationDTOs.EggNotificationResponse response;
+        if (id != null && id.matches("\\d+")) {
+            response = eggNotificationService.rescheduleNotification(Long.parseLong(id), request, currentUser);
+        } else {
+            response = eggNotificationService.rescheduleNotificationByIdentifier(id, request, currentUser);
+        }
         return ResponseEntity.ok(ApiResponse.success(response, "Notification rescheduled successfully"));
     }
 

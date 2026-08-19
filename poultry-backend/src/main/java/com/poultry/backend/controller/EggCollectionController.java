@@ -18,11 +18,18 @@ import java.util.List;
 
 @Slf4j
 @RestController
-@RequestMapping("/api/v1/egg-collections")
+@RequestMapping({"/api/v1/egg-collections", "/api/v1/egg-collection", "/egg-collections", "/egg-collection"})
 @RequiredArgsConstructor
 public class EggCollectionController {
 
     private final EggCollectionService eggCollectionService;
+
+    @GetMapping("/eligible-hens")
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'WORKER', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<List<EligibleHenResponse>>> getEligibleLayingHens() {
+        List<EligibleHenResponse> hens = eggCollectionService.getEligibleLayingHens();
+        return ResponseEntity.ok(ApiResponse.success(hens, "Eligible laying hens retrieved successfully."));
+    }
 
     @GetMapping("/stats")
     @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'WORKER', 'SUPER_ADMIN')")
@@ -125,5 +132,18 @@ public class EggCollectionController {
     ) {
         int count = eggCollectionService.sendEggsToHatching(request);
         return ResponseEntity.ok(ApiResponse.success(count, count + " eggs successfully transferred to Hatching Module."));
+    }
+
+    @PostMapping({"/hen/{henId}/stop-laying", "/stop-laying/{henId}"})
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'WORKER', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<EggCollectionResponse>> stopEggLaying(
+            @PathVariable Long henId,
+            @RequestBody(required = false) StopEggLayingRequest request,
+            java.security.Principal principal
+    ) {
+        String username = principal != null ? principal.getName() : "User";
+        log.info("REST request to stop egg laying for hen ID: {} by user: {}", henId, username);
+        EggCollectionResponse response = eggCollectionService.stopEggLaying(henId, request, username);
+        return ResponseEntity.ok(ApiResponse.success(response, "Egg laying stopped successfully for hen."));
     }
 }

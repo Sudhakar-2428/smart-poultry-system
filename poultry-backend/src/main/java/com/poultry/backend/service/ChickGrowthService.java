@@ -35,4 +35,9 @@ public interface ChickGrowthService {
     ChickenResponse updateChickenGender(Long id, GenderUpdateRequest request);
 
     ChickenResponse completeAdultTransition(Long id, AdultTransitionRequest request);
+
+    // Module 8: Chick Growth & Traditional Brooding Overview
+    ChickGrowthDTOs.ChickGrowthOverviewResponse getChickGrowthOverview();
+
+    ChickGrowthDTOs.MotherHenGroupDTO getChicksForMotherHen(Long motherId);
 }

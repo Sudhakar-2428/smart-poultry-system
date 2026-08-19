@@ -71,11 +71,11 @@ class PurchaseBatchControllerTest {
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.data.batchCode", is("PB01")))
                 .andExpect(jsonPath("$.data.totalChickensCount", is(3)))
-                .andExpect(jsonPath("$.data.registeredChickens[0].chickenCode", is("PB01-001")))
-                .andExpect(jsonPath("$.data.registeredChickens[1].chickenCode", is("PB01-002")))
-                .andExpect(jsonPath("$.data.registeredChickens[2].chickenCode", is("PB01-003")));
+                .andExpect(jsonPath("$.data.registeredChickens[0].chickenCode", matchesRegex("^\\d{4}-\\d{2}-001$")))
+                .andExpect(jsonPath("$.data.registeredChickens[1].chickenCode", matchesRegex("^\\d{4}-\\d{2}-002$")))
+                .andExpect(jsonPath("$.data.registeredChickens[2].chickenCode", matchesRegex("^\\d{4}-\\d{2}-003$")));
 
-        // Verify second batch resets sequence to 001 under PB02
+        // Verify second batch increments sequence safely under monthly sequence
         PurchaseBatchDTOs.CreatePurchaseBatchRequest req2 = PurchaseBatchDTOs.CreatePurchaseBatchRequest.builder()
                 .supplierName("Royal Hatchery")
                 .supplierContact("+91 91234 56789")
@@ -94,8 +94,8 @@ class PurchaseBatchControllerTest {
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.data.batchCode", is("PB02")))
                 .andExpect(jsonPath("$.data.totalChickensCount", is(2)))
-                .andExpect(jsonPath("$.data.registeredChickens[0].chickenCode", is("PB02-001")))
-                .andExpect(jsonPath("$.data.registeredChickens[1].chickenCode", is("PB02-002")));
+                .andExpect(jsonPath("$.data.registeredChickens[0].chickenCode", matchesRegex("^\\d{4}-\\d{2}-004$")))
+                .andExpect(jsonPath("$.data.registeredChickens[1].chickenCode", matchesRegex("^\\d{4}-\\d{2}-005$")));
     }
 
     @Test

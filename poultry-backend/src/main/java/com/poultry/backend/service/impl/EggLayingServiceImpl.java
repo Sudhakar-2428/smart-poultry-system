@@ -32,6 +32,7 @@ public class EggLayingServiceImpl implements EggLayingService {
     private final BreedingPairRepository breedingPairRepository;
     private final EggCollectionRepository eggCollectionRepository;
     private final EggCollectionService eggCollectionService;
+    private final com.poultry.backend.service.EggCollectionQueueService eggCollectionQueueService;
     private final ChickenTimelineRepository chickenTimelineRepository;
     private final NotificationRepository notificationRepository;
 
@@ -174,9 +175,10 @@ public class EggLayingServiceImpl implements EggLayingService {
             collectionResponse = eggCollectionService.createEggCollectionFromPairing(pair);
         }
 
-        // Mark egg laying started timestamp on pair
-        if (pair.getEggLayingStartedAt() == null) {
+        // Mark egg laying started timestamp and status on pair
+        if (pair.getEggLayingStartedAt() == null || pair.getStatus() != PairStatus.TRANSFERRED) {
             pair.setEggLayingStartedAt(LocalDateTime.now());
+            pair.setStatus(PairStatus.TRANSFERRED);
             breedingPairRepository.save(pair);
 
             // Record Timeline event
@@ -188,6 +190,15 @@ public class EggLayingServiceImpl implements EggLayingService {
             createNotification("Egg Collection Started",
                     "Egg collection initiated for Hen " + female.getChickenCode() + " (Pairing " + pair.getPairCode() + ").",
                     NotificationType.BREEDING, Severity.INFO, pair.getId());
+
+            // Immediately sync hen to today's Egg Collection Queue & Notifications
+            if (female.getId() != null) {
+                try {
+                    eggCollectionQueueService.syncHenToTodayQueue(female.getId());
+                } catch (Exception e) {
+                    log.warn("Non-critical error syncing hen ID {} to today's queue: {}", female.getId(), e.getMessage());
+                }
+            }
         }
 
         return collectionResponse;

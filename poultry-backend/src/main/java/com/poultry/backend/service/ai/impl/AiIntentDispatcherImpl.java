@@ -50,15 +50,21 @@ public class AiIntentDispatcherImpl implements AiIntentDispatcher {
         if (chickenCode != null) {
             hen = chickenRepository.findByChickenCode(chickenCode).orElse(null);
             if (hen == null) {
-                // Try case-insensitive search
+                // Try case-insensitive search or suffix/numeric lookup
+                final String targetCode = chickenCode.trim();
                 hen = chickenRepository.findAll().stream()
-                        .filter(c -> c.getChickenCode() != null && c.getChickenCode().equalsIgnoreCase(chickenCode))
+                        .filter(c -> c.getChickenCode() != null && (
+                                c.getChickenCode().equalsIgnoreCase(targetCode) ||
+                                c.getChickenCode().endsWith("-" + targetCode) ||
+                                com.poultry.backend.service.impl.ChickRegistrationServiceImpl.extractMotherHenId(c).equals(targetCode) ||
+                                (c.getId() != null && String.valueOf(c.getId()).equals(targetCode))
+                        ))
                         .findFirst()
                         .orElse(null);
             }
         }
 
-        data.put("chickenCode", chickenCode);
+        data.put("chickenCode", hen != null ? hen.getChickenCode() : chickenCode);
         data.put("chickenFound", hen != null);
 
         if (hen != null) {
@@ -68,10 +74,54 @@ public class AiIntentDispatcherImpl implements AiIntentDispatcher {
             data.put("breed", hen.getBreed() != null ? hen.getBreed().name() : "N/A");
             data.put("gender", hen.getGender() != null ? hen.getGender().name() : "FEMALE");
             data.put("category", hen.getCategory() != null ? hen.getCategory().name() : "LAYER");
+            data.put("origin", hen.getOrigin() != null ? hen.getOrigin().name() : "FARM_BORN");
             data.put("status", hen.getStatus() != null ? hen.getStatus().name() : "ACTIVE");
             data.put("healthStatus", hen.getHealthStatus() != null ? hen.getHealthStatus().name() : "HEALTHY");
             data.put("weight", hen.getWeight());
             relatedLinks.add("/flock.html?id=" + targetHenId);
+
+            // Mother hen offspring queries
+            List<Chicken> biologicalChicks = chickenRepository.findByMotherId(targetHenId);
+            List<Chicken> activeWithMother = biologicalChicks.stream()
+                    .filter(c -> c.getCategory() == ChickenCategory.CHICK)
+                    .filter(c -> "WITH_MOTHER".equalsIgnoreCase(c.getChickStatus()) || c.getChickStatus() == null)
+                    .filter(c -> c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD)
+                    .toList();
+
+            data.put("motherHenTotalChicks", biologicalChicks.size());
+            data.put("motherHenChicksCount", activeWithMother.size());
+            data.put("motherHenChickCodes", activeWithMother.stream().map(Chicken::getChickenCode).toList());
+
+            // Chick lifecycle details if the queried bird is a chick
+            Chicken mother = hen.getMotherId() != null ? chickenRepository.findById(hen.getMotherId()).orElse(null) : null;
+            Chicken foster = hen.getCurrentFosterHenId() != null ? chickenRepository.findById(hen.getCurrentFosterHenId()).orElse(null) : null;
+
+            long chickAgeDays = hen.getDateOfBirth() != null ? java.time.temporal.ChronoUnit.DAYS.between(hen.getDateOfBirth(), today) : 0;
+            data.put("chickAgeDays", chickAgeDays);
+            data.put("motherCode", mother != null ? mother.getChickenCode() : "N/A");
+            data.put("motherName", mother != null ? mother.getName() : "Unknown");
+            data.put("motherOrigin", mother != null && mother.getOrigin() != null ? mother.getOrigin().name() : "N/A");
+            data.put("fosterCode", foster != null ? foster.getChickenCode() : null);
+            data.put("fosterName", foster != null ? foster.getName() : null);
+            data.put("chickStatus", hen.getChickStatus() != null ? hen.getChickStatus() : "WITH_MOTHER");
+            data.put("genderStatus", hen.getGenderStatus() != null ? hen.getGenderStatus() : (hen.getGender() != Gender.UNKNOWN ? "IDENTIFIED" : "PENDING"));
+            data.put("isSeparated", "SEPARATED".equalsIgnoreCase(hen.getChickStatus()) || hen.getSeparationDate() != null);
+            data.put("separationDate", hen.getSeparationDate() != null ? hen.getSeparationDate().toString() : null);
+            data.put("transferDate", hen.getTransferDate() != null ? hen.getTransferDate().toString() : null);
+            data.put("transferReason", hen.getTransferReason());
+            data.put("isReadyForSeparation", chickAgeDays >= 35 && ("WITH_MOTHER".equalsIgnoreCase(hen.getChickStatus()) || hen.getChickStatus() == null));
+
+            String locationDesc;
+            if (foster != null) {
+                locationDesc = "Transferred to Foster Hen " + foster.getChickenCode();
+            } else if ("SEPARATED".equalsIgnoreCase(hen.getChickStatus()) || hen.getSeparationDate() != null) {
+                locationDesc = "Separated from mother (In Growing Flock)";
+            } else if (mother != null) {
+                locationDesc = "Under Biological Mother " + mother.getChickenCode();
+            } else {
+                locationDesc = "In Brooder / Flock";
+            }
+            data.put("currentLocation", locationDesc);
 
             // Egg production stats for hen
             List<EggRecord> henRecords = eggRecordRepository.findAll().stream()
@@ -114,8 +164,27 @@ public class AiIntentDispatcherImpl implements AiIntentDispatcher {
         }
 
         // Global Analytics Data
+        List<Chicken> allChickensList = chickenRepository.findAll();
         List<EggRecord> allRecords = eggRecordRepository.findAll();
         List<EggRecord> todayAllRecords = allRecords.stream().filter(r -> today.equals(r.getRecordDate())).toList();
+
+        long purchasedBirdsCount = allChickensList.stream()
+                .filter(c -> c.getOrigin() == ChickenOrigin.PURCHASED && c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD)
+                .count();
+        long pendingGenderCount = allChickensList.stream()
+                .filter(c -> ("PENDING".equalsIgnoreCase(c.getGenderStatus()) || c.getGender() == Gender.UNKNOWN) && c.getCategory() == ChickenCategory.CHICK && c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD)
+                .count();
+        long readyForSeparationCount = allChickensList.stream()
+                .filter(c -> c.getCategory() == ChickenCategory.CHICK && ("WITH_MOTHER".equalsIgnoreCase(c.getChickStatus()) || c.getChickStatus() == null) && c.getDateOfBirth() != null && java.time.temporal.ChronoUnit.DAYS.between(c.getDateOfBirth(), today) >= 35 && c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD)
+                .count();
+        long chicksWithHenTotalCount = allChickensList.stream()
+                .filter(c -> c.getCategory() == ChickenCategory.CHICK && ("WITH_MOTHER".equalsIgnoreCase(c.getChickStatus()) || c.getChickStatus() == null) && c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD)
+                .count();
+
+        data.put("purchasedBirdsCount", purchasedBirdsCount);
+        data.put("pendingGenderCount", pendingGenderCount);
+        data.put("readyForSeparationCount", readyForSeparationCount);
+        data.put("chicksWithHenTotalCount", chicksWithHenTotalCount);
 
         int farmTodayTotal = todayAllRecords.stream().mapToInt(r -> r.getNumberOfEggs() != null ? r.getNumberOfEggs() : 0).sum();
         int farmTodayDamaged = todayAllRecords.stream().mapToInt(r -> r.getDamagedEggs() != null ? r.getDamagedEggs() : 0).sum();

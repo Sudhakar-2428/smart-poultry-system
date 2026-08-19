@@ -38,6 +38,10 @@ public class IncubatorResponse {
     private String nestLocation;
 
     private Integer totalEggs;
+    private Integer chicksBornCount;
+    private Integer remainingEggs;
+    private String henSittingStatus;
+
     private Integer currentDay;
     private Double progressPercentage;
 
@@ -45,10 +49,29 @@ public class IncubatorResponse {
     private LocalDate expectedHatchDate;
     private LocalDate actualHatchDate;
     private IncubatorStatus status;
+
+    private LocalDateTime henLeftAt;
+    private LocalDate henLeftDate;
+    private String henLeftRecordedBy;
+
+    private LocalDate completedDate;
+    private LocalDateTime completedTime;
+    private String completionReason;
+    private String completedBy;
+
     private Double temperature;
     private Double humidity;
     private String notes;
     private Long remainingIncubationDays;
+
+    private Integer totalEggsCollected;
+    private Integer damagedEggs;
+    private Integer notDamagedEggs;
+    private Integer eligibleEggs;
+    private Integer eggsKeptForHatching;
+    private Integer remainingEggsSnapshot;
+    private String startedBy;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

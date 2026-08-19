@@ -6,8 +6,10 @@ import com.poultry.backend.dto.ChickenSummaryResponse;
 import com.poultry.backend.entity.Breed;
 import com.poultry.backend.entity.Chicken;
 import com.poultry.backend.entity.ChickenCategory;
+import com.poultry.backend.entity.ChickenOrigin;
 import com.poultry.backend.entity.ChickenStatus;
 import com.poultry.backend.entity.Gender;
+import com.poultry.backend.entity.HealthStatus;
 import com.poultry.backend.exception.DuplicateRecordException;
 import com.poultry.backend.exception.NotFoundException;
 import com.poultry.backend.exception.ValidationException;
@@ -27,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -58,6 +61,9 @@ public class ChickenServiceImpl implements ChickenService {
         }
     }
 
+    private static final java.time.ZoneId IST_ZONE = java.time.ZoneId.of("Asia/Kolkata");
+    private final Object purchasedBirdLock = new Object();
+
     @Override
     @Transactional(readOnly = true)
     public String generateNextChickenCode() {
@@ -72,16 +78,67 @@ public class ChickenServiceImpl implements ChickenService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public String generateNextPurchasedBirdCode(LocalDate purchaseDate) {
+        synchronized (purchasedBirdLock) {
+            LocalDate date = purchaseDate != null ? purchaseDate : LocalDate.now(IST_ZONE);
+            int year = date.getYear();
+            int month = date.getMonthValue();
+            String prefix = String.format("%04d-%02d-", year, month);
+
+            List<Chicken> matching = chickenRepository.findByChickenCodeStartingWith(prefix);
+
+            int maxSeq = 0;
+            for (Chicken c : matching) {
+                String code = c.getChickenCode();
+                if (code != null && code.startsWith(prefix)) {
+                    String seqPart = code.substring(prefix.length());
+                    try {
+                        int seq = Integer.parseInt(seqPart);
+                        if (seq > maxSeq) {
+                            maxSeq = seq;
+                        }
+                    } catch (NumberFormatException ignored) {}
+                }
+            }
+
+            int nextSeq = maxSeq + 1;
+            String candidateCode = String.format("%s%03d", prefix, nextSeq);
+            while (chickenRepository.existsByChickenCode(candidateCode)) {
+                nextSeq++;
+                candidateCode = String.format("%s%03d", prefix, nextSeq);
+            }
+            return candidateCode;
+        }
+    }
+
+    @Override
     @Transactional
     @CacheEvict(value = {"chickens", "reports"}, allEntries = true)
     public ChickenResponse createChicken(ChickenRequest request) {
         log.info("Processing instruction to register new chicken. Code: {}", request.getChickenCode());
 
-        // 1. Auto-generate Chicken Code if blank/null
-        if (request.getChickenCode() == null || request.getChickenCode().isBlank()) {
-            request.setChickenCode(generateNextChickenCode());
-        } else if (chickenRepository.existsByChickenCode(request.getChickenCode().trim())) {
-            throw new DuplicateRecordException("Chicken code '" + request.getChickenCode() + "' is already registered.");
+        // 1. Auto-generate Chicken Code if blank/null or auto-format for purchased bird
+        if (request.getOrigin() == ChickenOrigin.PURCHASED) {
+            if (request.getChickenCode() == null || request.getChickenCode().isBlank() ||
+                request.getChickenCode().startsWith("CHK-") || request.getChickenCode().startsWith("C0")) {
+                request.setChickenCode(generateNextPurchasedBirdCode(request.getPurchaseDate()));
+            } else if (chickenRepository.existsByChickenCode(request.getChickenCode().trim())) {
+                throw new DuplicateRecordException("Chicken code '" + request.getChickenCode() + "' is already registered.");
+            }
+        } else {
+            if (request.getChickenCode() == null || request.getChickenCode().isBlank()) {
+                request.setChickenCode(generateNextChickenCode());
+            } else if (chickenRepository.existsByChickenCode(request.getChickenCode().trim())) {
+                throw new DuplicateRecordException("Chicken code '" + request.getChickenCode() + "' is already registered.");
+            }
+        }
+
+        if (request.getStatus() == null) {
+            request.setStatus(ChickenStatus.ACTIVE);
+        }
+        if (request.getHealthStatus() == null) {
+            request.setHealthStatus(HealthStatus.HEALTHY);
         }
 
         // Validate unique Wing Tag Number
@@ -127,8 +184,13 @@ public class ChickenServiceImpl implements ChickenService {
         Chicken chicken = chickenMapper.toEntity(request);
         Chicken savedChicken = chickenRepository.save(chicken);
 
-        recordTimelineEvent(savedChicken, "REGISTRATION", "Chicken Registered",
-                "Registered chicken " + savedChicken.getChickenCode() + " (" + savedChicken.getBreed() + ", " + savedChicken.getCategory() + ")");
+        if (savedChicken.getOrigin() == ChickenOrigin.PURCHASED) {
+            recordTimelineEvent(savedChicken, "PURCHASED_BIRD_REGISTERED", "Purchased Bird Registered",
+                    "Registered purchased " + savedChicken.getCategory() + " (" + savedChicken.getChickenCode() + ") with purchase date " + savedChicken.getPurchaseDate());
+        } else {
+            recordTimelineEvent(savedChicken, "REGISTRATION", "Chicken Registered",
+                    "Registered chicken " + savedChicken.getChickenCode() + " (" + savedChicken.getBreed() + ", " + savedChicken.getCategory() + ")");
+        }
 
         log.info("AUDIT: Chicken registration processed. Code: {}, Breed: {}, Category: {}, Status: {}",
                 savedChicken.getChickenCode(), savedChicken.getBreed(), savedChicken.getCategory(), savedChicken.getStatus());
@@ -361,6 +423,13 @@ public class ChickenServiceImpl implements ChickenService {
         ChickenStatus oldStatus = chicken.getStatus();
         chicken.setStatus(request.getStatus());
 
+        if (request.getStatus() == ChickenStatus.SOLD && chicken.getSaleDate() == null) {
+            chicken.setSaleDate(LocalDate.now(ZoneId.of("Asia/Kolkata")));
+        }
+        if ((request.getStatus() == ChickenStatus.DEAD || request.getHealthStatus() == com.poultry.backend.entity.HealthStatus.DECEASED) && chicken.getDeathDate() == null) {
+            chicken.setDeathDate(LocalDate.now(ZoneId.of("Asia/Kolkata")));
+        }
+
         if (request.getHealthStatus() != null) {
             chicken.setHealthStatus(request.getHealthStatus());
         }
@@ -414,41 +483,147 @@ public class ChickenServiceImpl implements ChickenService {
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(value = "chickens", key = "'stats'")
     public com.poultry.backend.dto.ChickenDashboardStatsResponse getDashboardStats() {
         log.info("Computing dashboard statistics metrics for chicken flock registry");
 
         try {
-            long total = chickenRepository.count();
-            long sick = chickenRepository.countByHealthStatus(com.poultry.backend.entity.HealthStatus.SICK)
-                    + chickenRepository.countByHealthStatus(com.poultry.backend.entity.HealthStatus.UNDER_TREATMENT)
-                    + chickenRepository.countByHealthStatus(com.poultry.backend.entity.HealthStatus.OBSERVATION);
-            long sold = chickenRepository.countByStatus(ChickenStatus.SOLD);
-            long dead = chickenRepository.countByStatus(ChickenStatus.DEAD)
-                    + chickenRepository.countByHealthStatus(com.poultry.backend.entity.HealthStatus.DECEASED);
-            long healthy = chickenRepository.countByHealthStatus(com.poultry.backend.entity.HealthStatus.HEALTHY);
-            if (healthy == 0 && total > (sick + sold + dead)) {
-                healthy = Math.max(0, total - sick - sold - dead);
-            }
-            long hens = chickenRepository.countByGender(Gender.FEMALE);
-            long roosters = chickenRepository.countByGender(Gender.MALE);
-            long country = chickenRepository.countByCategory(ChickenCategory.COUNTRY_CHICKEN);
-            long broilers = chickenRepository.countByCategory(ChickenCategory.BROILER);
-            long layers = chickenRepository.countByCategory(ChickenCategory.LAYER);
-            long recentlyRegistered = chickenRepository.countByCreatedAtAfter(java.time.LocalDateTime.now().minusDays(30));
+            List<Chicken> allBirds = chickenRepository.findAll();
+            LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+            LocalDate startOfMonth = today.withDayOfMonth(1);
+            LocalDate endOfMonth = today.withDayOfMonth(today.lengthOfMonth());
+
+            long chicksWithHen = allBirds.stream()
+                    .filter(c -> c.getCategory() == ChickenCategory.CHICK)
+                    .filter(c -> "WITH_MOTHER".equalsIgnoreCase(c.getChickStatus()) || c.getChickStatus() == null)
+                    .filter(c -> c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD && c.getStatus() != ChickenStatus.INACTIVE)
+                    .count();
+
+            long separatedChicks = allBirds.stream()
+                    .filter(c -> c.getCategory() == ChickenCategory.CHICK)
+                    .filter(c -> "SEPARATED".equalsIgnoreCase(c.getChickStatus()) || c.getSeparationDate() != null)
+                    .filter(c -> c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD && c.getStatus() != ChickenStatus.INACTIVE)
+                    .count();
+
+            long growingChicks = allBirds.stream()
+                    .filter(c -> c.getCategory() == ChickenCategory.CHICK)
+                    .filter(c -> c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD && c.getStatus() != ChickenStatus.INACTIVE)
+                    .count();
+
+            long purchasedBirds = allBirds.stream()
+                    .filter(c -> c.getOrigin() == ChickenOrigin.PURCHASED)
+                    .filter(c -> c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD && c.getStatus() != ChickenStatus.INACTIVE)
+                    .count();
+
+            long pendingGenderCount = allBirds.stream()
+                    .filter(c -> "PENDING".equalsIgnoreCase(c.getGenderStatus()) || c.getGenderStatus() == null || c.getGender() == Gender.UNKNOWN)
+                    .filter(c -> "SEPARATED".equalsIgnoreCase(c.getChickStatus()) || c.getCategory() == ChickenCategory.CHICK)
+                    .filter(c -> c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD && c.getStatus() != ChickenStatus.INACTIVE)
+                    .count();
+
+            long totalActive = allBirds.stream()
+                    .filter(c -> c.getStatus() == ChickenStatus.ACTIVE || c.getStatus() == ChickenStatus.BROODER || c.getStatus() == ChickenStatus.GROWING)
+                    .filter(c -> !("WITH_MOTHER".equalsIgnoreCase(c.getChickStatus()) && c.getCategory() == ChickenCategory.CHICK))
+                    .count();
+
+            long sick = allBirds.stream()
+                    .filter(c -> c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD && c.getStatus() != ChickenStatus.INACTIVE)
+                    .filter(c -> c.getHealthStatus() == com.poultry.backend.entity.HealthStatus.SICK
+                            || c.getHealthStatus() == com.poultry.backend.entity.HealthStatus.UNDER_TREATMENT
+                            || c.getHealthStatus() == com.poultry.backend.entity.HealthStatus.OBSERVATION)
+                    .count();
+
+            long healthy = allBirds.stream()
+                    .filter(c -> c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD && c.getStatus() != ChickenStatus.INACTIVE)
+                    .filter(c -> c.getHealthStatus() == com.poultry.backend.entity.HealthStatus.HEALTHY || c.getHealthStatus() == null)
+                    .count();
+
+            long soldAllTime = allBirds.stream()
+                    .filter(c -> c.getStatus() == ChickenStatus.SOLD)
+                    .count();
+
+            long soldThisMonth = allBirds.stream()
+                    .filter(c -> c.getStatus() == ChickenStatus.SOLD)
+                    .filter(c -> {
+                        LocalDate d = c.getSaleDate();
+                        if (d != null) {
+                            return !d.isBefore(startOfMonth) && !d.isAfter(endOfMonth);
+                        }
+                        if (c.getUpdatedAt() != null) {
+                            LocalDate ud = c.getUpdatedAt().toLocalDate();
+                            return !ud.isBefore(startOfMonth) && !ud.isAfter(endOfMonth);
+                        }
+                        return false;
+                    })
+                    .count();
+
+            long deadAllTime = allBirds.stream()
+                    .filter(c -> c.getStatus() == ChickenStatus.DEAD || c.getHealthStatus() == com.poultry.backend.entity.HealthStatus.DECEASED)
+                    .count();
+
+            long deadThisMonth = allBirds.stream()
+                    .filter(c -> c.getStatus() == ChickenStatus.DEAD || c.getHealthStatus() == com.poultry.backend.entity.HealthStatus.DECEASED)
+                    .filter(c -> {
+                        LocalDate d = c.getDeathDate();
+                        if (d != null) {
+                            return !d.isBefore(startOfMonth) && !d.isAfter(endOfMonth);
+                        }
+                        if (c.getUpdatedAt() != null) {
+                            LocalDate ud = c.getUpdatedAt().toLocalDate();
+                            return !ud.isBefore(startOfMonth) && !ud.isAfter(endOfMonth);
+                        }
+                        return false;
+                    })
+                    .count();
+
+            long hens = allBirds.stream()
+                    .filter(c -> c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD && c.getStatus() != ChickenStatus.INACTIVE)
+                    .filter(c -> c.getGender() == Gender.FEMALE)
+                    .count();
+
+            long roosters = allBirds.stream()
+                    .filter(c -> c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD && c.getStatus() != ChickenStatus.INACTIVE)
+                    .filter(c -> c.getGender() == Gender.MALE)
+                    .count();
+
+            long country = allBirds.stream()
+                    .filter(c -> c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD && c.getStatus() != ChickenStatus.INACTIVE)
+                    .filter(c -> c.getCategory() == ChickenCategory.COUNTRY_CHICKEN)
+                    .count();
+
+            long broilers = allBirds.stream()
+                    .filter(c -> c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD && c.getStatus() != ChickenStatus.INACTIVE)
+                    .filter(c -> c.getCategory() == ChickenCategory.BROILER)
+                    .count();
+
+            long layers = allBirds.stream()
+                    .filter(c -> c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD && c.getStatus() != ChickenStatus.INACTIVE)
+                    .filter(c -> c.getCategory() == ChickenCategory.LAYER)
+                    .count();
+
+            long recentlyRegistered = allBirds.stream()
+                    .filter(c -> c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD && c.getStatus() != ChickenStatus.INACTIVE)
+                    .filter(c -> c.getCreatedAt() != null && c.getCreatedAt().isAfter(java.time.LocalDateTime.now().minusDays(30)))
+                    .count();
 
             return com.poultry.backend.dto.ChickenDashboardStatsResponse.builder()
-                    .totalChickens(total)
+                    .totalChickens(totalActive)
                     .healthy(healthy)
                     .sick(sick)
-                    .sold(sold)
-                    .dead(dead)
+                    .sold(soldAllTime)
+                    .soldThisMonth(soldThisMonth)
+                    .dead(deadAllTime)
+                    .deadThisMonth(deadThisMonth)
                     .hens(hens)
                     .roosters(roosters)
                     .countryChickens(country)
                     .broilers(broilers)
                     .layers(layers)
                     .recentlyRegistered(recentlyRegistered)
+                    .chicksWithHen(chicksWithHen)
+                    .pendingGenderCount(pendingGenderCount)
+                    .separatedChicks(separatedChicks)
+                    .growingChicks(growingChicks)
+                    .purchasedBirds(purchasedBirds)
                     .build();
         } catch (Exception e) {
             log.error("Exception computing chicken dashboard stats, returning zero metrics", e);
@@ -457,7 +632,9 @@ public class ChickenServiceImpl implements ChickenService {
                     .healthy(0L)
                     .sick(0L)
                     .sold(0L)
+                    .soldThisMonth(0L)
                     .dead(0L)
+                    .deadThisMonth(0L)
                     .hens(0L)
                     .roosters(0L)
                     .countryChickens(0L)
@@ -476,6 +653,9 @@ public class ChickenServiceImpl implements ChickenService {
         List<Chicken> chickens = chickenRepository.findAllById(ids);
         for (Chicken chicken : chickens) {
             chicken.setStatus(ChickenStatus.SOLD);
+            if (chicken.getSaleDate() == null) {
+                chicken.setSaleDate(LocalDate.now(ZoneId.of("Asia/Kolkata")));
+            }
         }
         chickenRepository.saveAll(chickens);
         log.info("AUDIT: Bulk archive successfully updated {} chickens to SOLD/ARCHIVED state", chickens.size());
@@ -547,7 +727,8 @@ public class ChickenServiceImpl implements ChickenService {
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
             } else {
-                predicates.add(cb.notEqual(root.get("status"), ChickenStatus.INACTIVE));
+                // Default active flock query: exclude SOLD, DEAD, and INACTIVE birds
+                predicates.add(root.get("status").in(ChickenStatus.ACTIVE, ChickenStatus.BROODER, ChickenStatus.GROWING));
             }
             if (healthStatus != null) {
                 if (healthStatus == com.poultry.backend.entity.HealthStatus.HEALTHY) {
@@ -647,6 +828,9 @@ public class ChickenServiceImpl implements ChickenService {
                 .orElseThrow(() -> new NotFoundException("Chicken not found with ID: " + id));
 
         chicken.setStatus(ChickenStatus.SOLD);
+        if (chicken.getSaleDate() == null) {
+            chicken.setSaleDate(LocalDate.now(ZoneId.of("Asia/Kolkata")));
+        }
         if (request.getNotes() != null && !request.getNotes().isBlank()) {
             chicken.setRemarks("Sold to " + request.getBuyerName() + ": " + request.getNotes());
         }
@@ -860,6 +1044,7 @@ public class ChickenServiceImpl implements ChickenService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "chickens", allEntries = true)
     public ChickenResponse markDeath(Long id, com.poultry.backend.dto.ChickenAdvancedDTOs.DeathRecordRequest request) {
         log.info("Processing death record for chicken ID: {}", id);
         Chicken chicken = chickenRepository.findById(id)
@@ -867,6 +1052,7 @@ public class ChickenServiceImpl implements ChickenService {
 
         chicken.setStatus(ChickenStatus.DEAD);
         chicken.setHealthStatus(com.poultry.backend.entity.HealthStatus.DECEASED);
+        chicken.setDeathDate(request.getDeathDate() != null ? request.getDeathDate() : LocalDate.now(ZoneId.of("Asia/Kolkata")));
         if (request.getNotes() != null && !request.getNotes().isBlank()) {
             chicken.setRemarks("Deceased: " + request.getNotes());
         }

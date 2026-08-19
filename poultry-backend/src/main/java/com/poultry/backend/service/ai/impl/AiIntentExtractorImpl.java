@@ -22,7 +22,10 @@ public class AiIntentExtractorImpl implements AiIntentExtractor {
 
     private static final Pattern TAMIL_SCRIPT = Pattern.compile("[\\u0B80-\\u0BFF]");
     private static final Pattern HINDI_SCRIPT = Pattern.compile("[\\u0900-\\u097F]");
-    private static final Pattern CHICKEN_CODE_PATTERN = Pattern.compile("(?i)(chk|hen|rooster)[-_\\s]?(\\d+)");
+    private static final Pattern NATURAL_CHICK_CODE_PATTERN = Pattern.compile("(?i)\\b(\\d+-\\d{2}-\\d{2}-\\d+)\\b");
+    private static final Pattern PURCHASED_BIRD_CODE_PATTERN = Pattern.compile("(?i)\\b(\\d{4}-\\d{2}-\\d+)\\b");
+    private static final Pattern CHICKEN_CODE_PATTERN = Pattern.compile("(?i)(chk|hen|rooster|chick)[-_\\s]?(\\d+)");
+    private static final Pattern MOTHER_HEN_NUM_PATTERN = Pattern.compile("(?i)(?:hen|mother|mother hen)\\s+(\\d+)");
 
     @Override
     public ExtractedIntent extractIntent(String userPrompt, String conversationId) {
@@ -38,12 +41,12 @@ public class AiIntentExtractorImpl implements AiIntentExtractor {
             try {
                 String systemPrompt = """
                     You are an NLU parser for Smart Poultry System.
-                    Extract intent, detected language (EN, TAMIL, TANGLISH, HINDI, HINGLISH, MIXED), chickenCode (e.g. CHK-000006), dateRange (TODAY, YESTERDAY, THIS_WEEK, THIS_MONTH, LIFETIME), healthStatus, and targetModule.
+                    Extract intent, detected language (EN, TAMIL, TANGLISH, HINDI, HINGLISH, MIXED), chickenCode (e.g. CHK-000006, 159-02-26-01, 2026-05-159), dateRange (TODAY, YESTERDAY, THIS_WEEK, THIS_MONTH, LIFETIME), healthStatus, and targetModule.
                     Respond ONLY with valid JSON format:
                     {
-                      "intent": "GET_EGG_PRODUCTION|GET_CHICKEN_FULL_PROFILE|GET_TOP_EGG_PRODUCER|GET_PENDING_COLLECTIONS|GET_WORKER_PRODUCTIVITY|GET_SICK_CHICKENS|GET_FLOCK_SUMMARY|GET_BREEDING_ANALYTICS|GET_FEED_ANALYTICS|GET_FINANCIAL_SUMMARY|NAVIGATE_TO_MODULE|CONFIRM_WRITE_ACTION",
+                      "intent": "GET_EGG_PRODUCTION|GET_CHICKEN_FULL_PROFILE|GET_CHICKS_WITH_HEN|GET_CHICK_PROFILE|GET_CHICK_BIOLOGICAL_MOTHER|GET_CHICK_LOCATION_STATUS|GET_PURCHASED_BIRDS_COUNT|GET_PENDING_GENDER_CHICKS|GET_READY_FOR_SEPARATION_CHICKS|GET_TOP_EGG_PRODUCER|GET_PENDING_COLLECTIONS|GET_WORKER_PRODUCTIVITY|GET_SICK_CHICKENS|GET_FLOCK_SUMMARY|GET_BREEDING_ANALYTICS|GET_FEED_ANALYTICS|GET_FINANCIAL_SUMMARY|NAVIGATE_TO_MODULE|CONFIRM_WRITE_ACTION",
                       "language": "EN|TAMIL|TANGLISH|HINDI|HINGLISH|MIXED",
-                      "chickenCode": "CHK-000006 or null",
+                      "chickenCode": "CHK-000006 or 159-02-26-01 or null",
                       "dateRange": "TODAY|YESTERDAY|THIS_WEEK|THIS_MONTH|LIFETIME",
                       "healthStatus": "SICK|CRITICAL|HEALTHY or null",
                       "confidence": 0.95
@@ -98,9 +101,29 @@ public class AiIntentExtractorImpl implements AiIntentExtractor {
         } else if (lower.startsWith("open ") || lower.startsWith("take me to ") || lower.contains("navigate to")) {
             intent = "NAVIGATE_TO_MODULE";
             classification = "NAVIGATION_REQUEST";
+        } else if ((lower.contains("chick") || lower.contains("chicks")) && (lower.contains("with hen") || lower.contains("under hen") || lower.contains("with mother"))) {
+            intent = "GET_CHICKS_WITH_HEN";
+            classification = "ENTITY_DETAIL";
+        } else if (lower.contains("biological mother") || (lower.contains("mother of") && chickenCode != null)) {
+            intent = "GET_CHICK_BIOLOGICAL_MOTHER";
+            classification = "ENTITY_DETAIL";
+        } else if (lower.contains("where is chick") || (chickenCode != null && (lower.contains("where") || lower.contains("currently") || lower.contains("location")))) {
+            intent = "GET_CHICK_LOCATION_STATUS";
+            classification = "ENTITY_DETAIL";
+        } else if (lower.contains("purchased chicken") || lower.contains("purchased bird") || lower.contains("purchased chickens") || lower.contains("purchased birds") || lower.contains("bought chicken")) {
+            intent = "GET_PURCHASED_BIRDS_COUNT";
+            classification = "SIMPLE_FACT";
+        } else if (lower.contains("pending gender") || lower.contains("gender identification") || lower.contains("gender pending")) {
+            intent = "GET_PENDING_GENDER_CHICKS";
+            classification = "SIMPLE_FACT";
+        } else if (lower.contains("ready for separation") || lower.contains("eligible for separation") || lower.contains("separation ready")) {
+            intent = "GET_READY_FOR_SEPARATION_CHICKS";
+            classification = "SIMPLE_FACT";
         } else if (chickenCode != null) {
             classification = "ENTITY_DETAIL";
-            if (lower.contains("egg") || lower.contains("laid") || lower.contains("damaged") || lower.contains("production")
+            if (chickenCode.matches("^\\d+-\\d{2}-\\d{2}-\\d+$")) {
+                intent = "GET_CHICK_PROFILE";
+            } else if (lower.contains("egg") || lower.contains("laid") || lower.contains("damaged") || lower.contains("production")
                     || lower.contains("முட்டை") || lower.contains("potuchu") || lower.contains("kuduthuchu") || lower.contains("ande")) {
                 intent = "GET_EGG_PRODUCTION";
             } else if (lower.contains("health") || lower.contains("sick") || lower.contains("vaccin") || lower.contains("சிகிச்சை") || lower.contains("beemar")) {
@@ -161,6 +184,25 @@ public class AiIntentExtractorImpl implements AiIntentExtractor {
     }
 
     private String extractChickenCode(String lower) {
+        // 1. Natural chick code pattern: 159-02-26-01
+        Matcher chickMatcher = NATURAL_CHICK_CODE_PATTERN.matcher(lower);
+        if (chickMatcher.find()) {
+            return chickMatcher.group(1).toUpperCase();
+        }
+
+        // 2. Purchased bird code pattern: 2026-05-159
+        Matcher purchasedMatcher = PURCHASED_BIRD_CODE_PATTERN.matcher(lower);
+        if (purchasedMatcher.find()) {
+            return purchasedMatcher.group(1).toUpperCase();
+        }
+
+        // 3. Mother hen numeric reference: hen 159 / mother 159
+        Matcher motherNumMatcher = MOTHER_HEN_NUM_PATTERN.matcher(lower);
+        if (motherNumMatcher.find()) {
+            return motherNumMatcher.group(1);
+        }
+
+        // 4. Standard chicken code: CHK-000006
         Matcher matcher = CHICKEN_CODE_PATTERN.matcher(lower);
         if (matcher.find()) {
             String prefix = matcher.group(1).toUpperCase();

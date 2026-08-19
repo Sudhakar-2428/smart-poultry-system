@@ -1107,10 +1107,43 @@
     async function loadLayingHens() {
       try {
         const res = await Api.get('egg-collections?size=100').catch(() => null);
-        if (res?.success && res?.data?.content) {
+        if (res?.success && res?.data?.content && res.data.content.length > 0) {
           layingHensData = res.data.content;
           populateLayingHensTable(layingHensData);
           populateSelectLayingHensDropdown(layingHensData);
+        } else {
+          const eligRes = await Api.get('egg-collections/eligible-hens').catch(() => null);
+          if (eligRes?.success && Array.isArray(eligRes.data) && eligRes.data.length > 0) {
+            layingHensData = eligRes.data.map(h => ({
+              id: h.collectionId || h.henId,
+              femaleChickenId: h.henId,
+              femaleChickenCode: h.henCode,
+              femaleChickenName: h.henName,
+              femaleChickenBreed: h.breed,
+              femaleChickenPhotoUrl: h.photoUrl,
+              maleChickenId: h.roosterId,
+              maleChickenCode: h.roosterCode,
+              maleChickenName: h.roosterName,
+              maleChickenBreed: h.roosterBreed,
+              maleChickenPhotoUrl: h.roosterPhotoUrl,
+              breedingPairId: h.pairingId,
+              pairCode: h.pairCode,
+              pairingDate: h.pairingDate,
+              daysSincePairing: h.daysSincePairing,
+              eggLayingStartedDate: h.eggLayingStartedDate,
+              currentBatchNumber: h.currentBatchNumber || 1,
+              batchCode: h.batchCode,
+              todayEggCount: h.todayEggCount || 0,
+              totalEggCount: h.totalEggCount || 0,
+              status: "ACTIVE"
+            }));
+            populateLayingHensTable(layingHensData);
+            populateSelectLayingHensDropdown(layingHensData);
+          } else {
+            layingHensData = [];
+            populateLayingHensTable([]);
+            populateSelectLayingHensDropdown([]);
+          }
         }
       } catch(err) {
         console.error("Error loading laying hens:", err);
@@ -1976,7 +2009,14 @@
         const bar = document.getElementById("queue-progress-bar");
         if (bar) bar.style.width = `${rate}%`;
 
-        queueData = summary.items || [];
+        const rawItems = summary.items || [];
+        const seenKeys = new Set();
+        queueData = rawItems.filter(item => {
+          const key = `${item.chickenId || item.henCode}_${item.queueDate || ''}`;
+          if (seenKeys.has(key)) return false;
+          seenKeys.add(key);
+          return true;
+        });
 
         if (queueData.length === 0) {
           tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:20px; color:#64748B;">No egg collection queue items found for today.</td></tr>`;

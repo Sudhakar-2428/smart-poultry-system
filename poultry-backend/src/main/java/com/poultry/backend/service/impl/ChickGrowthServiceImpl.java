@@ -33,6 +33,7 @@ public class ChickGrowthServiceImpl implements ChickGrowthService {
 
     private final ChickGrowthRecordRepository growthRecordRepository;
     private final ChickenRepository chickenRepository;
+    private final com.poultry.backend.repository.ChickenTimelineRepository chickenTimelineRepository;
     private final ChickGrowthMapper growthMapper;
     private final ChickenMapper chickenMapper;
 
@@ -261,15 +262,217 @@ public class ChickGrowthServiceImpl implements ChickGrowthService {
 
         chicken.setCategory(request.getCategory());
         chicken.setStatus(ChickenStatus.ACTIVE);
+        chicken.setChickStatus("ADULT");
+        chicken.setMotherId(null);
+        chicken.setCurrentFosterHenId(null);
         if (request.getRemarks() != null && !request.getRemarks().trim().isEmpty()) {
             chicken.setRemarks(chicken.getRemarks() == null ? request.getRemarks() : chicken.getRemarks() + " | " + request.getRemarks());
         }
 
         Chicken saved = chickenRepository.save(chicken);
 
+        if (chickenTimelineRepository != null) {
+            chickenTimelineRepository.save(ChickenTimelineEvent.builder()
+                    .chicken(saved)
+                    .title("Adult Transition Completed")
+                    .eventType("TRANSITION_TO_ADULT")
+                    .description("Transitioned to adult " + request.getCategory())
+                    .timestamp(java.time.LocalDateTime.now())
+                    .build());
+        }
+
         log.info("AUDIT: Adult Transition Completed. Chicken Code: {}, from [{} - {}] to [{} - {}]",
                 chicken.getChickenCode(), oldCategory, oldStatus, saved.getCategory(), saved.getStatus());
 
         return chickenMapper.toResponse(saved);
+    }
+
+    private static final java.time.ZoneId IST_ZONE = java.time.ZoneId.of("Asia/Kolkata");
+
+    @Override
+    @Transactional(readOnly = true)
+    public ChickGrowthDTOs.ChickGrowthOverviewResponse getChickGrowthOverview() {
+        log.info("Generating Chick Growth & Brooding Overview in timezone {}", IST_ZONE);
+
+        LocalDate todayIST = LocalDate.now(IST_ZONE);
+
+        // Fetch all chickens for lookup
+        List<Chicken> allChickens = chickenRepository.findAll();
+        java.util.Map<Long, Chicken> chickenMap = allChickens.stream()
+                .filter(c -> c.getId() != null)
+                .collect(java.util.stream.Collectors.toMap(Chicken::getId, c -> c, (a, b) -> a));
+
+        // Filter active/growing chicks
+        List<Chicken> chicks = allChickens.stream()
+                .filter(c -> c.getCategory() == ChickenCategory.CHICK)
+                .filter(c -> c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD)
+                .sorted(java.util.Comparator.comparing(Chicken::getId).reversed())
+                .toList();
+
+        long totalChicks = chicks.size();
+        long chicksWithHen = 0;
+        long totalGrowing = 0;
+        long age0To30 = 0;
+        long age30To60 = 0;
+        long age60To90 = 0;
+        long age90To120 = 0;
+        long readyForGenderId = 0;
+
+        List<ChickGrowthDTOs.GrowingChickDTO> growingChickDTOs = new ArrayList<>();
+
+        for (Chicken chick : chicks) {
+            long ageInDays = chick.getDateOfBirth() != null ?
+                    Math.max(0, ChronoUnit.DAYS.between(chick.getDateOfBirth(), todayIST)) : 0;
+
+            // Metric categorizations
+            if (ageInDays <= 30) {
+                age0To30++;
+            } else if (ageInDays <= 60) {
+                age30To60++;
+            } else if (ageInDays <= 90) {
+                age60To90++;
+            } else if (ageInDays <= 120) {
+                age90To120++;
+            }
+
+            if (chick.getStatus() == ChickenStatus.ACTIVE || chick.getStatus() == ChickenStatus.GROWING || chick.getStatus() == ChickenStatus.BROODER) {
+                totalGrowing++;
+            }
+
+            boolean isWithMother = "WITH_MOTHER".equalsIgnoreCase(chick.getChickStatus());
+            if (isWithMother) {
+                chicksWithHen++;
+            }
+
+            boolean isSeparated = "SEPARATED".equalsIgnoreCase(chick.getChickStatus()) || chick.getSeparationDate() != null;
+            boolean isReadyForSeparation = isWithMother && ageInDays >= 35;
+            boolean isPendingGender = "PENDING".equalsIgnoreCase(chick.getGenderStatus()) || chick.getGender() == Gender.UNKNOWN;
+
+            // Ready for gender ID: pending gender and separated (or reached separation age)
+            boolean isReadyForGender = isPendingGender && (isSeparated || ageInDays >= 35);
+            if (isReadyForGender) {
+                readyForGenderId++;
+            }
+
+            boolean hasMaturityIndication = (ageInDays >= 70 && ageInDays <= 90);
+            String maturityText = hasMaturityIndication ? "Advanced Growing / Maturity Preparation" : null;
+
+            // Lookup mother
+            Chicken mother = chick.getMotherId() != null ? chickenMap.get(chick.getMotherId()) : null;
+            // Lookup father
+            Chicken father = chick.getFatherId() != null ? chickenMap.get(chick.getFatherId()) : null;
+            // Lookup foster hen
+            Chicken foster = chick.getCurrentFosterHenId() != null ? chickenMap.get(chick.getCurrentFosterHenId()) : null;
+
+            String hatchBatchCode = chick.getEggBatchId() != null ? ("EB-" + chick.getEggBatchId()) : (chick.getHatchResultId() != null ? ("HATCH-" + chick.getHatchResultId()) : "NAT-BROOD");
+
+            ChickGrowthDTOs.GrowingChickDTO dto = ChickGrowthDTOs.GrowingChickDTO.builder()
+                    .id(chick.getId())
+                    .chickenCode(chick.getChickenCode())
+                    .name(chick.getName())
+                    .motherId(chick.getMotherId())
+                    .motherCode(mother != null ? mother.getChickenCode() : (chick.getMotherId() != null ? "CHK-" + chick.getMotherId() : "N/A"))
+                    .motherName(mother != null ? mother.getName() : null)
+                    .fatherId(chick.getFatherId())
+                    .fatherCode(father != null ? father.getChickenCode() : null)
+                    .fatherName(father != null ? father.getName() : null)
+                    .eggBatchId(chick.getEggBatchId())
+                    .hatchBatchCode(hatchBatchCode)
+                    .dateOfBirth(chick.getDateOfBirth())
+                    .ageInDays(ageInDays)
+                    .breed(chick.getBreed() != null ? chick.getBreed().name() : "COUNTRY_CHICKEN")
+                    .gender(chick.getGender() != null ? chick.getGender().name() : "UNKNOWN")
+                    .genderStatus(chick.getGenderStatus() != null ? chick.getGenderStatus() : (chick.getGender() != Gender.UNKNOWN ? "IDENTIFIED" : "PENDING"))
+                    .chickStatus(chick.getChickStatus() != null ? chick.getChickStatus() : (isSeparated ? "SEPARATED" : (isReadyForSeparation ? "READY_FOR_SEPARATION" : "WITH_MOTHER")))
+                    .currentFosterHenId(chick.getCurrentFosterHenId())
+                    .currentFosterHenCode(foster != null ? foster.getChickenCode() : null)
+                    .currentFosterHenName(foster != null ? foster.getName() : null)
+                    .isSeparated(isSeparated)
+                    .separationDate(chick.getSeparationDate())
+                    .separationTime(chick.getSeparationTime() != null ? chick.getSeparationTime().toString() : null)
+                    .separatedBy(chick.getSeparatedBy())
+                    .transferDate(chick.getTransferDate())
+                    .transferTime(chick.getTransferTime() != null ? chick.getTransferTime().toString() : null)
+                    .transferReason(chick.getTransferReason())
+                    .transferredBy(chick.getTransferredBy())
+                    .healthStatus(chick.getHealthStatus() != null ? chick.getHealthStatus().name() : "HEALTHY")
+                    .weight(chick.getWeight())
+                    .status(chick.getStatus() != null ? chick.getStatus().name() : "GROWING")
+                    .remarks(chick.getRemarks())
+                    .isReadyForSeparation(isReadyForSeparation)
+                    .isReadyForGenderId(isReadyForGender)
+                    .hasMaturityIndication(hasMaturityIndication)
+                    .maturityIndicationText(maturityText)
+                    .build();
+
+            growingChickDTOs.add(dto);
+        }
+
+        // Group by motherId
+        java.util.Map<Long, List<ChickGrowthDTOs.GrowingChickDTO>> groupedByMother = growingChickDTOs.stream()
+                .collect(java.util.stream.Collectors.groupingBy(c -> c.getMotherId() != null ? c.getMotherId() : -1L));
+
+        List<ChickGrowthDTOs.MotherHenGroupDTO> motherGroups = new ArrayList<>();
+        for (java.util.Map.Entry<Long, List<ChickGrowthDTOs.GrowingChickDTO>> entry : groupedByMother.entrySet()) {
+            Long motherId = entry.getKey();
+            List<ChickGrowthDTOs.GrowingChickDTO> motherChicks = entry.getValue();
+
+            Chicken mother = motherId > 0 ? chickenMap.get(motherId) : null;
+            String henCode = mother != null ? mother.getChickenCode() : (motherId > 0 ? "CHK-" + motherId : "UNKNOWN");
+            String henName = mother != null ? mother.getName() : (motherId > 0 ? "Mother Hen " + motherId : "Unassigned Mother");
+            String breed = mother != null && mother.getBreed() != null ? mother.getBreed().name() : "COUNTRY_CHICKEN";
+
+            int totalMotherChicks = motherChicks.size();
+            int withHenCount = (int) motherChicks.stream().filter(c -> "WITH_MOTHER".equalsIgnoreCase(c.getChickStatus())).count();
+            int sepCount = (int) motherChicks.stream().filter(c -> Boolean.TRUE.equals(c.getIsSeparated()) || "SEPARATED".equalsIgnoreCase(c.getChickStatus())).count();
+            int transferredCount = (int) motherChicks.stream().filter(c -> c.getCurrentFosterHenId() != null || c.getTransferDate() != null || "WITH_FOSTER_HEN".equalsIgnoreCase(c.getChickStatus())).count();
+            int genderPendingCount = (int) motherChicks.stream().filter(c -> "PENDING".equalsIgnoreCase(c.getGenderStatus()) || "UNKNOWN".equalsIgnoreCase(c.getGender())).count();
+            int genderIdentifiedCount = (int) motherChicks.stream().filter(c -> !"PENDING".equalsIgnoreCase(c.getGenderStatus()) && !"UNKNOWN".equalsIgnoreCase(c.getGender())).count();
+
+            motherGroups.add(ChickGrowthDTOs.MotherHenGroupDTO.builder()
+                    .henId(motherId > 0 ? motherId : null)
+                    .henCode(henCode)
+                    .henName(henName)
+                    .breed(breed)
+                    .totalChicks(totalMotherChicks)
+                    .chicksWithHen(withHenCount)
+                    .separatedChicks(sepCount)
+                    .transferredChicks(transferredCount)
+                    .genderPending(genderPendingCount)
+                    .genderIdentified(genderIdentifiedCount)
+                    .chicks(motherChicks)
+                    .build());
+        }
+
+        // Sort mother groups by henCode
+        motherGroups.sort(java.util.Comparator.comparing(ChickGrowthDTOs.MotherHenGroupDTO::getHenCode));
+
+        ChickGrowthDTOs.ChickGrowthDashboardStats stats = ChickGrowthDTOs.ChickGrowthDashboardStats.builder()
+                .totalChicks(totalChicks)
+                .chicksWithHen(chicksWithHen)
+                .totalGrowing(totalGrowing)
+                .age0To30Days(age0To30)
+                .age30To60Days(age30To60)
+                .age60To90Days(age60To90)
+                .age90To120Days(age90To120)
+                .readyForGenderId(readyForGenderId)
+                .build();
+
+        return ChickGrowthDTOs.ChickGrowthOverviewResponse.builder()
+                .stats(stats)
+                .motherGroups(motherGroups)
+                .allGrowingChicks(growingChickDTOs)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ChickGrowthDTOs.MotherHenGroupDTO getChicksForMotherHen(Long motherId) {
+        log.info("Fetching chicks for mother hen ID: {}", motherId);
+        ChickGrowthDTOs.ChickGrowthOverviewResponse overview = getChickGrowthOverview();
+        return overview.getMotherGroups().stream()
+                .filter(g -> g.getHenId() != null && g.getHenId().equals(motherId))
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("No brood found for mother hen ID: " + motherId));
     }
 }

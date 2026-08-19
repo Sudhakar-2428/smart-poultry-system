@@ -106,4 +106,22 @@ public class ChickGrowthController {
 
         return ResponseEntity.ok(ApiResponse.success(results, "Growth records search query processed successfully"));
     }
+
+    @GetMapping("/overview")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get chick growth & traditional brooding overview", description = "Retrieves real database statistics, cohorts, mother hen broods, and all growing chicks.")
+    public ResponseEntity<ApiResponse<com.poultry.backend.dto.ChickGrowthDTOs.ChickGrowthOverviewResponse>> getChickGrowthOverview() {
+        log.info("REST request to fetch chick growth overview");
+        com.poultry.backend.dto.ChickGrowthDTOs.ChickGrowthOverviewResponse response = growthService.getChickGrowthOverview();
+        return ResponseEntity.ok(ApiResponse.success(response, "Chick growth overview retrieved successfully"));
+    }
+
+    @GetMapping("/mother/{motherId}")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get chicks for specific mother hen", description = "Retrieves brood of chicks belonging to a mother hen.")
+    public ResponseEntity<ApiResponse<com.poultry.backend.dto.ChickGrowthDTOs.MotherHenGroupDTO>> getChicksForMotherHen(@PathVariable Long motherId) {
+        log.info("REST request to fetch chicks for mother hen ID: {}", motherId);
+        com.poultry.backend.dto.ChickGrowthDTOs.MotherHenGroupDTO response = growthService.getChicksForMotherHen(motherId);
+        return ResponseEntity.ok(ApiResponse.success(response, "Mother hen brood retrieved successfully"));
+    }
 }

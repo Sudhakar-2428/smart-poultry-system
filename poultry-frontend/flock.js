@@ -322,10 +322,15 @@ document.addEventListener("DOMContentLoaded", () => {
           if (el) el.textContent = val !== undefined ? val : 0;
         };
         setVal("card-total-birds", stats.totalChickens);
+        setVal("card-chicks-with-hen-val", stats.chicksWithHen);
+        setVal("card-separated-chicks-val", stats.separatedChicks);
+        setVal("card-growing-chicks-val", stats.growingChicks);
+        setVal("card-purchased-birds-val", stats.purchasedBirds);
+        setVal("card-pending-gender-val", stats.pendingGenderCount);
         setVal("card-healthy-val", stats.healthy);
         setVal("card-sick-val", stats.sick);
-        setVal("card-sold-val", stats.sold);
-        setVal("card-dead-val", stats.dead);
+        setVal("card-sold-val", stats.soldThisMonth !== undefined ? stats.soldThisMonth : (stats.sold || 0));
+        setVal("card-dead-val", stats.deadThisMonth !== undefined ? stats.deadThisMonth : (stats.dead || 0));
         setVal("card-hens-val", stats.hens);
         setVal("card-roosters-val", stats.roosters);
         setVal("card-country-birds", stats.countryChickens);
@@ -1245,6 +1250,27 @@ document.addEventListener("DOMContentLoaded", () => {
     if (document.getElementById("sum-dates")) document.getElementById("sum-dates").textContent = dateSummary;
   }
 
+  async function fetchNextBirdCode(sourceVal, purchaseDate = null) {
+    if (editTargetId) return;
+    try {
+      let endpoint = "chickens/next-code";
+      if (sourceVal === "Purchased") {
+        endpoint = "chickens/next-purchased-code";
+        if (purchaseDate) endpoint += `?purchaseDate=${encodeURIComponent(purchaseDate)}`;
+      }
+      const res = await Api.get(endpoint);
+      const code = (res && res.data) ? res.data : res;
+      const idEl = document.getElementById("fm-bird-id");
+      if (idEl && !editTargetId && typeof code === "string" && code.trim().length > 0) {
+        idEl.value = code.trim();
+        idEl.readOnly = true;
+        updateLiveSummary();
+      }
+    } catch (e) {
+      console.warn("Could not fetch next bird code from backend:", e);
+    }
+  }
+
   window.selectOrigin = function(sourceVal) {
     const farmCard = document.getElementById("origin-card-farm");
     const purchasedCard = document.getElementById("origin-card-purchased");
@@ -1271,6 +1297,10 @@ document.addEventListener("DOMContentLoaded", () => {
       sourceInput.value = sourceVal;
       sourceInput.dispatchEvent(new Event("change"));
     }
+    if (!editTargetId) {
+      const acqDate = (document.getElementById("fm-purchase-date") || document.getElementById("fm-acq-date"))?.value;
+      fetchNextBirdCode(sourceVal, acqDate);
+    }
     updateLiveSummary();
   }
 
@@ -1282,6 +1312,36 @@ document.addEventListener("DOMContentLoaded", () => {
         el.addEventListener("change", updateLiveSummary);
       }
     });
+
+    const acqDateEl = document.getElementById("fm-purchase-date") || document.getElementById("fm-acq-date");
+    if (acqDateEl) {
+      acqDateEl.addEventListener("change", () => {
+        const sourceVal = (document.getElementById("fm-origin") || document.getElementById("fm-source"))?.value;
+        if (!editTargetId && sourceVal === "Purchased") {
+          fetchNextBirdCode("Purchased", acqDateEl.value);
+        }
+      });
+    }
+
+    const pTypeEl = document.getElementById("fm-purchased-type");
+    if (pTypeEl) {
+      pTypeEl.addEventListener("change", () => {
+        const pType = pTypeEl.value;
+        const catEl = document.getElementById("fm-category");
+        const genderEl = document.getElementById("fm-gender");
+        if (pType === "Hen") {
+          if (genderEl) genderEl.value = "Hen";
+          if (catEl && (!catEl.value || catEl.value === "Rooster" || catEl.value === "Chick")) catEl.value = "Layer";
+        } else if (pType === "Rooster") {
+          if (genderEl) genderEl.value = "Rooster";
+          if (catEl && (!catEl.value || catEl.value === "Chick")) catEl.value = "Rooster";
+        } else if (pType === "Chick") {
+          if (catEl) catEl.value = "Chick";
+          if (genderEl && !genderEl.value) genderEl.value = "Unknown";
+        }
+        updateLiveSummary();
+      });
+    }
   }, 100);
 
   function openFormWorkspace(bird = null) {
@@ -1366,18 +1426,18 @@ document.addEventListener("DOMContentLoaded", () => {
       const formEditor = document.getElementById("form-fullpage-bird-editor");
       if (formEditor) formEditor.reset();
 
-      ["fm-bird-id", "fm-bird-name", "fm-leg-band", "fm-dob", "fm-purchase-date", "fm-acq-date", "fm-purchase-cost", "fm-acq-price"].forEach(id => {
+      ["fm-bird-name", "fm-leg-band", "fm-dob", "fm-purchase-date", "fm-acq-date", "fm-purchase-cost", "fm-acq-price"].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.readOnly = false;
       });
+
+      const idEl = document.getElementById("fm-bird-id");
+      if (idEl) idEl.readOnly = true;
       
       const farmCard = document.getElementById("origin-card-farm");
       const purchasedCard = document.getElementById("origin-card-purchased");
       if (farmCard) { farmCard.style.pointerEvents = "auto"; farmCard.style.opacity = "1"; }
       if (purchasedCard) { purchasedCard.style.pointerEvents = "auto"; purchasedCard.style.opacity = "1"; }
-      
-      const idEl = document.getElementById("fm-bird-id");
-      if (idEl) idEl.value = `C0${Math.floor(Math.random() * 900) + 100}`;
 
       const acqDateEl = document.getElementById("fm-purchase-date") || document.getElementById("fm-acq-date");
       if (acqDateEl) acqDateEl.value = new Date().toISOString().split('T')[0];
@@ -1497,14 +1557,10 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // Purchase date validation
-    if (bsource === "Purchased" && acqDate) {
-      const acqDateObj = new Date(acqDate);
-      const dobObj = bdob ? new Date(bdob) : null;
-      const todayObj = new Date();
-
-      if (acqDateObj > todayObj || (dobObj && acqDateObj < dobObj)) {
-        const acqInput = document.getElementById("fm-purchase-date") || document.getElementById("fm-acq-date");
-        const acqGroup = acqInput ? acqInput.closest(".floating-label-group") : null;
+    if (bsource === "Purchased") {
+      const acqInput = document.getElementById("fm-purchase-date") || document.getElementById("fm-acq-date");
+      const acqGroup = acqInput ? acqInput.closest(".floating-label-group") : null;
+      if (!acqDate) {
         if (acqGroup) acqGroup.classList.add("has-error");
         let errAcq = document.getElementById("err-bird-acq-date");
         if (!errAcq && acqGroup) {
@@ -1512,14 +1568,34 @@ document.addEventListener("DOMContentLoaded", () => {
           errAcq.id = "err-bird-acq-date";
           errAcq.className = "validation-message";
           errAcq.style.cssText = "color:#DC2626; font-size:0.75rem; display:block; margin-top:4px;";
-          errAcq.textContent = dobObj && acqDateObj < dobObj ? "Purchase date cannot be before date of birth." : "Purchase date cannot be in the future.";
           acqGroup.appendChild(errAcq);
         }
         if (errAcq) {
-          errAcq.textContent = dobObj && acqDateObj < dobObj ? "Purchase date cannot be before date of birth." : "Purchase date cannot be in the future.";
+          errAcq.textContent = "Purchase date is required for purchased birds.";
           errAcq.style.display = "block";
         }
         isFormValid = false;
+      } else {
+        const acqDateObj = new Date(acqDate);
+        const dobObj = bdob ? new Date(bdob) : null;
+        const todayObj = new Date();
+
+        if (acqDateObj > todayObj || (dobObj && acqDateObj < dobObj)) {
+          if (acqGroup) acqGroup.classList.add("has-error");
+          let errAcq = document.getElementById("err-bird-acq-date");
+          if (!errAcq && acqGroup) {
+            errAcq = document.createElement("span");
+            errAcq.id = "err-bird-acq-date";
+            errAcq.className = "validation-message";
+            errAcq.style.cssText = "color:#DC2626; font-size:0.75rem; display:block; margin-top:4px;";
+            acqGroup.appendChild(errAcq);
+          }
+          if (errAcq) {
+            errAcq.textContent = dobObj && acqDateObj < dobObj ? "Purchase date cannot be before date of birth." : "Purchase date cannot be in the future.";
+            errAcq.style.display = "block";
+          }
+          isFormValid = false;
+        }
       }
     }
 
@@ -1875,17 +1951,25 @@ document.addEventListener("DOMContentLoaded", () => {
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
               <div>
                 <div style="margin-bottom:6px;"><span class="saas-kv-label" style="display:block; font-size:0.72rem; color:#64748B; margin-bottom:1px;">Chicken ID</span><strong class="saas-kv-value" style="font-size:0.85rem;">${data.chickenCode}</strong></div>
-                <div style="margin-bottom:6px;"><span class="saas-kv-label" style="display:block; font-size:0.72rem; color:#64748B; margin-bottom:1px;">Chicken Name</span><strong class="saas-kv-value" style="font-size:0.85rem;">${data.name || 'Rhode Rooster 2'}</strong></div>
+                <div style="margin-bottom:6px;"><span class="saas-kv-label" style="display:block; font-size:0.72rem; color:#64748B; margin-bottom:1px;">Biological Mother</span><strong class="saas-kv-value" style="font-size:0.85rem;">${data.motherId ? ('CHK-' + String(data.motherId).padStart(6, '0')) : 'N/A'}</strong></div>
+                <div style="margin-bottom:6px;"><span class="saas-kv-label" style="display:block; font-size:0.72rem; color:#64748B; margin-bottom:1px;">Current Foster Hen</span><strong class="saas-kv-value" style="font-size:0.85rem;">${data.currentFosterHenId ? ('CHK-' + String(data.currentFosterHenId).padStart(6, '0')) : 'None'}</strong></div>
                 <div style="margin-bottom:6px;"><span class="saas-kv-label" style="display:block; font-size:0.72rem; color:#64748B; margin-bottom:1px;">Breed</span><strong class="saas-kv-value" style="font-size:0.85rem;">${breedUI}</strong></div>
-                <div style="margin-bottom:6px;"><span class="saas-kv-label" style="display:block; font-size:0.72rem; color:#64748B; margin-bottom:1px;">Category</span><strong class="saas-kv-value" style="font-size:0.85rem;">${categoryUI}</strong></div>
-                <div><span class="saas-kv-label" style="display:block; font-size:0.72rem; color:#64748B; margin-bottom:1px;">Gender</span><strong class="saas-kv-value" style="font-size:0.85rem;">${genderUI}</strong></div>
+                <div><span class="saas-kv-label" style="display:block; font-size:0.72rem; color:#64748B; margin-bottom:1px;">Category</span><strong class="saas-kv-value" style="font-size:0.85rem;">${categoryUI}</strong></div>
               </div>
               <div>
-                <div style="margin-bottom:6px;"><span class="saas-kv-label" style="display:block; font-size:0.72rem; color:#64748B; margin-bottom:1px;">Colour</span><strong class="saas-kv-value" style="font-size:0.85rem;">${data.color || 'N/A'}</strong></div>
+                <div style="margin-bottom:6px;">
+                  <span class="saas-kv-label" style="display:block; font-size:0.72rem; color:#64748B; margin-bottom:1px;">Gender (${data.genderStatus === 'IDENTIFIED' ? 'Identified' : 'Pending'})</span>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <strong class="saas-kv-value" style="font-size:0.85rem;">${data.genderStatus === 'PENDING' || data.gender === 'UNKNOWN' ? 'Pending Identification' : (data.gender === 'MALE' ? 'Male' : (data.gender === 'FEMALE' ? 'Female' : 'Unknown'))}</strong>
+                    ${data.genderStatus === 'PENDING' || data.gender === 'UNKNOWN' 
+                      ? `<button type="button" id="btn-profile-update-gender" style="background:#8B5CF6; color:#fff; border:none; border-radius:4px; padding:2px 6px; font-size:0.7rem; cursor:pointer;">Update Gender</button>` 
+                      : `<button type="button" id="btn-profile-correct-gender" style="background:none; color:#EA580C; border:none; padding:0; font-size:0.7rem; cursor:pointer; text-decoration:underline;">Correct</button>`}
+                  </div>
+                </div>
                 <div style="margin-bottom:6px;"><span class="saas-kv-label" style="display:block; font-size:0.72rem; color:#64748B; margin-bottom:1px;">Origin</span><strong class="saas-kv-value" style="font-size:0.85rem;">${origin}</strong></div>
-                <div style="margin-bottom:6px;"><span class="saas-kv-label" style="display:block; font-size:0.72rem; color:#64748B; margin-bottom:1px;">Farm</span><strong class="saas-kv-value" style="font-size:0.85rem;">Sudhakar's Farm</strong></div>
+                <div style="margin-bottom:6px;"><span class="saas-kv-label" style="display:block; font-size:0.72rem; color:#64748B; margin-bottom:1px;">Separation Date</span><strong class="saas-kv-value" style="font-size:0.85rem;">${data.separationDate ? new Date(data.separationDate).toLocaleDateString('en-GB') : 'N/A'}</strong></div>
                 <div style="margin-bottom:6px;"><span class="saas-kv-label" style="display:block; font-size:0.72rem; color:#64748B; margin-bottom:1px;">Status</span><span class="badge-status badge-healthy" style="padding:2px 10px; border-radius:12px; font-size:0.7rem; font-weight:700; display:inline-block;">${statusUI}</span></div>
-                <div><span class="saas-kv-label" style="display:block; font-size:0.72rem; color:#64748B; margin-bottom:1px;">Registration Date</span><strong class="saas-kv-value" style="font-size:0.85rem;">${data.createdAt ? new Date(data.createdAt).toLocaleDateString('en-GB') : '31/07/2026'}</strong></div>
+                ${data.chickStatus === 'SEPARATED' || data.chickStatus === 'WITH_FOSTER_HEN' ? `<div><button type="button" id="btn-profile-transfer-foster" class="btn btn-outline" style="font-size:0.72rem; padding:3px 8px; margin-top:4px;"><i class="fa-solid fa-right-left"></i> Transfer to Another Hen</button></div>` : ''}
               </div>
             </div>
           </div>
@@ -3674,6 +3758,21 @@ document.addEventListener("DOMContentLoaded", () => {
       };
     }
 
+    const btnProfileUpdateGender = document.getElementById("btn-profile-update-gender");
+    if (btnProfileUpdateGender) {
+      btnProfileUpdateGender.onclick = () => window.openIdentifyGenderModal(data.id, data.chickenCode);
+    }
+
+    const btnProfileCorrectGender = document.getElementById("btn-profile-correct-gender");
+    if (btnProfileCorrectGender) {
+      btnProfileCorrectGender.onclick = () => window.openCorrectGenderModal(data.id, data.chickenCode, data.gender);
+    }
+
+    const btnProfileTransferFoster = document.getElementById("btn-profile-transfer-foster");
+    if (btnProfileTransferFoster) {
+      btnProfileTransferFoster.onclick = () => window.openTransferChickModal(data.id, data.chickenCode, data.motherId, data.currentFosterHenId);
+    }
+
     // Status Change Modal (PATCH)
     const btnChangeStatus = document.getElementById("btn-profile-change-status");
     const modalChangeStatus = document.getElementById("modal-change-status");
@@ -4703,5 +4802,276 @@ document.addEventListener("DOMContentLoaded", () => {
   } else {
     loadChickensList();
   }
+});
+
+// ============================================================
+// MODULE 4 & 5 MODAL CONTROLLERS & EVENT LISTENERS
+// ============================================================
+
+window.openIdentifyGenderModal = (chickId, chickCode) => {
+  const chickIdEl = document.getElementById("identify-chick-id");
+  if (chickIdEl) chickIdEl.value = chickId;
+  const chickCodeEl = document.getElementById("identify-chick-code");
+  if (chickCodeEl) chickCodeEl.textContent = chickCode || ('CHK-' + chickId);
+  const radios = document.querySelectorAll('input[name="modal-gender-choice"]');
+  radios.forEach(r => r.checked = false);
+  const modal = document.getElementById("modal-identify-chick-gender");
+  if (modal) modal.style.display = "flex";
+};
+
+window.closeIdentifyGenderModal = () => {
+  const modal = document.getElementById("modal-identify-chick-gender");
+  if (modal) modal.style.display = "none";
+};
+
+window.openCorrectGenderModal = (chickId, chickCode, currentGender) => {
+  const chickIdEl = document.getElementById("correct-chick-id");
+  if (chickIdEl) chickIdEl.value = chickId;
+  const curGenderEl = document.getElementById("correct-current-gender");
+  if (curGenderEl) curGenderEl.textContent = currentGender || "Female";
+  const reasonEl = document.getElementById("correct-reason");
+  if (reasonEl) reasonEl.value = "";
+  const modal = document.getElementById("modal-correct-chick-gender");
+  if (modal) modal.style.display = "flex";
+};
+
+window.closeCorrectGenderModal = () => {
+  const modal = document.getElementById("modal-correct-chick-gender");
+  if (modal) modal.style.display = "none";
+};
+
+window.showPostSeparationGenderPrompt = (chickId, chickCode) => {
+  const chickIdEl = document.getElementById("post-sep-chick-id");
+  if (chickIdEl) chickIdEl.value = chickId;
+  const regIdEl = document.getElementById("post-sep-reg-id");
+  if (regIdEl) regIdEl.textContent = chickCode;
+  const modal = document.getElementById("modal-post-separation-gender-confirm");
+  if (modal) modal.style.display = "flex";
+};
+
+window.closePostSepModal = () => {
+  const modal = document.getElementById("modal-post-separation-gender-confirm");
+  if (modal) modal.style.display = "none";
+};
+
+window.openTransferChickModal = async (chickId, chickCode, motherId, fosterId) => {
+  const chickIdEl = document.getElementById("transfer-chick-id");
+  if (chickIdEl) chickIdEl.value = chickId;
+  const codeEl = document.getElementById("transfer-chick-code");
+  if (codeEl) codeEl.textContent = chickCode || ('CHK-' + chickId);
+  const bioMotherEl = document.getElementById("transfer-bio-mother");
+  if (bioMotherEl) bioMotherEl.textContent = motherId ? ('CHK-' + String(motherId).padStart(6, '0')) : 'N/A';
+  const currFosterEl = document.getElementById("transfer-curr-foster");
+  if (currFosterEl) currFosterEl.textContent = fosterId ? ('CHK-' + String(fosterId).padStart(6, '0')) : 'None';
+  const reasonEl = document.getElementById("transfer-reason");
+  if (reasonEl) reasonEl.value = "";
+  const previewBox = document.getElementById("transfer-preview-box");
+  if (previewBox) previewBox.style.display = "none";
+
+  const selectEl = document.getElementById("transfer-dest-hen-select");
+  if (selectEl) {
+    selectEl.innerHTML = '<option value="" disabled selected>Loading candidate hens...</option>';
+    try {
+      const res = await Api.get('chickens?gender=FEMALE&status=ACTIVE&size=100');
+      const hens = (res && res.data && res.data.content) ? res.data.content : (res && res.content ? res.content : []);
+      const eligibleHens = hens.filter(h => String(h.id) !== String(chickId) && String(h.id) !== String(fosterId));
+
+      if (eligibleHens.length === 0) {
+        selectEl.innerHTML = '<option value="" disabled selected>No eligible foster hens found</option>';
+      } else {
+        selectEl.innerHTML = '<option value="" disabled selected>-- Select Destination Hen --</option>' +
+          eligibleHens.map(h => `<option value="${h.id}" data-name="${h.name || h.chickenCode}" data-code="${h.chickenCode}">${h.chickenCode} - ${h.name || 'Hen'} (ID: ${h.id})</option>`).join('');
+      }
+    } catch (e) {
+      console.error("Failed to load candidate hens", e);
+      selectEl.innerHTML = '<option value="" disabled selected>Error loading hens</option>';
+    }
+  }
+
+  const modal = document.getElementById("modal-transfer-chick-workflow");
+  if (modal) modal.style.display = "flex";
+};
+
+window.closeTransferChickModal = () => {
+  const modal = document.getElementById("modal-transfer-chick-workflow");
+  if (modal) modal.style.display = "none";
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("transfer-dest-hen-select")?.addEventListener("change", async (e) => {
+    const henId = e.target.value;
+    if (!henId) return;
+    const opt = e.target.options[e.target.selectedIndex];
+    const henName = opt.getAttribute("data-name") || "Hen";
+    const henCode = opt.getAttribute("data-code") || ("CHK-" + henId);
+
+    try {
+      const res = await Api.get(`chick-registration/mother/${henId}/chicks`);
+      const countBefore = (res && res.data && res.data.totalChicksWithHen !== undefined) ? res.data.totalChicksWithHen : 0;
+      
+      document.getElementById("prev-hen-name").textContent = henName;
+      document.getElementById("prev-hen-code").textContent = henCode;
+      document.getElementById("prev-hen-before").textContent = countBefore;
+      document.getElementById("prev-hen-after").textContent = countBefore + 1;
+      document.getElementById("transfer-preview-box").style.display = "block";
+    } catch (err) {
+      document.getElementById("prev-hen-name").textContent = henName;
+      document.getElementById("prev-hen-code").textContent = henCode;
+      document.getElementById("prev-hen-before").textContent = "0";
+      document.getElementById("prev-hen-after").textContent = "1";
+      document.getElementById("transfer-preview-box").style.display = "block";
+    }
+  });
+
+  document.getElementById("btn-continue-transfer")?.addEventListener("click", () => {
+    const chickId = document.getElementById("transfer-chick-id").value;
+    const destHenId = document.getElementById("transfer-dest-hen-select").value;
+    const reason = document.getElementById("transfer-reason").value.trim();
+
+    if (!destHenId) {
+      if (window.showToast) window.showToast("Please select a destination foster hen.", "error");
+      return;
+    }
+    if (!reason) {
+      if (window.showToast) window.showToast("Please state a reason for transferring the chick.", "error");
+      return;
+    }
+
+    const chickCode = document.getElementById("transfer-chick-code").textContent;
+    const bioMother = document.getElementById("transfer-bio-mother").textContent;
+    const currFoster = document.getElementById("transfer-curr-foster").textContent;
+    const newFosterCode = document.getElementById("prev-hen-code").textContent;
+    const beforeCount = document.getElementById("prev-hen-before").textContent;
+    const afterCount = document.getElementById("prev-hen-after").textContent;
+
+    document.getElementById("cfm-transfer-chick-code").textContent = chickCode;
+    document.getElementById("cfm-transfer-bio-mother").textContent = bioMother;
+    document.getElementById("cfm-transfer-curr-foster").textContent = currFoster;
+    document.getElementById("cfm-transfer-new-foster").textContent = newFosterCode;
+    document.getElementById("cfm-transfer-before").textContent = beforeCount;
+    document.getElementById("cfm-transfer-after").textContent = afterCount;
+    document.getElementById("cfm-transfer-reason").textContent = reason;
+
+    document.getElementById("modal-confirm-chick-transfer").style.display = "flex";
+  });
+
+  document.getElementById("btn-final-confirm-transfer")?.addEventListener("click", async () => {
+    const chickId = document.getElementById("transfer-chick-id").value;
+    const destHenId = document.getElementById("transfer-dest-hen-select").value;
+    const reason = document.getElementById("transfer-reason").value.trim();
+
+    try {
+      const response = await Api.post('chick-registration/transfer', {
+        chickIds: [parseInt(chickId, 10)],
+        destinationHenId: parseInt(destHenId, 10),
+        reason: reason
+      });
+
+      if (window.showSuccessToast) window.showSuccessToast(response.data?.message || "Chick transferred successfully.");
+      document.getElementById("modal-confirm-chick-transfer").style.display = "none";
+      window.closeTransferChickModal();
+
+      if (window.loadChickenDashboardStats) window.loadChickenDashboardStats();
+      if (window.reloadFlockTable) window.reloadFlockTable();
+      if (window.openDetailWorkspace) window.openDetailWorkspace({ dbId: chickId });
+    } catch (err) {
+      if (window.showToast) window.showToast(err.message || "Failed to transfer chick.", "error");
+    }
+  });
+
+  document.getElementById("btn-post-sep-yes")?.addEventListener("click", () => {
+    const chickId = document.getElementById("post-sep-chick-id").value;
+    const regId = document.getElementById("post-sep-reg-id").textContent;
+    window.closePostSepModal();
+    window.openIdentifyGenderModal(chickId, regId);
+  });
+
+  document.getElementById("btn-post-sep-no")?.addEventListener("click", async () => {
+    const chickId = document.getElementById("post-sep-chick-id").value;
+    window.closePostSepModal();
+    try {
+      await Api.post('chick-registration/gender', { chickId: parseInt(chickId, 10), identifyLater: true });
+    } catch (e) {}
+    if (window.showToast) window.showToast("Gender Identification Pending. The gender of this chick has not been identified yet.", "info");
+  });
+
+  document.getElementById("btn-close-post-sep-modal")?.addEventListener("click", window.closePostSepModal);
+
+  document.getElementById("btn-confirm-identify")?.addEventListener("click", async () => {
+    const chickId = document.getElementById("identify-chick-id").value;
+    const selectedRadio = document.querySelector('input[name="modal-gender-choice"]:checked');
+    if (!selectedRadio) {
+      if (window.showToast) window.showToast("Please select Male or Female gender before confirming.", "error");
+      return;
+    }
+
+    const genderVal = selectedRadio.value;
+    try {
+      const response = await Api.post('chick-registration/gender', {
+        chickId: parseInt(chickId, 10),
+        gender: genderVal
+      });
+
+      if (window.showSuccessToast) window.showSuccessToast(response.data?.message || `Gender successfully identified as ${genderVal}`);
+      window.closeIdentifyGenderModal();
+
+      if (window.loadChickenDashboardStats) window.loadChickenDashboardStats();
+      if (window.reloadFlockTable) window.reloadFlockTable();
+      if (window.openDetailWorkspace) window.openDetailWorkspace({ dbId: chickId });
+    } catch (err) {
+      if (window.showToast) window.showToast(err.message || "Failed to identify gender.", "error");
+    }
+  });
+
+  document.getElementById("btn-cancel-identify")?.addEventListener("click", window.closeIdentifyGenderModal);
+  document.getElementById("btn-close-identify-modal")?.addEventListener("click", window.closeIdentifyGenderModal);
+
+  document.getElementById("btn-confirm-correct")?.addEventListener("click", async () => {
+    const chickId = document.getElementById("correct-chick-id").value;
+    const newGender = document.getElementById("correct-new-gender").value;
+    const reason = document.getElementById("correct-reason").value.trim();
+
+    if (!reason) {
+      if (window.showToast) window.showToast("Please enter a reason for correcting the gender.", "error");
+      return;
+    }
+
+    try {
+      const response = await Api.post('chick-registration/gender', {
+        chickId: parseInt(chickId, 10),
+        gender: newGender,
+        reason: reason
+      });
+
+      if (window.showSuccessToast) window.showSuccessToast(response.data?.message || "Gender corrected successfully.");
+      window.closeCorrectGenderModal();
+
+      if (window.loadChickenDashboardStats) window.loadChickenDashboardStats();
+      if (window.reloadFlockTable) window.reloadFlockTable();
+      if (window.openDetailWorkspace) window.openDetailWorkspace({ dbId: chickId });
+    } catch (err) {
+      if (window.showToast) window.showToast(err.message || "Failed to correct gender.", "error");
+    }
+  });
+
+  document.getElementById("btn-cancel-correct")?.addEventListener("click", window.closeCorrectGenderModal);
+  document.getElementById("btn-close-correct-modal")?.addEventListener("click", window.closeCorrectGenderModal);
+  document.getElementById("btn-cancel-transfer-modal")?.addEventListener("click", window.closeTransferChickModal);
+  document.getElementById("btn-close-transfer-modal")?.addEventListener("click", window.closeTransferChickModal);
+  document.getElementById("btn-cancel-confirm-transfer")?.addEventListener("click", () => {
+    document.getElementById("modal-confirm-chick-transfer").style.display = "none";
+  });
+  document.getElementById("btn-close-confirm-transfer-modal")?.addEventListener("click", () => {
+    document.getElementById("modal-confirm-chick-transfer").style.display = "none";
+  });
+
+  document.getElementById("card-pending-gender-val")?.closest(".flock-stat-card")?.addEventListener("click", () => {
+    const filterGenderEl = document.getElementById("filter-gender");
+    if (filterGenderEl) {
+      filterGenderEl.value = "Pending Gender Identification";
+      if (filterGenderEl.refreshCustomSelect) filterGenderEl.refreshCustomSelect();
+      filterGenderEl.dispatchEvent(new Event("change"));
+    }
+  });
 });
 

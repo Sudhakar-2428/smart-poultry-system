@@ -42,6 +42,15 @@ public class SecurityUtils {
     }
 
     /**
+     * Retrieve farm ID of the currently logged-in user context.
+     */
+    public static Long getCurrentUserFarmId() {
+        return getCurrentUserDetails()
+                .map(details -> details.getUser() != null ? details.getUser().getId() : 1L)
+                .orElse(1L);
+    }
+
+    /**
      * Check if the current logged-in user has a specific role.
      */
     public static boolean hasRole(String roleName) {

@@ -13,10 +13,12 @@ import com.poultry.backend.entity.HealthStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import java.time.LocalDate;
 import java.util.List;
 
 public interface ChickenService {
     String generateNextChickenCode();
+    String generateNextPurchasedBirdCode(LocalDate purchaseDate);
     ChickenResponse createChicken(ChickenRequest request);
     ChickenResponse getChickenById(Long id);
     ChickenResponse updateChicken(Long id, ChickenRequest request);

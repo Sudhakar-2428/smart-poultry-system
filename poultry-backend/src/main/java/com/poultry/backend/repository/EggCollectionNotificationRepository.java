@@ -15,6 +15,7 @@ public interface EggCollectionNotificationRepository extends JpaRepository<EggCo
     List<EggCollectionNotification> findByStatus(String status);
     List<EggCollectionNotification> findByChickenIdAndNotificationDate(Long chickenId, LocalDate date);
     Optional<EggCollectionNotification> findFirstByChickenIdAndNotificationDate(Long chickenId, LocalDate date);
+    Optional<EggCollectionNotification> findFirstByHenCodeAndNotificationDate(String henCode, LocalDate date);
 
     @Query("SELECT e FROM EggCollectionNotification e WHERE e.status = 'PENDING' OR e.status = 'ESCALATED' ORDER BY e.createdAt DESC")
     List<EggCollectionNotification> findAllActivePending();

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Manage incubator cohorts, climate parameters, humidity metrics, and hatch success rates.">
-  <title>Hatching & Incubator | Smart Poultry Management System</title>
+  <meta name="description" content="Traditional Mother Hen Natural Hatching, Egg Selection, and 21-Day Brooding Lifecycle Management.">
+  <title>Natural Hatching | Smart Poultry Management System</title>
   
   <!-- Typography & Icons -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,6 +13,89 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
   <link rel="stylesheet" href="style.css">
+  <style>
+    .badge-auto-fetch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #EFF6FF;
+      color: #1D4ED8;
+      border: 1px solid #BFDBFE;
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .badge-user-input {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #FAF5FF;
+      color: #7E22CE;
+      border: 1px solid #E9D5FF;
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .badge-auto-calc {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #F0FDF4;
+      color: #15803D;
+      border: 1px solid #BBF7D0;
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .natural-hatch-card {
+      background: #FFFFFF;
+      border: 1.5px solid #E2E8F0;
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: 0 4px 14px rgba(15,23,42,0.02);
+      transition: all 0.2s ease;
+    }
+    .natural-hatch-card:hover {
+      border-color: #CBD5E1;
+    }
+    .stat-pill-box {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .stat-pill-box span {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #64748B;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .stat-pill-box strong {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #0F172A;
+    }
+    .input-highlight-box {
+      background: linear-gradient(135deg, #FAF5FF, #F3E8FF);
+      border: 2px solid #C084FC;
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 4px 16px rgba(168,85,247,0.08);
+    }
+  </style>
 </head>
 <body class="dashboard-page">
 
@@ -54,14 +137,14 @@
       <div class="weather-date-pill">
         <span id="nav-weather-info"><i class="fa-solid fa-cloud-sun"></i> 24°C Sunny</span>
         <span>•</span>
-        <span id="nav-date-info">July 16, 2026</span>
+        <span id="nav-date-info">August 15, 2026</span>
       </div>
     </div>
     <div class="top-nav-right">
-      <button class="nav-action-btn" aria-label="Notifications" onclick="alert('System checks: nominal.');">
+      <button class="nav-action-btn" aria-label="Notifications" onclick="window.location.href='notifications.html';">
         <i class="fa-regular fa-bell"></i>
       </button>
-      <div class="profile-avatar-wrapper" onclick="alert('Profile Config');">
+      <div class="profile-avatar-wrapper">
         <span class="fm-meta-details-text" style="text-align: right; margin-right: 2px;">
           <strong style="font-size: 0.88rem; display: block; color: var(--neutral-dark);">Sudhakar</strong>
           <span style="font-size: 0.72rem; color: var(--neutral-gray);">Owner</span>
@@ -78,7 +161,7 @@
         <li><a href="dashboard.html"><i class="fa-solid fa-chart-line"></i> <span class="sidebar-label">Dashboard</span></a></li>
         <li><a href="flock.html"><i class="fa-solid fa-feather-pointed"></i> <span class="sidebar-label">Chicken Management</span></a></li>
         <li><a href="egg-tracking.html"><i class="fa-solid fa-egg"></i> <span class="sidebar-label">Egg Tracking</span></a></li>
-        <li class="active"><a href="hatching.html"><i class="fa-solid fa-circle-notch"></i> <span class="sidebar-label">Hatching</span></a></li>
+        <li class="active"><a href="hatching.html"><i class="fa-solid fa-circle-notch"></i> <span class="sidebar-label">Natural Hatching</span></a></li>
         <li><a href="chick-growth.html"><i class="fa-solid fa-baby-carriage"></i> <span class="sidebar-label">Chick Growth</span></a></li>
         <li><a href="pairing.html"><i class="fa-solid fa-venus-mars"></i> <span class="sidebar-label">Pairing</span></a></li>
         <li><a href="health-records.html"><i class="fa-solid fa-house-medical"></i> <span class="sidebar-label">Health Records</span></a></li>
@@ -94,34 +177,34 @@
     <main class="dashboard-main-content">
       
       <!-- ==========================================
-           VIEW 1: LIST VIEW
+           VIEW 1: LIST VIEW (Active Natural Hatch Batches & History)
            ========================================== -->
       <div id="hatch-list-workspace" class="view-workspace">
-        <div class="dashboard-welcome-box" style="margin-bottom: 24px; display:flex; justify-content:space-between; align-items:center;">
+        <div class="dashboard-welcome-box" style="margin-bottom: 24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
           <div class="welcome-text">
-            <h1 style="font-size: 2rem;"><i class="fa-solid fa-circle-notch" style="color: var(--primary-green);"></i> Hatching Management</h1>
-            <p>Monitor incubator cohorts, natural brooding sessions, candling milestones, and hatch completion metrics.</p>
+            <h1 style="font-size: 2rem;"><i class="fa-solid fa-feather-pointed" style="color: var(--primary-green);"></i> Natural Hatching Management</h1>
+            <p>Traditional mother hen brooding sessions, 21-day natural incubation lifecycle, chicks recording, and hatch completion.</p>
           </div>
           <div style="display:flex; gap:12px;">
             <button class="btn btn-outline" id="btn-export-hatch-reports" style="background:#FFF; color:#334155; border:1px solid #CBD5E1;"><i class="fa-solid fa-file-export"></i> Export Reports</button>
-            <button class="btn btn-primary" id="btn-trigger-add-view"><i class="fa-solid fa-plus"></i> Set Hatch Batch</button>
+            <button class="btn btn-primary" id="btn-trigger-add-view" style="background: linear-gradient(135deg, #059669, #047857);"><i class="fa-solid fa-plus"></i> Start Natural Hatching</button>
           </div>
         </div>
 
-        <!-- Metric summaries (6 KPI Cards) -->
+        <!-- Metric summaries (KPI Cards) -->
         <div class="flock-stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom:24px;">
           <div class="flock-stat-card">
             <div class="stat-card-icon" style="background-color: rgba(76,175,80,0.1); color: var(--primary-green);"><i class="fa-solid fa-fire-burner"></i></div>
             <div class="stat-card-details">
               <span class="stat-number" id="stat-active-batches">0</span>
-              <span class="stat-label">Active Hatch Batches</span>
+              <span class="stat-label">Active Brooding Batches</span>
             </div>
           </div>
           <div class="flock-stat-card">
             <div class="stat-card-icon" style="background-color: rgba(59,130,246,0.1); color: #2563EB;"><i class="fa-solid fa-egg"></i></div>
             <div class="stat-card-details">
               <span class="stat-number" id="stat-incubating-eggs">0</span>
-              <span class="stat-label">Eggs Under Incubation</span>
+              <span class="stat-label">Eggs Under Hen Brooding</span>
             </div>
           </div>
           <div class="flock-stat-card">
@@ -142,7 +225,7 @@
             <div class="stat-card-icon" style="background-color: rgba(239,68,68,0.1); color: #DC2626;"><i class="fa-solid fa-heart-crack"></i></div>
             <div class="stat-card-details">
               <span class="stat-number" id="stat-failed-eggs">0</span>
-              <span class="stat-label">Failed Eggs</span>
+              <span class="stat-label">Unhatched Eggs</span>
             </div>
           </div>
           <div class="flock-stat-card">
@@ -160,13 +243,11 @@
               <tr>
                 <th>Hatch Batch ID</th>
                 <th>Mother Hen</th>
-                <th>Father Rooster</th>
-                <th>Egg Batch</th>
-                <th>Egg Count</th>
-                <th>Method</th>
+                <th>Paired Rooster</th>
+                <th>Eggs Kept</th>
                 <th>Start Date</th>
-                <th>Expected Hatch</th>
-                <th>Day Progress</th>
+                <th>Expected Hatch (+21d)</th>
+                <th>Brooding Progress</th>
                 <th>Status</th>
                 <th style="text-align:right;">Actions</th>
               </tr>
@@ -179,152 +260,292 @@
       </div>
 
       <!-- ==========================================
-           VIEW 2: FORM WORKSPACE (Full Page Create/Edit)
+           VIEW 2: FORM WORKSPACE (Natural Hatching Setup)
+           2-Column Layout: Left (Auto-Fetched) vs Right (User Input & Auto-Calculated)
            ========================================== -->
       <div id="hatch-form-workspace" class="view-workspace" style="display: none;">
         <div class="dashboard-welcome-box" style="margin-bottom: 24px; padding: 20px;">
           <button class="btn-back-link" id="btn-form-back"><i class="fa-solid fa-arrow-left"></i> Back to Batches</button>
           <div class="welcome-text" style="margin-top: 14px;">
-            <h1 id="form-title" style="font-size: 1.8rem;">Initialize Hatching Batch</h1>
-            <p>Log a new incubation cohort with custom environmental targets or natural brooding assignments.</p>
+            <h1 id="form-title" style="font-size: 1.8rem;"><i class="fa-solid fa-feather" style="color: #7C3AED;"></i> Start Traditional Natural Hatching</h1>
+            <p>Mother Hen Brooding Setup — Parentage and egg collection metrics are automatically retrieved from the system.</p>
           </div>
         </div>
 
-        <form id="form-hatch-editor">
-          <div class="form-sections-grid">
-            
-            <!-- Card 1: Method & Identification -->
-            <div class="form-section-card">
-              <div class="card-title-row">
-                <i class="fa-solid fa-microchip"></i>
-                <h3>1. Incubation Method & Setup</h3>
-              </div>
-              <div class="floating-label-group">
-                <input type="text" id="hatch-batch-id" placeholder=" " required readonly>
-                <label for="hatch-batch-id">Hatch Batch ID *</label>
-              </div>
-              <div class="floating-label-group">
-                <select id="hatch-method" required>
-                  <option value="INCUBATOR" selected>Machine Incubator</option>
-                  <option value="NATURAL_BROODING">Natural Brooding</option>
-                </select>
-                <label for="hatch-method">Incubation Method *</label>
-              </div>
-              
-              <div id="incubator-fields-group">
-                <div class="form-row">
-                  <div class="floating-label-group" style="flex:1;">
-                    <input type="text" id="hatch-device" value="SmartHatch Elite v2" placeholder=" " required>
-                    <label for="hatch-device">Incubator Number / Device *</label>
-                  </div>
-                  <div class="floating-label-group" style="flex:1;">
-                    <input type="text" id="hatch-tray" value="Tray #4 - Zone C" placeholder=" " required>
-                    <label for="hatch-tray">Tray Allocation *</label>
-                  </div>
-                </div>
-                <div class="floating-label-group">
-                  <input type="text" id="hatch-schedule" value="Auto-turn every 2 hours" placeholder=" ">
-                  <label for="hatch-schedule">Turning Schedule</label>
-                </div>
-              </div>
-
-              <div id="natural-fields-group" style="display:none;">
-                <div class="floating-label-group">
-                  <input type="text" id="hatch-nest-location" value="Coop A - Nest 3" placeholder=" ">
-                  <label for="hatch-nest-location">Nest Location</label>
-                </div>
-              </div>
-            </div>
-
-            <!-- Card 2: Source Egg Batch -->
-            <div class="form-section-card">
-              <div class="card-title-row">
-                <i class="fa-solid fa-cubes"></i>
-                <h3>2. Source Egg Batch Specs</h3>
-              </div>
-              <div class="floating-label-group" id="eggbatch-selector-group">
-                <select id="hatch-eggbatch" required>
-                  <option value="" disabled selected hidden>Choose an Egg Batch</option>
-                </select>
-                <label for="hatch-eggbatch">Source Egg Batch *</label>
-              </div>
-              <div class="floating-label-group">
-                <input type="number" id="hatch-raw-count" value="120" min="1" placeholder=" " required readonly>
-                <label for="hatch-raw-count">Total Eggs Set (qty) *</label>
-              </div>
-              <div class="form-row">
-                <div class="floating-label-group" style="flex:1;">
-                  <input type="date" id="hatch-setDate" required>
-                  <label for="hatch-setDate">Setting Date *</label>
-                </div>
-                <div class="floating-label-group" style="flex:1;">
-                  <input type="date" id="hatch-dueDate" required>
-                  <label for="hatch-dueDate">Expected Hatch Date *</label>
-                </div>
-              </div>
-            </div>
-
-            <!-- Card 3: Climate Controls -->
-            <div class="form-section-card">
-              <div class="card-title-row">
-                <i class="fa-solid fa-temperature-arrow-up"></i>
-                <h3>3. Heat & Humidity Settings</h3>
-              </div>
-              <div class="form-row">
-                <div class="floating-label-group" style="flex:1;">
-                  <input type="number" step="0.05" id="hatch-temp" value="37.5" required>
-                  <label for="hatch-temp">Target Temp (°C) *</label>
-                </div>
-                <div class="floating-label-group" style="flex:1;">
-                  <input type="number" id="hatch-hum" value="55" required>
-                  <label for="hatch-hum">Target Relative Hum (%) *</label>
-                </div>
-              </div>
-            </div>
-
-            <!-- Card 4: Status parameters -->
-            <div class="form-section-card">
-              <div class="card-title-row">
-                <i class="fa-solid fa-spinner"></i>
-                <h3>4. Status & Diagnostic Notes</h3>
-              </div>
-              <div class="floating-label-group">
-                <select id="hatch-status" required>
-                  <option value="ACTIVE" selected>Incubating / Active</option>
-                  <option value="COMPLETED">Completed</option>
-                  <option value="FAILED">Failed</option>
-                </select>
-                <label for="hatch-status">Active Pipeline Status *</label>
-              </div>
-              <div class="floating-label-group">
-                <textarea id="hatch-notes" rows="4" placeholder=" "></textarea>
-                <label for="hatch-notes">Operational comments...</label>
-              </div>
-            </div>
-
+        <!-- Hen Selector Box (Single Search Box with Dropdown Arrow Below) -->
+        <div id="form-hen-selector-box" style="background: white; border: 1.5px solid #E2E8F0; border-radius: 14px; padding: 20px 24px; margin-bottom: 24px; display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
+            <label for="input-search-mother-hen" style="font-size: 0.92rem; font-weight: 800; color: #1E293B; display: flex; align-items: center; gap: 8px; margin: 0;">
+              <i class="fa-solid fa-hand-pointer" style="color: #7C3AED;"></i> Select Mother Hen for Natural Hatching:
+            </label>
+            <span style="font-size: 0.78rem; font-weight: 700; color: #7C3AED; background: #FAF5FF; border: 1px solid #D8B4FE; padding: 3px 10px; border-radius: 20px;">
+              Requirement: &ge; 8 Undamaged Eggs
+            </span>
           </div>
 
-          <div class="form-actions-footer-bar">
-            <button type="button" class="btn btn-outline" id="btn-form-cancel">Cancel</button>
-            <button type="submit" class="btn btn-primary" id="btn-form-submit">Save Batch Setup</button>
+          <!-- Single Search Box with Dropdown Arrow -->
+          <div style="position: relative; width: 100%; max-width: 640px;">
+            <div style="position: relative; display: flex; align-items: center;">
+              <i class="fa-solid fa-magnifying-glass" style="position: absolute; left: 14px; color: #7C3AED; font-size: 0.95rem; pointer-events: none;"></i>
+              <input type="text" id="input-search-mother-hen" placeholder="Search or select eligible Mother Hen (e.g. CHK-000006)..." style="width: 100%; padding: 12px 42px 12px 40px; border: 1.5px solid #CBD5E1; border-radius: 10px; font-size: 0.95rem; font-weight: 600; color: #0F172A; background: white; outline: none; transition: border-color 0.2s;" autocomplete="off">
+              <div id="btn-toggle-mother-hen-dropdown" style="position: absolute; right: 10px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #64748B;">
+                <i class="fa-solid fa-chevron-down" id="icon-mother-hen-chevron" style="transition: transform 0.2s;"></i>
+              </div>
+            </div>
+
+            <!-- Floating Dropdown Menu showing eligible hens below the search box -->
+            <div id="dropdown-mother-hen-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: white; border: 1.5px solid #CBD5E1; border-radius: 12px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1); max-height: 320px; overflow-y: auto; z-index: 100; padding: 6px;">
+              <!-- Dynamically populated hen items -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Warning banner if hen already has active batch -->
+        <div id="form-duplicate-batch-warning" style="display: none; background: #FEF2F2; border: 1.5px solid #FECDD3; border-radius: 14px; padding: 18px 20px; margin-bottom: 24px;">
+          <div style="display: flex; align-items: center; gap: 10px; color: #991B1B; font-weight: 800; font-size: 1rem;">
+            <i class="fa-solid fa-triangle-exclamation" style="font-size: 1.2rem;"></i>
+            <span>This Mother Hen already has an active natural hatching batch!</span>
+          </div>
+          <p style="margin: 6px 0 14px 0; font-size: 0.85rem; color: #B91C1C;">A hen can only brood one active clutch at a time. View or complete the ongoing batch first.</p>
+          <button type="button" id="btn-view-ongoing-batch" class="btn" style="background: #DC2626; color: white; border: none; padding: 8px 18px; border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer;">
+            <i class="fa-solid fa-eye"></i> View Active Batch
+          </button>
+        </div>
+
+        <form id="form-natural-hatch-setup">
+          
+          <!-- 2-COLUMN GRID LAYOUT -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start;">
+            
+            <!-- ================= LEFT COLUMN: AUTOMATIC INFORMATION ================= -->
+            <div style="display: flex; flex-direction: column; gap: 20px;">
+              
+              <!-- Left Card 1: Mother Hen -->
+              <div class="natural-hatch-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(233,30,99,0.1); color: #E91E63; display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">
+                      <i class="fa-solid fa-feather"></i>
+                    </div>
+                    <h3 style="margin: 0; font-size: 1.1rem; font-weight: 800; color: #0F172A;">Mother Hen</h3>
+                  </div>
+                  <span class="badge-auto-fetch"><i class="fa-solid fa-link"></i> AUTO-FETCHED</span>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                  <div class="stat-pill-box">
+                    <span>Hen ID / Code</span>
+                    <strong id="card-hen-code" style="color: #2563EB; font-family: monospace; font-size: 1.05rem;">-</strong>
+                  </div>
+                  <div class="stat-pill-box">
+                    <span>Hen Name</span>
+                    <strong id="card-hen-name" style="font-size: 1.05rem;">-</strong>
+                  </div>
+                  <div class="stat-pill-box">
+                    <span>Breed</span>
+                    <strong id="card-hen-breed" style="font-size: 0.95rem;">-</strong>
+                  </div>
+                  <div class="stat-pill-box">
+                    <span>Status</span>
+                    <div>
+                      <span id="card-hen-status" class="chk-status-pill healthy" style="display: inline-block; margin-top: 4px;">ACTIVE</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Left Card 2: Paired Rooster -->
+              <div class="natural-hatch-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(59,130,246,0.1); color: #2563EB; display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">
+                      <i class="fa-solid fa-venus-mars"></i>
+                    </div>
+                    <h3 style="margin: 0; font-size: 1.1rem; font-weight: 800; color: #0F172A;">Paired Rooster</h3>
+                  </div>
+                  <span class="badge-auto-fetch"><i class="fa-solid fa-link"></i> AUTO-FETCHED FROM PAIRING</span>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                  <div class="stat-pill-box">
+                    <span>Rooster ID / Code</span>
+                    <strong id="card-rooster-code" style="color: #2563EB; font-family: monospace; font-size: 1.05rem;">-</strong>
+                  </div>
+                  <div class="stat-pill-box">
+                    <span>Rooster Name</span>
+                    <strong id="card-rooster-name" style="font-size: 1.05rem;">-</strong>
+                  </div>
+                  <div class="stat-pill-box">
+                    <span>Breed</span>
+                    <strong id="card-rooster-breed" style="font-size: 0.95rem;">-</strong>
+                  </div>
+                  <div class="stat-pill-box">
+                    <span>Pairing Status</span>
+                    <div>
+                      <span id="card-rooster-status" class="chk-status-pill breeding" style="display: inline-block; margin-top: 4px;">Active Pair</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Left Card 3: Egg Collection Information -->
+              <div class="natural-hatch-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(245,158,11,0.1); color: #D97706; display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">
+                      <i class="fa-solid fa-egg"></i>
+                    </div>
+                    <h3 style="margin: 0; font-size: 1.1rem; font-weight: 800; color: #0F172A;">Egg Collection Records</h3>
+                  </div>
+                  <span class="badge-auto-fetch"><i class="fa-solid fa-link"></i> AUTO-FETCHED FROM EGG TRACKING</span>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                  <div class="stat-pill-box">
+                    <span>Total Eggs Collected</span>
+                    <strong id="card-total-eggs" style="font-size: 1.3rem;">0</strong>
+                  </div>
+                  <div class="stat-pill-box">
+                    <span>Damaged Eggs</span>
+                    <strong id="card-damaged-eggs" style="color: #DC2626; font-size: 1.3rem;">0</strong>
+                  </div>
+                  <div class="stat-pill-box">
+                    <span>Not Damaged Eggs</span>
+                    <strong id="card-not-damaged-eggs" style="color: #059669; font-size: 1.3rem;">0</strong>
+                  </div>
+                  <div class="stat-pill-box" style="background: rgba(124,58,237,0.06); border-color: rgba(124,58,237,0.25);">
+                    <span style="color: #7C3AED;">Eligible for Natural Hatch</span>
+                    <strong id="card-eligible-eggs" style="color: #7C3AED; font-size: 1.4rem;">0</strong>
+                  </div>
+                </div>
+                <div style="font-size: 0.78rem; color: #64748B; padding: 6px 10px; background: #F8FAFC; border-radius: 8px;">
+                  <i class="fa-solid fa-clock-rotate-left" style="color: #94A3B8; margin-right: 4px;"></i> Latest Collection Date: <strong id="card-latest-egg-date" style="color: #334155;">-</strong>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- ================= RIGHT COLUMN: USER INPUT & AUTOMATIC CALCULATIONS ================= -->
+            <div style="display: flex; flex-direction: column; gap: 20px;">
+              
+              <!-- Right Card 1: ONLY USER INPUT -->
+              <div class="input-highlight-box">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                  <span class="badge-user-input"><i class="fa-solid fa-pen-to-square"></i> ONLY USER INPUT</span>
+                  <span style="font-size: 0.78rem; font-weight: 700; color: #7E22CE;" id="badge-eligible-max">Max: 0 Eggs</span>
+                </div>
+                
+                <label for="input-eggs-kept" style="display: block; font-size: 1.05rem; font-weight: 800; color: #581C87; margin-bottom: 6px;">
+                  Number of Eggs Kept for Hatching <span style="color: #DC2626;">*</span>
+                </label>
+                <p style="margin: 0 0 12px 0; font-size: 0.8rem; color: #7E22CE; line-height: 1.4;">
+                  Enter the exact number of eggs placed under the mother hen.
+                </p>
+                
+                <div style="position: relative;">
+                  <input type="number" id="input-eggs-kept" min="1" step="1" required 
+                         placeholder="Enter number of eggs..." 
+                         style="width: 100%; padding: 14px 16px; font-size: 1.3rem; font-weight: 800; color: #4C1D95; border: 2px solid #A855F7; border-radius: 12px; background: #FFFFFF; outline: none; box-shadow: 0 4px 12px rgba(124,58,237,0.1);">
+                </div>
+                
+                <div id="error-eggs-kept" style="display: none; color: #DC2626; font-size: 0.82rem; font-weight: 700; margin-top: 8px; background: #FEF2F2; padding: 6px 12px; border-radius: 8px; border: 1px solid #FECDD3;">
+                  <!-- Dynamic inline error message -->
+                </div>
+              </div>
+
+              <!-- Right Card 2: AUTOMATICALLY CALCULATED METRICS -->
+              <div class="natural-hatch-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(16,185,129,0.1); color: #059669; display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">
+                      <i class="fa-solid fa-calculator"></i>
+                    </div>
+                    <h3 style="margin: 0; font-size: 1.1rem; font-weight: 800; color: #0F172A;">Automatic Calculations</h3>
+                  </div>
+                  <span class="badge-auto-calc"><i class="fa-solid fa-check"></i> AUTOMATIC</span>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 12px;">
+                  
+                  <div style="display: flex; justify-content: space-between; align-items: center; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px 16px;">
+                    <div>
+                      <span style="font-size: 0.78rem; font-weight: 700; color: #64748B; display: block; text-transform: uppercase;">Eggs Not Kept</span>
+                      <span style="font-size: 0.72rem; color: #94A3B8;">(Eligible Eggs - Eggs Kept)</span>
+                    </div>
+                    <strong id="display-eggs-not-kept" style="font-size: 1.3rem; color: #2563EB; font-weight: 800;">-</strong>
+                  </div>
+
+                  <div style="display: flex; justify-content: space-between; align-items: center; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px 16px;">
+                    <div>
+                      <span style="font-size: 0.78rem; font-weight: 700; color: #64748B; display: block; text-transform: uppercase;">Hatching Start Date</span>
+                      <span style="font-size: 0.72rem; color: #94A3B8;">(Current Date in Asia/Kolkata)</span>
+                    </div>
+                    <strong id="display-start-date" style="font-size: 1.05rem; color: #0F172A; font-weight: 700;">-</strong>
+                  </div>
+
+                  <div style="display: flex; justify-content: space-between; align-items: center; background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 10px; padding: 12px 16px;">
+                    <div>
+                      <span style="font-size: 0.78rem; font-weight: 700; color: #065F46; display: block; text-transform: uppercase;">Expected Hatch Date</span>
+                      <span style="font-size: 0.72rem; color: #047857;">(Hatching Start Date + 21 Days)</span>
+                    </div>
+                    <strong id="display-expected-date" style="font-size: 1.05rem; color: #059669; font-weight: 800;">-</strong>
+                  </div>
+
+                </div>
+              </div>
+
+              <!-- Right Card 3: PROFESSIONAL SUMMARY REVIEW -->
+              <div class="natural-hatch-card" style="background: #F8FAFC; border: 1.5px solid #CBD5E1;">
+                <h4 style="margin: 0 0 12px 0; font-size: 0.9rem; font-weight: 800; color: #334155; text-transform: uppercase; letter-spacing: 0.5px;">
+                  <i class="fa-solid fa-clipboard-check" style="color: #059669; margin-right: 6px;"></i> Natural Hatching Summary Review
+                </h4>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 0.82rem;">
+                  <div style="color: #64748B;">Mother Hen:</div>
+                  <div style="font-weight: 700; color: #0F172A;" id="summary-mother-hen">-</div>
+                  
+                  <div style="color: #64748B;">Paired Rooster:</div>
+                  <div style="font-weight: 700; color: #0F172A;" id="summary-rooster">-</div>
+                  
+                  <div style="color: #64748B;">Total Collected / Eligible:</div>
+                  <div style="font-weight: 700; color: #0F172A;" id="summary-egg-counts">-</div>
+                  
+                  <div style="color: #64748B;">Clutch Kept / Not Kept:</div>
+                  <div style="font-weight: 800; color: #7C3AED;" id="summary-hatch-selection">-</div>
+
+                  <div style="color: #64748B;">Brooding Period:</div>
+                  <div style="font-weight: 700; color: #059669;" id="summary-brooding-period">-</div>
+                </div>
+              </div>
+
+              <!-- Action Footer Bar -->
+              <div style="display: flex; justify-content: flex-end; gap: 14px; margin-top: 10px;">
+                <button type="button" class="btn btn-outline" id="btn-form-cancel" style="padding: 12px 24px; font-weight: 600;">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="btn-form-submit" 
+                        style="background: linear-gradient(135deg, #059669, #047857); padding: 12px 32px; font-weight: 800; font-size: 1rem; border-radius: 10px; box-shadow: 0 4px 14px rgba(5,150,105,0.25);">
+                  <i class="fa-solid fa-play"></i> Start Natural Hatching
+                </button>
+              </div>
+
+            </div>
+
           </div>
         </form>
       </div>
 
       <!-- ==========================================
-           VIEW 3: DETAIL VIEW
+           VIEW 3: DETAIL VIEW (Natural Hatching Batch Details)
            ========================================== -->
       <div id="hatch-detail-workspace" class="view-workspace" style="display: none;">
         <div class="dashboard-welcome-box" style="margin-bottom: 24px; padding: 20px;">
           <button class="btn-back-link" id="btn-detail-back"><i class="fa-solid fa-arrow-left"></i> Back to Batches</button>
           <div class="welcome-text" style="margin-top: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap:16px;">
             <div>
-              <h1 style="font-size: 1.8rem;">Batch Clinical Spec Sheet</h1>
-              <p>Device diagnostics telemetry data reports for incubators.</p>
+              <h1 style="font-size: 1.8rem;" id="detail-batch-title">Natural Brooding Batch Details</h1>
+              <p>21-Day Traditional Mother Hen Natural Incubation, Chicks Born Record, and Completion.</p>
             </div>
-            <div style="display:flex; gap:10px;">
-              <button class="btn btn-outline" id="btn-detail-delete" style="color:#D32F2F;"><i class="fa-solid fa-trash-can"></i> Cancel Batch</button>
-              <button class="btn btn-primary" id="btn-detail-edit"><i class="fa-solid fa-pen-to-square"></i> Edit Details</button>
+            <div style="display:flex; gap:10px;" id="detail-actions-bar">
+              <!-- Rendered via JS -->
             </div>
           </div>
         </div>
@@ -337,189 +558,92 @@
     </main>
   </div>
 
-  <!-- MODAL: CANDLING RECORDS -->
-  <div class="modal-overlay" id="modal-record-candling" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.6); z-index:10000; align-items:center; justify-content:center;">
-    <div class="modal-card" style="background:#FFF; border-radius:16px; width:540px; max-width:92%; padding:24px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.1);">
+  <!-- MODAL: RECORD CHICKS BORN (Module 1 ID Generator) -->
+  <div class="modal-overlay" id="modal-record-chicks" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:9999; justify-content:center; align-items:center; backdrop-filter:blur(4px);">
+    <div style="background:#FFF; width:100%; max-width:460px; border-radius:18px; padding:26px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.15); border:1px solid #E2E8F0;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-        <h3 style="margin:0; font-size:1.2rem; color:#0F172A;"><i class="fa-solid fa-lightbulb" style="color:#F59E0B;"></i> Record Candling Check</h3>
-        <button id="btn-close-modal-candling" style="background:none; border:none; font-size:1.2rem; cursor:pointer; color:#64748B;">&times;</button>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="font-size:1.4rem;">🐣</span>
+          <h3 style="margin:0; font-size:1.2rem; font-weight:800; color:#0F172A;">Record Chicks Born</h3>
+        </div>
+        <button id="btn-close-record-chicks" style="background:none; border:none; font-size:1.3rem; cursor:pointer; color:#64748B;">&times;</button>
       </div>
       
-      <form id="form-candling-record">
-        <input type="hidden" id="candling-batch-id">
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
-          <div>
-            <label style="display:block; font-size:0.78rem; font-weight:600; color:#475569; margin-bottom:4px;">Candling Day *</label>
-            <select id="candling-day" style="width:100%; padding:8px; border-radius:8px; border:1px solid #CBD5E1;" required>
-              <option value="7">Day 7 (First Check)</option>
-              <option value="14">Day 14 (Mid-Term Check)</option>
-              <option value="18">Day 18 (Lockdown Check)</option>
-            </select>
-          </div>
-          <div>
-            <label style="display:block; font-size:0.78rem; font-weight:600; color:#475569; margin-bottom:4px;">Candling Date *</label>
-            <input type="date" id="candling-date" style="width:100%; padding:8px; border-radius:8px; border:1px solid #CBD5E1;" required>
-          </div>
-        </div>
-
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:16px;">
-          <div>
-            <label style="display:block; font-size:0.75rem; font-weight:600; color:#059669; margin-bottom:4px;">Fertile Eggs *</label>
-            <input type="number" id="candling-fertile" min="0" style="width:100%; padding:8px; border-radius:8px; border:1px solid #CBD5E1;" required>
-          </div>
-          <div>
-            <label style="display:block; font-size:0.75rem; font-weight:600; color:#D97706; margin-bottom:4px;">Infertile Eggs *</label>
-            <input type="number" id="candling-infertile" min="0" value="0" style="width:100%; padding:8px; border-radius:8px; border:1px solid #CBD5E1;" required>
-          </div>
-          <div>
-            <label style="display:block; font-size:0.75rem; font-weight:600; color:#DC2626; margin-bottom:4px;">Dead Embryos *</label>
-            <input type="number" id="candling-dead" min="0" value="0" style="width:100%; padding:8px; border-radius:8px; border:1px solid #CBD5E1;" required>
-          </div>
-        </div>
-
+      <form id="form-record-chicks">
+        <input type="hidden" id="record-chicks-batch-id">
         <div style="margin-bottom:16px;">
-          <label style="display:block; font-size:0.78rem; font-weight:600; color:#475569; margin-bottom:4px;">Remarks</label>
-          <textarea id="candling-remarks" rows="2" style="width:100%; padding:8px; border-radius:8px; border:1px solid #CBD5E1;" placeholder="Observations during candling..."></textarea>
+          <label for="record-chicks-count" style="font-size:0.85rem; font-weight:700; color:#334155; display:block; margin-bottom:6px;">Number of chicks born:</label>
+          <input type="number" id="record-chicks-count" min="1" value="1" required style="width:100%; padding:10px 14px; border:1.5px solid #CBD5E1; border-radius:8px; font-size:1.1rem; font-weight:800; color:#0F172A;">
         </div>
-
-        <div style="display:flex; justify-content:flex-end; gap:8px; margin-bottom:16px;">
-          <button type="button" id="btn-cancel-candling" style="padding:8px 16px; border-radius:8px; border:1px solid #CBD5E1; background:#FFF;">Cancel</button>
-          <button type="submit" style="padding:8px 16px; border-radius:8px; border:none; background:#2563EB; color:#FFF; font-weight:600;">Save Check</button>
-        </div>
-      </form>
-
-      <h4 style="margin:16px 0 8px 0; font-size:0.9rem; color:#0F172A;">Candling History</h4>
-      <div style="max-height:160px; overflow-y:auto;">
-        <table class="egg-table" style="width:100%; font-size:0.8rem; border-collapse:collapse;">
-          <thead>
-            <tr style="background:#F8FAFC; border-bottom:1px solid #E2E8F0;">
-              <th style="padding:6px; text-align:left;">Day</th>
-              <th style="padding:6px; text-align:left;">Date</th>
-              <th style="padding:6px; text-align:left;">Fertile</th>
-              <th style="padding:6px; text-align:left;">Infertile</th>
-              <th style="padding:6px; text-align:left;">Dead</th>
-            </tr>
-          </thead>
-          <tbody id="tbody-candling-history">
-            <tr><td colspan="5" style="text-align:center; padding:12px; color:#94A3B8;">No candling checks logged yet.</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: HATCH COMPLETION -->
-  <div class="modal-overlay" id="modal-complete-hatching" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.6); z-index:10000; align-items:center; justify-content:center;">
-    <div class="modal-card" style="background:#FFF; border-radius:16px; width:580px; max-width:92%; padding:24px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.1);">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-        <h3 style="margin:0; font-size:1.2rem; color:#0F172A;"><i class="fa-solid fa-flag-checkered" style="color:#059669;"></i> Complete Hatching Batch</h3>
-        <button id="btn-close-modal-hatch-complete" style="background:none; border:none; font-size:1.2rem; cursor:pointer; color:#64748B;">&times;</button>
-      </div>
-
-      <form id="form-hatch-completion">
-        <input type="hidden" id="completion-batch-id">
-        <div style="background:#F8FAFC; padding:12px; border-radius:8px; border:1px solid #E2E8F0; margin-bottom:16px; display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.85rem;">
-          <div><strong>Batch Code:</strong> <span id="lbl-complete-code" style="color:#8B5CF6; font-weight:700;">HB-2026-001</span></div>
-          <div><strong>Total Set Eggs:</strong> <span id="lbl-complete-total" style="color:#2563EB; font-weight:700;">100</span></div>
-        </div>
-
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:16px;">
-          <div>
-            <label style="display:block; font-size:0.75rem; font-weight:600; color:#475569; margin-bottom:4px;">Fertile Eggs *</label>
-            <input type="number" id="completion-fertile" min="0" style="width:100%; padding:8px; border-radius:8px; border:1px solid #CBD5E1;" required>
-          </div>
-          <div>
-            <label style="display:block; font-size:0.75rem; font-weight:600; color:#059669; margin-bottom:4px;">Hatched Chicks *</label>
-            <input type="number" id="completion-hatched" min="0" style="width:100%; padding:8px; border-radius:8px; border:1px solid #CBD5E1;" required>
-          </div>
-          <div>
-            <label style="display:block; font-size:0.75rem; font-weight:600; color:#059669; margin-bottom:4px;">Healthy Chicks *</label>
-            <input type="number" id="completion-healthy" min="0" style="width:100%; padding:8px; border-radius:8px; border:1px solid #CBD5E1;" required>
-          </div>
-        </div>
-
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:16px;">
-          <div>
-            <label style="display:block; font-size:0.75rem; font-weight:600; color:#D97706; margin-bottom:4px;">Weak Chicks</label>
-            <input type="number" id="completion-weak" min="0" value="0" style="width:100%; padding:8px; border-radius:8px; border:1px solid #CBD5E1;">
-          </div>
-          <div>
-            <label style="display:block; font-size:0.75rem; font-weight:600; color:#DC2626; margin-bottom:4px;">Dead Chicks</label>
-            <input type="number" id="completion-dead-chicks" min="0" value="0" style="width:100%; padding:8px; border-radius:8px; border:1px solid #CBD5E1;">
-          </div>
-          <div>
-            <label style="display:block; font-size:0.75rem; font-weight:600; color:#DC2626; margin-bottom:4px;">Dead Embryos</label>
-            <input type="number" id="completion-dead-embryos" min="0" value="0" style="width:100%; padding:8px; border-radius:8px; border:1px solid #CBD5E1;">
-          </div>
-        </div>
-
-        <div style="background:#F0FDF4; padding:10px; border-radius:8px; border:1px solid #BBF7D0; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:0.85rem; font-weight:600; color:#166534;">Calculated Hatch Success %:</span>
-          <strong id="lbl-calculated-percentage" style="font-size:1.1rem; color:#059669;">0.0%</strong>
-        </div>
-
         <div style="margin-bottom:16px;">
-          <label style="display:block; font-size:0.78rem; font-weight:600; color:#475569; margin-bottom:4px;">Completion Date *</label>
-          <input type="date" id="completion-date" style="width:100%; padding:8px; border-radius:8px; border:1px solid #CBD5E1;" required>
+          <label for="record-chicks-date" style="font-size:0.85rem; font-weight:700; color:#334155; display:block; margin-bottom:6px;">Hatch Date:</label>
+          <input type="date" id="record-chicks-date" style="width:100%; padding:10px 14px; border:1.5px solid #CBD5E1; border-radius:8px; font-size:0.95rem;">
         </div>
-
-        <div style="margin-bottom:16px;">
-          <label style="display:block; font-size:0.78rem; font-weight:600; color:#475569; margin-bottom:4px;">Remarks</label>
-          <textarea id="completion-remarks" rows="2" style="width:100%; padding:8px; border-radius:8px; border:1px solid #CBD5E1;" placeholder="Final hatch notes..."></textarea>
+        <div id="record-chicks-result-box" style="display:none; background:#F0FDF4; border:1px solid #BBF7D0; border-radius:10px; padding:14px; margin-bottom:16px;">
+          <div style="font-size:0.88rem; font-weight:800; color:#166534; margin-bottom:6px;">✓ Chicks Successfully Recorded!</div>
+          <div style="font-size:0.8rem; color:#15803D; margin-bottom:4px;">Permanent Registration IDs Created:</div>
+          <div id="record-chicks-generated-ids" style="font-family:monospace; font-weight:800; font-size:0.95rem; color:#065F46;"></div>
         </div>
-
-        <div style="display:flex; justify-content:flex-end; gap:8px;">
-          <button type="button" id="btn-cancel-hatch-complete" style="padding:8px 16px; border-radius:8px; border:1px solid #CBD5E1; background:#FFF;">Cancel</button>
-          <button type="submit" style="padding:8px 16px; border-radius:8px; border:none; background:#059669; color:#FFF; font-weight:600;"><i class="fa-solid fa-check"></i> Complete Hatch</button>
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+          <button type="button" id="btn-cancel-record-chicks" class="btn btn-outline">Cancel</button>
+          <button type="submit" id="btn-save-record-chicks" class="btn btn-primary" style="background:#059669; border-color:#059669; font-weight:700;">Save Chicks</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- MODAL: EXPORT REPORT -->
-  <div class="modal-overlay" id="modal-export-hatch-report" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.6); z-index:10000; align-items:center; justify-content:center;">
-    <div class="modal-card" style="background:#FFF; border-radius:16px; width:440px; max-width:92%; padding:24px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.1);">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-        <h3 style="margin:0; font-size:1.1rem; color:#0F172A;"><i class="fa-solid fa-file-export" style="color:#2563EB;"></i> Export Hatching Reports</h3>
-        <button id="btn-close-modal-hatch-export" style="background:none; border:none; font-size:1.2rem; cursor:pointer; color:#64748B;">&times;</button>
+  <!-- MODAL: HEN LEFT NEST CONFIRMATION -->
+  <div class="modal-overlay" id="modal-hen-left-confirm" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:9999; justify-content:center; align-items:center; backdrop-filter:blur(4px);">
+    <div style="background:#FFF; width:100%; max-width:420px; border-radius:18px; padding:24px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.15); border:1px solid #E2E8F0;">
+      <div style="text-align:center; margin-bottom:16px;">
+        <div style="width:56px; height:56px; background:#FFF7ED; color:#C2410C; border-radius:50%; display:flex; justify-content:center; align-items:center; margin:0 auto 12px auto; font-size:1.5rem;"><i class="fa-solid fa-feather"></i></div>
+        <h3 style="font-size:1.2rem; font-weight:800; color:#0F172A;">Has the hen left the nest?</h3>
+        <p style="font-size:0.85rem; color:#64748B; margin-top:6px;">This action logs that the hen left the brooding nest. The hatching record will remain active and stored in history.</p>
       </div>
-      <div style="margin-bottom:14px;">
-        <label style="display:block; font-size:0.78rem; font-weight:600; color:#475569; margin-bottom:4px;">Report Category *</label>
-        <select id="export-report-scope" style="width:100%; padding:8px; border-radius:8px; border:1px solid #CBD5E1;">
-          <option value="Hatch Batch Report">Hatch Batch Summary Report</option>
-          <option value="Incubator Report">Incubator Telemetry Report</option>
-          <option value="Natural Brooding Report">Natural Brooding Report</option>
-          <option value="Hatch Success Report">Hatch Success & Efficiency Report</option>
-        </select>
+      <input type="hidden" id="hen-left-batch-id">
+      <div style="display:flex; justify-content:center; gap:12px; margin-top:20px;">
+        <button type="button" id="btn-cancel-hen-left" class="btn btn-outline" style="min-width:100px;">Cancel</button>
+        <button type="button" id="btn-confirm-hen-left" class="btn" style="background:#EA580C; color:#FFF; min-width:140px; font-weight:700;">Confirm Hen Left</button>
       </div>
-      <div style="margin-bottom:20px;">
-        <label style="display:block; font-size:0.78rem; font-weight:600; color:#475569; margin-bottom:4px;">Export Format *</label>
-        <select id="export-report-format" style="width:100%; padding:8px; border-radius:8px; border:1px solid #CBD5E1;">
-          <option value="CSV">CSV Format (.csv)</option>
-          <option value="EXCEL">Microsoft Excel (.xls)</option>
-          <option value="PDF">PDF Printable Document</option>
-        </select>
+    </div>
+  </div>
+
+  <!-- MODAL: COMPLETE HATCHING BATCH CONFIRMATION -->
+  <div class="modal-overlay" id="modal-hatch-complete-confirm" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:9999; justify-content:center; align-items:center; backdrop-filter:blur(4px);">
+    <div style="background:#FFF; width:100%; max-width:460px; border-radius:18px; padding:24px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.15); border:1px solid #E2E8F0;">
+      <div style="text-align:center; margin-bottom:16px;">
+        <div style="width:56px; height:56px; background:#ECFDF5; color:#059669; border-radius:50%; display:flex; justify-content:center; align-items:center; margin:0 auto 12px auto; font-size:1.5rem;"><i class="fa-solid fa-flag-checkered"></i></div>
+        <h3 style="font-size:1.2rem; font-weight:800; color:#0F172A;">Complete Natural Hatching</h3>
+        <p style="font-size:0.85rem; color:#64748B; margin-top:6px;">Mark this natural brooding batch as completed and generate the breeding report.</p>
       </div>
-      <div style="display:flex; justify-content:flex-end; gap:8px;">
-        <button type="button" id="btn-cancel-hatch-export" style="padding:8px 16px; border-radius:8px; border:1px solid #CBD5E1; background:#FFF;">Cancel</button>
-        <button type="button" id="btn-confirm-hatch-export" style="padding:8px 16px; border-radius:8px; border:none; background:#2563EB; color:#FFF; font-weight:600;"><i class="fa-solid fa-download"></i> Download Report</button>
+      <input type="hidden" id="complete-hatch-batch-id">
+      <div style="margin-bottom:16px;">
+        <label for="complete-hatch-reason" style="font-size:0.85rem; font-weight:700; color:#334155; display:block; margin-bottom:6px;">Completion Reason (Optional):</label>
+        <input type="text" id="complete-hatch-reason" placeholder="e.g. All viable eggs hatched successfully" style="width:100%; padding:10px 14px; border:1.5px solid #CBD5E1; border-radius:8px; font-size:0.88rem;">
       </div>
+      <div style="display:flex; justify-content:center; gap:12px; margin-top:20px;">
+        <button type="button" id="btn-cancel-complete-hatch" class="btn btn-outline" style="min-width:100px;">Cancel</button>
+        <button type="button" id="btn-confirm-complete-hatch" class="btn btn-primary" style="background:#059669; border-color:#059669; min-width:150px; font-weight:700;">Confirm Completion</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: HATCHING REPORT -->
-  <div class="modal-overlay" id="modal-hatching-report" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.65); z-index:10000; align-items:center; justify-content:center;">
-    <div class="modal-card" style="background:#FFF; border-radius:16px; width:800px; max-width:94%; max-height:90vh; overflow-y:auto; padding:28px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.15);">
+  <div class="modal-overlay" id="modal-hatching-report" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:10000; align-items:center; justify-content:center; backdrop-filter:blur(4px);">
+    <div class="modal-card" style="background:#FFF; border-radius:18px; width:800px; max-width:94%; max-height:90vh; overflow-y:auto; padding:28px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.15); border:1px solid #E2E8F0;">
       <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #F1F5F9; padding-bottom:14px; margin-bottom:20px;">
         <div style="display:flex; align-items:center; gap:12px;">
-          <div style="width:40px; height:40px; border-radius:10px; background:rgba(5,150,105,0.1); color:#059669; display:flex; align-items:center; justify-content:center; font-size:1.4rem;">
+          <div style="width:42px; height:42px; border-radius:10px; background:rgba(5,150,105,0.1); color:#059669; display:flex; align-items:center; justify-content:center; font-size:1.4rem;">
             <i class="fa-solid fa-file-invoice"></i>
           </div>
           <div>
-            <h3 style="margin:0; font-size:1.3rem; color:#0F172A;">Hatching & Breeding Report</h3>
+            <h3 style="margin:0; font-size:1.3rem; color:#0F172A;">Natural Hatching & Breeding Report</h3>
             <span style="font-size:0.8rem; color:#64748B;">Automated Batch Telemetry & Parent Performance Summary</span>
           </div>
         </div>
         <div style="display:flex; gap:8px;">
-          <button id="btn-print-hatch-report" style="padding:6px 12px; border-radius:8px; border:1px solid #CBD5E1; background:#FFF; font-size:0.82rem; font-weight:600; cursor:pointer;"><i class="fa-solid fa-print"></i> Print PDF</button>
-          <button id="btn-close-modal-hatch-report" style="background:none; border:none; font-size:1.3rem; cursor:pointer; color:#64748B;">&times;</button>
+          <button id="btn-print-hatch-report" style="padding:6px 14px; border-radius:8px; border:1px solid #CBD5E1; background:#FFF; font-size:0.82rem; font-weight:700; cursor:pointer;"><i class="fa-solid fa-print"></i> Print PDF</button>
+          <button id="btn-close-modal-hatch-report" style="background:none; border:none; font-size:1.4rem; cursor:pointer; color:#64748B;">&times;</button>
         </div>
       </div>
 
@@ -541,29 +665,19 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   let incubatorBatches = [];
-  let eggBatches = [];
-  let activeEditId = null;
+  let currentEligibleHenData = null;
+  let allHensList = [];
 
   const listWorkspace = document.getElementById("hatch-list-workspace");
   const formWorkspace = document.getElementById("hatch-form-workspace");
   const detailWorkspace = document.getElementById("hatch-detail-workspace");
   const tbody = document.getElementById("hatch-table-tbody");
 
-  const methodSelect = document.getElementById("hatch-method");
-  const incubatorFieldsGroup = document.getElementById("incubator-fields-group");
-  const naturalFieldsGroup = document.getElementById("natural-fields-group");
-
-  if (methodSelect) {
-    methodSelect.addEventListener("change", () => {
-      if (methodSelect.value === "NATURAL_BROODING") {
-        incubatorFieldsGroup.style.display = "none";
-        naturalFieldsGroup.style.display = "block";
-      } else {
-        incubatorFieldsGroup.style.display = "block";
-        naturalFieldsGroup.style.display = "none";
-      }
-    });
-  }
+  const henSelectorBox = document.getElementById("form-hen-selector-box");
+  const warningDuplicate = document.getElementById("form-duplicate-batch-warning");
+  const eggsKeptInput = document.getElementById("input-eggs-kept");
+  const errorEggsKept = document.getElementById("error-eggs-kept");
+  const submitBtn = document.getElementById("btn-form-submit");
 
   function getTodayStr() {
     return new Date(new Date() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0];
@@ -580,6 +694,13 @@ document.addEventListener("DOMContentLoaded", () => {
     toast.innerHTML = `<i class="fa-solid fa-circle-check" style="color:#10B981; margin-right:4px;"></i> ${message}`;
     setTimeout(() => { toast.style.transform = "translateY(0)"; toast.style.opacity = "1"; }, 50);
     setTimeout(() => { toast.style.transform = "translateY(100px)"; toast.style.opacity = "0"; }, 3000);
+  }
+
+  function switchView(target) {
+    listWorkspace.style.display = "none";
+    formWorkspace.style.display = "none";
+    detailWorkspace.style.display = "none";
+    target.style.display = "block";
   }
 
   async function loadDashboardStats() {
@@ -601,15 +722,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function initDatabase() {
     try {
-      const [incRes, batchesRes] = await Promise.all([
-        Api.get('incubators?size=1000').catch(() => null),
-        Api.get('egg-collections/batches?size=1000').catch(() => null)
-      ]);
-
-      incubatorBatches = incRes?.success ? incRes.data.content : [];
-      eggBatches = batchesRes?.success ? batchesRes.data.content : [];
+      const incRes = await Api.get('incubators?size=1000').catch(() => null);
+      incubatorBatches = incRes?.success ? (incRes.data.content || incRes.data) : [];
     } catch (e) {
-      console.error(e);
+      console.error("Error loading batches:", e);
     }
     loadDashboardStats();
     renderTable();
@@ -617,42 +733,41 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function renderTable() {
     tbody.innerHTML = "";
-    if (incubatorBatches.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; color:var(--neutral-gray); font-style:italic; padding:32px;">No active hatch batches found. Send eggs to Hatching from Egg Collection to create batches automatically.</td></tr>`;
+    if (!incubatorBatches || incubatorBatches.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:var(--neutral-gray); font-style:italic; padding:32px;">No natural hatching batches found. Click 'Start Natural Hatching' or use 'Ready to Hatch' in Egg Tracking.</td></tr>`;
       return;
     }
 
     incubatorBatches.forEach(x => {
       let badgeClass = x.status === "COMPLETED" ? "healthy" : (x.status === "ACTIVE" ? "breeding" : "treatment");
-      let statusText = x.status === "ACTIVE" ? "Incubating" : x.status;
+      let statusText = x.status === "ACTIVE" ? "Brooding / Active" : x.status;
 
-      let methodLabel = x.incubationMethod === "NATURAL_BROODING" ? "Natural Brooding" : "Incubator";
-      let dayText = `Day ${x.currentDay || 1} of 21`;
-      let pct = x.progressPercentage || 0;
+      let dayNum = x.currentDay || 1;
+      let dayText = `Day ${dayNum} of 21`;
+      if (dayNum > 21 && dayNum <= 25) dayText = `Day ${dayNum} (Hatching Window)`;
+      if (dayNum > 25) dayText = `Day ${dayNum} (Overdue)`;
+      let pct = Math.min(100, Math.round((dayNum / 21) * 100));
 
       const tr = document.createElement("tr");
       tr.className = "flock-table-row";
-      tr.style.opacity = "1";
       tr.innerHTML = `
-        <td><strong style="color:#8B5CF6; font-family:monospace; font-size:0.95rem;">${x.batchCode}</strong></td>
+        <td><strong style="color:#7C3AED; font-family:monospace; font-size:0.95rem;">${x.batchCode}</strong></td>
         <td>
-          <strong style="color:#0F172A; font-size:0.88rem; display:block;">${x.sourceHenName || 'Hen'}</strong>
-          <span style="font-size:0.75rem; color:#64748B;">ID: ${x.sourceHenCode || x.sourceHenId || 'N/A'}</span>
+          <strong style="color:#0F172A; font-size:0.88rem; display:block;">${x.sourceHenName || 'Mother Hen'}</strong>
+          <span style="font-size:0.75rem; color:#2563EB; font-weight:700;">${x.sourceHenCode || ('ID: ' + (x.sourceHenId || 'N/A'))}</span>
         </td>
         <td>
-          <strong style="color:#0F172A; font-size:0.88rem; display:block;">${x.maleChickenName || 'Rooster'}</strong>
-          <span style="font-size:0.75rem; color:#64748B;">ID: ${x.maleChickenCode || x.maleChickenId || 'N/A'}</span>
+          <strong style="color:#0F172A; font-size:0.88rem; display:block;">${x.maleChickenName || 'Paired Rooster'}</strong>
+          <span style="font-size:0.75rem; color:#64748B;">${x.maleChickenCode || ('ID: ' + (x.maleChickenId || 'N/A'))}</span>
         </td>
-        <td><span style="font-weight:600; color:#475569;">${x.eggBatchCode || 'EB-101-01'}</span></td>
-        <td><strong style="color:#2563EB;">${x.totalEggs || 0} Eggs</strong></td>
-        <td><span style="font-weight:600; color:#334155;">${methodLabel}</span></td>
-        <td><span style="font-size:0.82rem; color:#475569;">${x.startDate}</span></td>
-        <td><span style="font-size:0.82rem; color:#059669; font-weight:600;">${x.expectedHatchDate}</span></td>
+        <td><strong style="color:#7C3AED; font-size:0.95rem;">${x.eggsKeptForHatching || x.totalEggs || 0} Eggs</strong></td>
+        <td><span style="font-size:0.82rem; color:#475569;">${x.startDate || '-'}</span></td>
+        <td><span style="font-size:0.82rem; color:#059669; font-weight:700;">${x.expectedHatchDate || '-'}</span></td>
         <td>
-          <div style="width:110px;">
+          <div style="width:120px;">
             <div style="font-size:0.75rem; font-weight:700; color:#0F172A; margin-bottom:2px;">${dayText}</div>
             <div style="width:100%; height:6px; background:#E2E8F0; border-radius:4px; overflow:hidden;">
-              <div style="width:${pct}%; height:100%; background:#2563EB;"></div>
+              <div style="width:${pct}%; height:100%; background:#059669;"></div>
             </div>
           </div>
         </td>
@@ -660,8 +775,9 @@ document.addEventListener("DOMContentLoaded", () => {
         <td style="text-align:right;">
           <div style="display:flex; gap:6px; justify-content:flex-end;">
             ${x.status === 'ACTIVE' ? `
-              <button class="btn-candling-action action-mini-btn" data-id="${x.id}" title="Candling Check" style="background:#FFFBEB; color:#D97706; border:1px solid #FDE68A;"><i class="fa-solid fa-lightbulb"></i></button>
-              <button class="btn-hatch-complete-action action-mini-btn" data-id="${x.id}" title="Complete Hatch" style="background:#ECFDF5; color:#059669; border:1px solid #A7F3D0;"><i class="fa-solid fa-flag-checkered"></i></button>
+              <button class="btn-record-chicks-action action-mini-btn" data-id="${x.id}" title="Record Chicks Born" style="background:#ECFDF5; color:#059669; border:1px solid #A7F3D0;"><i class="fa-solid fa-baby"></i></button>
+              <button class="btn-hen-left-action action-mini-btn" data-id="${x.id}" title="Hen Left Nest" style="background:#FFF7ED; color:#EA580C; border:1px solid #FED7AA;"><i class="fa-solid fa-feather"></i></button>
+              <button class="btn-hatch-complete-action action-mini-btn" data-id="${x.id}" title="Complete Hatch" style="background:#F3E8FF; color:#7C3AED; border:1px solid #DDD6FE;"><i class="fa-solid fa-flag-checkered"></i></button>
             ` : `
               <button class="btn-view-report-action action-mini-btn" data-id="${x.id}" title="View Hatching Report" style="background:#F0FDF4; color:#059669; border:1px solid #BBF7D0;"><i class="fa-solid fa-file-invoice"></i></button>
             `}
@@ -671,10 +787,12 @@ document.addEventListener("DOMContentLoaded", () => {
       `;
 
       tr.querySelector(".btn-view").addEventListener("click", () => openDetailView(x));
-      const candlingBtn = tr.querySelector(".btn-candling-action");
-      if (candlingBtn) candlingBtn.addEventListener("click", () => openCandlingModal(x));
+      const recordChicksBtn = tr.querySelector(".btn-record-chicks-action");
+      if (recordChicksBtn) recordChicksBtn.addEventListener("click", () => openRecordChicksModal(x));
+      const henLeftBtn = tr.querySelector(".btn-hen-left-action");
+      if (henLeftBtn) henLeftBtn.addEventListener("click", () => openHenLeftModal(x));
       const completeBtn = tr.querySelector(".btn-hatch-complete-action");
-      if (completeBtn) completeBtn.addEventListener("click", () => openHatchCompletionModal(x));
+      if (completeBtn) completeBtn.addEventListener("click", () => openCompleteHatchingModal(x));
       const reportBtn = tr.querySelector(".btn-view-report-action");
       if (reportBtn) reportBtn.addEventListener("click", () => openHatchingReportModal(x.id));
 
@@ -682,547 +800,718 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  function switchView(target) {
-    listWorkspace.style.display = "none";
-    formWorkspace.style.display = "none";
-    detailWorkspace.style.display = "none";
-    target.style.display = "block";
-  }
-
-  function openFormView(batch = null) {
-    const title = document.getElementById("form-title");
-    let selectEggBatch = document.getElementById("hatch-eggbatch");
-
-    selectEggBatch.innerHTML = '<option value="" disabled selected hidden>Choose an Egg Batch</option>';
-    selectEggBatch.disabled = false;
-
-    if (batch) {
-      activeEditId = batch.id;
-      title.textContent = `Edit Hatch Batch: ${batch.batchCode}`;
-      document.getElementById("hatch-batch-id").value = batch.batchCode;
-
-      const opt = document.createElement("option");
-      opt.value = batch.eggBatchId;
-      opt.textContent = batch.eggBatchCode || `Batch ID: ${batch.eggBatchId}`;
-      opt.selected = true;
-      selectEggBatch.appendChild(opt);
-      selectEggBatch.disabled = true;
-
-      document.getElementById("hatch-method").value = batch.incubationMethod || "INCUBATOR";
-      if (batch.incubationMethod === "NATURAL_BROODING") {
-        incubatorFieldsGroup.style.display = "none";
-        naturalFieldsGroup.style.display = "block";
-      } else {
-        incubatorFieldsGroup.style.display = "block";
-        naturalFieldsGroup.style.display = "none";
-      }
-
-      document.getElementById("hatch-device").value = batch.incubatorNumber || "SmartHatch Elite v2";
-      document.getElementById("hatch-tray").value = batch.trayNumber || "Tray #4";
-      document.getElementById("hatch-schedule").value = batch.turningSchedule || "Auto-turn every 2 hours";
-      document.getElementById("hatch-nest-location").value = batch.nestLocation || "Coop A - Nest 3";
-      document.getElementById("hatch-raw-count").value = batch.totalEggs || 0;
-
-      document.getElementById("hatch-setDate").value = batch.startDate;
-      document.getElementById("hatch-dueDate").value = batch.expectedHatchDate;
-      document.getElementById("hatch-temp").value = batch.temperature || 37.5;
-      document.getElementById("hatch-hum").value = batch.humidity || 55;
-
-      document.getElementById("hatch-status").value = batch.status || "ACTIVE";
-      document.getElementById("hatch-notes").value = batch.notes || "";
-    } else {
-      activeEditId = null;
-      title.textContent = "Initialize Hatch Batch";
-      document.getElementById("form-hatch-editor").reset();
-      document.getElementById("hatch-batch-id").value = `HB-2026-${String(Math.floor(Math.random() * 900) + 100)}`;
-      document.getElementById("hatch-setDate").value = getTodayStr();
-
-      const calculatedDue = new Date(new Date().getTime() + (21 * 24 * 60 * 60 * 1000)).toISOString().split('T')[0];
-      document.getElementById("hatch-dueDate").value = calculatedDue;
-
-      eggBatches.forEach(b => {
-        const opt = document.createElement("option");
-        opt.value = b.id;
-        opt.textContent = `${b.batchCode} (${b.totalEggs} eggs)`;
-        selectEggBatch.appendChild(opt);
-      });
-
-      selectEggBatch.onchange = (e) => {
-        const bId = parseInt(e.target.value, 10);
-        const eb = eggBatches.find(b => b.id === bId);
-        if (eb) {
-          document.getElementById("hatch-raw-count").value = eb.totalEggs;
+  // Populate Hen & Egg Data into the 2-Column Setup
+  async function loadNaturalHatchingSetupForHen(henId) {
+    try {
+      let henData = null;
+      try {
+        const res = await Api.get(`hatching/eligible/${henId}`);
+        if (res?.success && res?.data) {
+          henData = res.data;
         }
-      };
-    }
+      } catch (err) {
+        console.warn("Could not fetch hatching/eligible endpoint, using fallback:", err);
+      }
 
-    switchView(formWorkspace);
-  }
+      if (!henData) {
+        henData = allEligibleHens.find(h => Number(h.henId) === Number(henId));
+      }
 
-  document.getElementById("form-hatch-editor").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const payload = {
-      batchCode: document.getElementById("hatch-batch-id").value,
-      eggBatchId: Number(document.getElementById("hatch-eggbatch").value),
-      incubationMethod: document.getElementById("hatch-method").value,
-      incubatorNumber: document.getElementById("hatch-device").value,
-      trayNumber: document.getElementById("hatch-tray").value,
-      turningSchedule: document.getElementById("hatch-schedule").value,
-      nestLocation: document.getElementById("hatch-nest-location").value,
-      startDate: document.getElementById("hatch-setDate").value,
-      expectedHatchDate: document.getElementById("hatch-dueDate").value,
-      temperature: Number(document.getElementById("hatch-temp").value),
-      humidity: Number(document.getElementById("hatch-hum").value),
-      status: document.getElementById("hatch-status").value,
-      notes: document.getElementById("hatch-notes").value
-    };
+      if (!henData) {
+        alert("Failed to load natural hatching details for hen.");
+        return;
+      }
+      currentEligibleHenData = henData;
 
-    try {
-      if (activeEditId) {
-        await Api.put(`incubators/${activeEditId}`, payload);
-        showSuccessToast("✓ Hatch batch updated successfully.");
+      // 1. Check duplicate active batch
+      if (currentEligibleHenData.hasActiveHatchingBatch) {
+        warningDuplicate.style.display = "block";
+        document.getElementById("btn-view-ongoing-batch").onclick = () => {
+          const b = incubatorBatches.find(x => String(x.id) === String(currentEligibleHenData.activeHatchingBatchId));
+          if (b) openDetailView(b);
+        };
+        submitBtn.disabled = true;
       } else {
-        await Api.post('incubators', payload);
-        showSuccessToast("✓ Hatch batch scheduled successfully.");
+        warningDuplicate.style.display = "none";
+        submitBtn.disabled = false;
       }
-      await initDatabase();
-      switchView(listWorkspace);
-    } catch(err) {
-      console.error(err);
-    }
-  });
 
-  // Candling Modal Logic
-  const modalCandling = document.getElementById("modal-record-candling");
-  const formCandling = document.getElementById("form-candling-record");
-  const candlingBatchId = document.getElementById("candling-batch-id");
-  const candlingDateInput = document.getElementById("candling-date");
-  const candlingHistoryTbody = document.getElementById("tbody-candling-history");
+      // 2. Populate Mother Hen Card (Left 1)
+      document.getElementById("card-hen-code").textContent = currentEligibleHenData.henCode || `ID: ${currentEligibleHenData.henId}`;
+      document.getElementById("card-hen-name").textContent = currentEligibleHenData.henName || "Mother Hen";
+      document.getElementById("card-hen-breed").textContent = currentEligibleHenData.breed || "Country Chicken";
+      document.getElementById("card-hen-status").textContent = currentEligibleHenData.henStatus || "ACTIVE";
 
-  async function openCandlingModal(batch) {
-    candlingBatchId.value = batch.id;
-    candlingDateInput.value = getTodayStr();
-    formCandling.reset();
-    candlingBatchId.value = batch.id;
-    candlingDateInput.value = getTodayStr();
-    document.getElementById("candling-fertile").value = batch.totalEggs || 0;
+      // 3. Populate Paired Rooster Card (Left 2)
+      document.getElementById("card-rooster-code").textContent = currentEligibleHenData.pairedRoosterCode || (currentEligibleHenData.pairedRoosterId ? `ID: ${currentEligibleHenData.pairedRoosterId}` : "None (Unpaired)");
+      document.getElementById("card-rooster-name").textContent = currentEligibleHenData.pairedRoosterName || (currentEligibleHenData.pairedRoosterId ? "Alpha Rooster" : "Not Paired");
+      document.getElementById("card-rooster-breed").textContent = currentEligibleHenData.pairedRoosterBreed || (currentEligibleHenData.pairedRoosterId ? (currentEligibleHenData.breed || "Country Chicken") : "N/A");
+      document.getElementById("card-rooster-status").textContent = currentEligibleHenData.pairingStatus || (currentEligibleHenData.pairedRoosterId ? "Active Pair" : "Unpaired");
 
-    await loadCandlingHistory(batch.id);
-    modalCandling.style.display = "flex";
-  }
+      // 4. Populate Egg Collection Records Card (Left 3)
+      document.getElementById("card-total-eggs").textContent = currentEligibleHenData.totalEggsCollected || 0;
+      document.getElementById("card-damaged-eggs").textContent = currentEligibleHenData.damagedEggs || 0;
+      document.getElementById("card-not-damaged-eggs").textContent = currentEligibleHenData.notDamagedEggs || 0;
+      const eligible = currentEligibleHenData.eligibleEggsAvailable || currentEligibleHenData.notDamagedEggs || 0;
+      document.getElementById("card-eligible-eggs").textContent = eligible;
+      document.getElementById("badge-eligible-max").textContent = `Max: ${eligible} Eligible Eggs`;
+      document.getElementById("card-latest-egg-date").textContent = currentEligibleHenData.latestEggCollectionDate || getTodayStr();
 
-  async function loadCandlingHistory(batchId) {
-    try {
-      const res = await Api.get(`incubators/${batchId}/candling`).catch(() => null);
-      if (res?.success && res?.data) {
-        const records = res.data;
-        if (records.length === 0) {
-          candlingHistoryTbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:12px; color:#94A3B8;">No candling checks logged yet.</td></tr>`;
-        } else {
-          candlingHistoryTbody.innerHTML = records.map(r => `
-            <tr>
-              <td style="padding:6px;"><strong>Day ${r.candlingDay}</strong></td>
-              <td style="padding:6px;">${r.candlingDate}</td>
-              <td style="padding:6px; color:#059669; font-weight:600;">${r.fertileEggs}</td>
-              <td style="padding:6px; color:#D97706; font-weight:600;">${r.infertileEggs}</td>
-              <td style="padding:6px; color:#DC2626; font-weight:600;">${r.deadEmbryos}</td>
-            </tr>
-          `).join("");
-        }
-      }
-    } catch(e) {
-      console.error("Error loading candling history:", e);
+      // 5. Populate Dates (Right)
+      const today = getTodayStr();
+      const next21 = new Date();
+      next21.setDate(next21.getDate() + 21);
+      const next21Str = next21.toISOString().split('T')[0];
+
+      document.getElementById("display-start-date").textContent = currentEligibleHenData.suggestedStartDate || today;
+      document.getElementById("display-expected-date").textContent = currentEligibleHenData.suggestedExpectedHatchDate || next21Str;
+
+      // 6. Setup ONLY USER INPUT field (Right 1)
+      eggsKeptInput.max = eligible;
+      eggsKeptInput.value = eligible > 0 ? eligible : "";
+      
+      updateCalculatedMetrics();
+    } catch (e) {
+      console.error("Error loading natural hatching setup:", e);
+      alert("Error retrieving hen and egg collection details: " + (e.message || e));
     }
   }
 
-  document.getElementById("btn-close-modal-candling").addEventListener("click", () => modalCandling.style.display = "none");
-  document.getElementById("btn-cancel-candling").addEventListener("click", () => modalCandling.style.display = "none");
+  // Real-time calculation and validation of ONLY USER INPUT
+  function updateCalculatedMetrics() {
+    if (!currentEligibleHenData) return;
 
-  formCandling.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const batchId = candlingBatchId.value;
-    const payload = {
-      incubatorBatchId: Number(batchId),
-      candlingDay: Number(document.getElementById("candling-day").value),
-      candlingDate: candlingDateInput.value,
-      fertileEggs: Number(document.getElementById("candling-fertile").value),
-      infertileEggs: Number(document.getElementById("candling-infertile").value),
-      deadEmbryos: Number(document.getElementById("candling-dead").value),
-      remarks: document.getElementById("candling-remarks").value
-    };
+    const eligible = currentEligibleHenData.eligibleEggsAvailable || 0;
+    const rawVal = eggsKeptInput.value.trim();
+    const val = Number(rawVal);
 
-    try {
-      const res = await Api.post(`incubators/${batchId}/candling`, payload);
-      if (res?.success) {
-        showSuccessToast("✓ Candling check logged successfully.");
-        await loadCandlingHistory(batchId);
-        formCandling.reset();
-        candlingDateInput.value = getTodayStr();
-      }
-    } catch(err) {
-      console.error("Error saving candling check:", err);
-    }
-  });
+    const remainingEl = document.getElementById("display-eggs-not-kept");
+    const summaryHen = document.getElementById("summary-mother-hen");
+    const summaryRooster = document.getElementById("summary-rooster");
+    const summaryEggCounts = document.getElementById("summary-egg-counts");
+    const summaryHatch = document.getElementById("summary-hatch-selection");
+    const summaryPeriod = document.getElementById("summary-brooding-period");
 
-  // Hatch Completion Modal Logic
-  const modalHatchComplete = document.getElementById("modal-complete-hatching");
-  const formHatchComplete = document.getElementById("form-hatch-completion");
-  const completionBatchId = document.getElementById("completion-batch-id");
-  const completionDateInput = document.getElementById("completion-date");
-  const fertileInput = document.getElementById("completion-fertile");
-  const hatchedInput = document.getElementById("completion-hatched");
+    summaryHen.textContent = `${currentEligibleHenData.henName || 'Hen'} (${currentEligibleHenData.henCode})`;
+    summaryRooster.textContent = currentEligibleHenData.pairedRoosterName ? `${currentEligibleHenData.pairedRoosterName} (${currentEligibleHenData.pairedRoosterCode})` : "Unpaired";
+    summaryEggCounts.textContent = `${currentEligibleHenData.totalEggsCollected} Total / ${eligible} Eligible`;
+    summaryPeriod.textContent = `${currentEligibleHenData.suggestedStartDate} → ${currentEligibleHenData.suggestedExpectedHatchDate} (21 Days)`;
 
-  function openHatchCompletionModal(batch) {
-    completionBatchId.value = batch.id;
-    document.getElementById("lbl-complete-code").textContent = batch.batchCode;
-    document.getElementById("lbl-complete-total").textContent = batch.totalEggs || 0;
-    fertileInput.value = batch.totalEggs || 0;
-    hatchedInput.value = Math.round((batch.totalEggs || 0) * 0.9);
-    document.getElementById("completion-healthy").value = Math.round((batch.totalEggs || 0) * 0.9);
-    completionDateInput.value = getTodayStr();
-
-    updateCalculatedHatchPercentage();
-    modalHatchComplete.style.display = "flex";
-  }
-
-  function updateCalculatedHatchPercentage() {
-    const tot = Number(document.getElementById("lbl-complete-total").textContent) || 0;
-    const hatch = Number(hatchedInput.value) || 0;
-    const pct = tot > 0 ? ((hatch / tot) * 100).toFixed(1) : 0.0;
-    document.getElementById("lbl-calculated-percentage").textContent = pct + "%";
-  }
-
-  // Hatching Report Modal Logic
-  const modalHatchingReport = document.getElementById("modal-hatching-report");
-  const reportContentContainer = document.getElementById("hatching-report-container-content");
-
-  document.getElementById("btn-close-modal-hatch-report").addEventListener("click", () => modalHatchingReport.style.display = "none");
-
-  async function openHatchingReportModal(batchId) {
-    reportContentContainer.innerHTML = `<div style="text-align:center; padding:30px; color:#64748B;"><i class="fa-solid fa-spinner fa-spin" style="font-size:2rem; color:#2563EB;"></i><p>Generating Hatching & Breeding Report...</p></div>`;
-    modalHatchingReport.style.display = "flex";
-
-    try {
-      const res = await Api.get(`hatching-reports/batch/${batchId}`);
-      if (res?.success && res?.data) {
-        renderHatchingReportHTML(res.data);
-      } else {
-        reportContentContainer.innerHTML = `<div style="text-align:center; padding:24px; color:#EF4444;">Failed to load report data.</div>`;
-      }
-    } catch(e) {
-      console.error(e);
-      reportContentContainer.innerHTML = `<div style="text-align:center; padding:24px; color:#EF4444;">Error generating report.</div>`;
-    }
-  }
-
-  function renderHatchingReportHTML(r) {
-    const methodText = r.incubationMethod === "NATURAL_BROODING" ? "Natural Brooding" : "Machine Incubator";
-    reportContentContainer.innerHTML = `
-      <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:12px; padding:16px; margin-bottom:20px; display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; font-size:0.85rem;">
-        <div><span style="color:#64748B; display:block; font-size:0.75rem;">Hatch Batch ID:</span><strong style="color:#8B5CF6; font-size:0.95rem;">${r.hatchBatchCode}</strong></div>
-        <div><span style="color:#64748B; display:block; font-size:0.75rem;">Egg Batch ID:</span><strong>${r.eggBatchCode || 'EB-101-01'}</strong></div>
-        <div><span style="color:#64748B; display:block; font-size:0.75rem;">Pairing ID:</span><strong>${r.pairingCode || 'PAIR-001'}</strong></div>
-        <div><span style="color:#64748B; display:block; font-size:0.75rem;">Report Date:</span><strong>${new Date(r.reportDate).toLocaleDateString()}</strong></div>
-        <div><span style="color:#64748B; display:block; font-size:0.75rem;">Farm Name:</span><strong>${r.farmName || 'Greenfield Hatchery'}</strong></div>
-      </div>
-
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px;">
-        <div style="background:#FFF; border:1px solid #E2E8F0; border-radius:12px; padding:16px; box-shadow:0 1px 3px rgba(0,0,0,0.05);">
-          <h4 style="margin:0 0 12px 0; color:#0F172A; font-size:0.95rem; display:flex; align-items:center; gap:8px;"><i class="fa-solid fa-venus" style="color:#EC4899;"></i> Mother Hen</h4>
-          <table class="egg-table" style="width:100%; font-size:0.82rem;">
-            <tr><td style="color:#64748B;">Reg Number:</td><td><strong>${r.motherHenCode || 'HEN-101'}</strong></td></tr>
-            <tr><td style="color:#64748B;">Hen Name:</td><td><strong>${r.motherHenName || 'Hen'}</strong></td></tr>
-            <tr><td style="color:#64748B;">Breed:</td><td>${r.motherHenBreed || 'Country Chicken'}</td></tr>
-            <tr><td style="color:#64748B;">Age:</td><td>${r.motherHenAge || '24 Months'}</td></tr>
-            <tr><td style="color:#64748B;">Origin:</td><td>${r.motherHenOrigin || 'Farm Born'}</td></tr>
-          </table>
-        </div>
-
-        <div style="background:#FFF; border:1px solid #E2E8F0; border-radius:12px; padding:16px; box-shadow:0 1px 3px rgba(0,0,0,0.05);">
-          <h4 style="margin:0 0 12px 0; color:#0F172A; font-size:0.95rem; display:flex; align-items:center; gap:8px;"><i class="fa-solid fa-mars" style="color:#3B82F6;"></i> Father Rooster</h4>
-          <table class="egg-table" style="width:100%; font-size:0.82rem;">
-            <tr><td style="color:#64748B;">Reg Number:</td><td><strong>${r.fatherRoosterCode || 'ROO-202'}</strong></td></tr>
-            <tr><td style="color:#64748B;">Rooster Name:</td><td><strong>${r.fatherRoosterName || 'Rooster'}</strong></td></tr>
-            <tr><td style="color:#64748B;">Breed:</td><td>${r.fatherRoosterBreed || 'Country Chicken'}</td></tr>
-            <tr><td style="color:#64748B;">Age:</td><td>${r.fatherRoosterAge || '30 Months'}</td></tr>
-            <tr><td style="color:#64748B;">Origin:</td><td>${r.fatherRoosterOrigin || 'Farm Born'}</td></tr>
-          </table>
-        </div>
-      </div>
-
-      <div style="background:#FFF; border:1px solid #E2E8F0; border-radius:12px; padding:16px; margin-bottom:20px;">
-        <h4 style="margin:0 0 12px 0; color:#0F172A; font-size:0.95rem;"><i class="fa-solid fa-dna" style="color:#8B5CF6;"></i> Breeding & Setup Parameters</h4>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px; font-size:0.82rem;">
-          <div><span style="color:#64748B; display:block;">Pairing Date:</span><strong>${r.pairingDate || 'N/A'}</strong></div>
-          <div><span style="color:#64748B; display:block;">Egg Laying Start:</span><strong>${r.eggLayingStartDate || 'N/A'}</strong></div>
-          <div><span style="color:#64748B; display:block;">Collection Period:</span><strong>${r.collectionPeriodDays || 14} Days</strong></div>
-          <div><span style="color:#64748B; display:block;">Method:</span><strong>${methodText}</strong></div>
-          <div><span style="color:#64748B; display:block;">Equipment / Nest:</span><strong>${r.equipmentOrNest || 'SmartHatch Elite v2'}</strong></div>
-        </div>
-      </div>
-
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px;">
-        <div style="background:#FFF; border:1px solid #E2E8F0; border-radius:12px; padding:16px;">
-          <h4 style="margin:0 0 10px 0; color:#0F172A; font-size:0.9rem;"><i class="fa-solid fa-basket-shopping" style="color:#D97706;"></i> Egg Collection Summary</h4>
-          <table class="egg-table" style="width:100%; font-size:0.82rem;">
-            <tr><td style="color:#64748B;">Total Collected:</td><td><strong>${r.totalEggsCollected} Eggs</strong></td></tr>
-            <tr><td style="color:#64748B;">Selected For Hatching:</td><td><strong style="color:#2563EB;">${r.eggsSelectedForHatching} Eggs</strong></td></tr>
-            <tr><td style="color:#64748B;">Healthy Eggs:</td><td><strong style="color:#059669;">${r.healthyEggs} Eggs</strong></td></tr>
-            <tr><td style="color:#64748B;">Broken Eggs:</td><td>${r.brokenEggs} Eggs</td></tr>
-            <tr><td style="color:#64748B;">Rejected Eggs:</td><td>${r.rejectedEggs} Eggs</td></tr>
-          </table>
-        </div>
-
-        <div style="background:#FFF; border:1px solid #E2E8F0; border-radius:12px; padding:16px;">
-          <h4 style="margin:0 0 10px 0; color:#0F172A; font-size:0.9rem;"><i class="fa-solid fa-lightbulb" style="color:#F59E0B;"></i> Candling Milestone Logs</h4>
-          <table class="egg-table" style="width:100%; font-size:0.8rem;">
-            <thead>
-              <tr style="background:#F8FAFC;"><th>Check</th><th>Fertile</th><th>Infertile</th><th>Dead</th></tr>
-            </thead>
-            <tbody>
-              <tr><td><strong>Day 7</strong></td><td style="color:#059669;">${r.day7Fertile}</td><td style="color:#D97706;">${r.day7Infertile}</td><td style="color:#DC2626;">${r.day7DeadEmbryos}</td></tr>
-              <tr><td><strong>Day 14</strong></td><td style="color:#059669;">${r.day14Fertile}</td><td style="color:#D97706;">${r.day14Infertile}</td><td style="color:#DC2626;">${r.day14DeadEmbryos}</td></tr>
-              <tr><td><strong>Day 18</strong></td><td style="color:#059669;">${r.day18Fertile}</td><td style="color:#D97706;">${r.day18Infertile}</td><td style="color:#DC2626;">${r.day18DeadEmbryos}</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div style="background:#FFF; border:1px solid #E2E8F0; border-radius:12px; padding:16px; margin-bottom:20px;">
-        <h4 style="margin:0 0 12px 0; color:#0F172A; font-size:0.95rem;"><i class="fa-solid fa-square-poll-vertical" style="color:#059669;"></i> Hatch Results & Performance Metrics</h4>
-        <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; text-align:center; margin-bottom:14px;">
-          <div style="background:#EFF6FF; padding:12px; border-radius:10px;">
-            <span style="font-size:0.75rem; color:#1D4ED8; font-weight:600; display:block;">Fertility Rate</span>
-            <strong style="font-size:1.2rem; color:#1E40AF;">${(r.fertilityRate || 0).toFixed(1)}%</strong>
-          </div>
-          <div style="background:#ECFDF5; padding:12px; border-radius:10px;">
-            <span style="font-size:0.75rem; color:#047857; font-weight:600; display:block;">Hatch Success</span>
-            <strong style="font-size:1.2rem; color:#065F46;">${(r.hatchSuccessRate || 0).toFixed(1)}%</strong>
-          </div>
-          <div style="background:#F0FDF4; padding:12px; border-radius:10px;">
-            <span style="font-size:0.75rem; color:#15803D; font-weight:600; display:block;">Healthy Chicks %</span>
-            <strong style="font-size:1.2rem; color:#166534;">${(r.healthyChickRate || 0).toFixed(1)}%</strong>
-          </div>
-          <div style="background:#FEF2F2; padding:12px; border-radius:10px;">
-            <span style="font-size:0.75rem; color:#B91C1C; font-weight:600; display:block;">Loss %</span>
-            <strong style="font-size:1.2rem; color:#991B1B;">${(r.lossPercentage || 0).toFixed(1)}%</strong>
-          </div>
-        </div>
-
-        <table class="egg-table" style="width:100%; font-size:0.85rem;">
-          <tr><td>Total Eggs Set: <strong>${r.totalEggsSet}</strong></td><td>Fertile Eggs: <strong>${r.fertileEggs}</strong></td><td>Hatched Chicks: <strong style="color:#059669;">🐥 ${r.hatchedChicks}</strong></td></tr>
-          <tr><td>Healthy Chicks: <strong style="color:#059669;">${r.healthyChicks}</strong></td><td>Weak Chicks: <strong style="color:#D97706;">${r.weakChicks}</strong></td><td>Dead Chicks: <strong style="color:#DC2626;">${r.deadChicks}</strong></td></tr>
-        </table>
-      </div>
-    `;
-
-    document.getElementById("btn-print-hatch-report").onclick = () => {
-      const printWin = window.open("", "_blank");
-      printWin.document.write(`
-        <html><head><title>Hatching Report - ${r.hatchBatchCode}</title>
-        <style>body{font-family:sans-serif; padding:20px; color:#0F172A;} table{width:100%; border-collapse:collapse; margin:10px 0;} td,th{border:1px solid #CBD5E1; padding:6px 10px; font-size:0.85rem;}</style>
-        </head><body>
-        <h2>Smart Poultry System - Hatching & Breeding Report</h2>
-        ${reportContentContainer.innerHTML}
-        </body></html>
-      `);
-      printWin.document.close();
-      printWin.focus();
-      setTimeout(() => printWin.print(), 500);
-    };
-  }
-
-  formHatchComplete.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const payload = {
-      incubatorBatchId: Number(completionBatchId.value),
-      fertileEggs: Number(fertileInput.value),
-      hatchedChicks: Number(hatchedInput.value),
-      healthyChicks: Number(document.getElementById("completion-healthy").value),
-      weakChicks: Number(document.getElementById("completion-weak").value),
-      deadChicks: Number(document.getElementById("completion-dead-chicks").value),
-      deadEmbryos: Number(document.getElementById("completion-dead-embryos").value),
-      recordedDate: completionDateInput.value,
-      remarks: document.getElementById("completion-remarks").value
-    };
-
-    try {
-      const res = await Api.post('hatch-results', payload);
-      if (res?.success) {
-        modalHatchComplete.style.display = "none";
-        showSuccessToast("✓ Hatch completed and results stored successfully.");
-        await initDatabase();
-      }
-    } catch(err) {
-      console.error("Error completing hatch:", err);
-    }
-  });
-
-  // Export Modal Engine
-  const modalExport = document.getElementById("modal-export-hatch-report");
-  const btnExportReports = document.getElementById("btn-export-hatch-reports");
-  const btnCloseModalExport = document.getElementById("btn-close-modal-hatch-export");
-  const btnCancelExport = document.getElementById("btn-cancel-hatch-export");
-  const btnConfirmExport = document.getElementById("btn-confirm-hatch-export");
-
-  if (btnExportReports) {
-    btnExportReports.addEventListener("click", () => modalExport.style.display = "flex");
-  }
-  if (btnCloseModalExport) {
-    btnCloseModalExport.addEventListener("click", () => modalExport.style.display = "none");
-  }
-  if (btnCancelExport) {
-    btnCancelExport.addEventListener("click", () => modalExport.style.display = "none");
-  }
-  if (btnConfirmExport) {
-    btnConfirmExport.addEventListener("click", () => {
-      const scope = document.getElementById("export-report-scope").value;
-      const format = document.getElementById("export-report-format").value;
-      generateExport(scope, format);
-      modalExport.style.display = "none";
-    });
-  }
-
-  function generateExport(scope, format) {
-    const exportData = incubatorBatches.map(item => ({
-      "Hatch Batch ID": item.batchCode || "HB-2026-001",
-      "Mother Hen": item.sourceHenCode || item.sourceHenId || "N/A",
-      "Father Rooster": item.maleChickenCode || item.maleChickenId || "N/A",
-      "Egg Batch": item.eggBatchCode || "EB-101-01",
-      "Egg Count": item.totalEggs || 0,
-      "Method": item.incubationMethod || "INCUBATOR",
-      "Start Date": item.startDate || "",
-      "Expected Hatch": item.expectedHatchDate || "",
-      "Current Day": item.currentDay || 1,
-      "Status": item.status || "ACTIVE"
-    }));
-
-    if (exportData.length === 0) {
-      alert("No hatching batch data available to export.");
+    // Validation Rules
+    if (!rawVal || isNaN(val)) {
+      errorEggsKept.textContent = "Please enter the number of eggs kept for hatching.";
+      errorEggsKept.style.display = "block";
+      remainingEl.textContent = "- (invalid)";
+      remainingEl.style.color = "#DC2626";
+      summaryHatch.textContent = "-";
+      submitBtn.disabled = true;
       return;
     }
 
-    const fileName = `Hatching_Report_${scope.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0,10)}`;
+    if (!Number.isInteger(val)) {
+      errorEggsKept.textContent = "Whole numbers only. Decimals are not permitted.";
+      errorEggsKept.style.display = "block";
+      remainingEl.textContent = "- (invalid decimal)";
+      remainingEl.style.color = "#DC2626";
+      summaryHatch.textContent = "-";
+      submitBtn.disabled = true;
+      return;
+    }
 
-    if (format === "CSV") {
-      const headers = Object.keys(exportData[0]).join(",");
-      const rows = exportData.map(row => Object.values(row).map(v => `"${String(v).replace(/"/g, '""')}"`).join(","));
-      const csvContent = "data:text/csv;charset=utf-8," + [headers, ...rows].join("\n");
-      const encodedUri = encodeURI(csvContent);
-      const link = document.createElement("a");
-      link.setAttribute("href", encodedUri);
-      link.setAttribute("download", `${fileName}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    } else if (format === "EXCEL") {
-      const headers = Object.keys(exportData[0]).join("\t");
-      const rows = exportData.map(row => Object.values(row).join("\t"));
-      const excelContent = "data:application/vnd.ms-excel;charset=utf-8," + encodeURIComponent([headers, ...rows].join("\n"));
-      const link = document.createElement("a");
-      link.setAttribute("href", excelContent);
-      link.setAttribute("download", `${fileName}.xls`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    } else if (format === "PDF") {
-      const printWindow = window.open("", "_blank");
-      const html = `
-        <html>
-        <head>
-          <title>${fileName}</title>
-          <style>
-            body { font-family: sans-serif; padding: 20px; color: #0F172A; }
-            h2 { color: #2563EB; margin-bottom: 4px; }
-            p { color: #64748B; font-size: 0.9rem; margin-top: 0; }
-            table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-            th, td { border: 1px solid #CBD5E1; padding: 8px 12px; text-align: left; font-size: 0.85rem; }
-            th { background: #F1F5F9; font-weight: 700; color: #334155; }
-          </style>
-        </head>
-        <body>
-          <h2>Smart Poultry System - ${scope}</h2>
-          <p>Generated on: ${new Date().toLocaleString()}</p>
-          <table>
-            <thead>
-              <tr>${Object.keys(exportData[0]).map(h => `<th>${h}</th>`).join('')}</tr>
-            </thead>
-            <tbody>
-              ${exportData.map(r => `<tr>${Object.values(r).map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}
-            </tbody>
-          </table>
-        </body>
-        </html>
-      `;
-      printWindow.document.write(html);
-      printWindow.document.close();
-      printWindow.focus();
-      setTimeout(() => printWindow.print(), 500);
+    if (val <= 0) {
+      errorEggsKept.textContent = "Number of eggs kept for hatching must be greater than 0.";
+      errorEggsKept.style.display = "block";
+      remainingEl.textContent = "- (invalid)";
+      remainingEl.style.color = "#DC2626";
+      summaryHatch.textContent = "-";
+      submitBtn.disabled = true;
+      return;
+    }
+
+    if (val > eligible) {
+      errorEggsKept.textContent = `Only ${eligible} eligible egg${eligible === 1 ? '' : 's'} ${eligible === 1 ? 'is' : 'are'} available for hatching.`;
+      errorEggsKept.style.display = "block";
+      remainingEl.textContent = "- (exceeds available)";
+      remainingEl.style.color = "#DC2626";
+      summaryHatch.textContent = "-";
+      submitBtn.disabled = true;
+      return;
+    }
+
+    // Valid Input
+    errorEggsKept.style.display = "none";
+    const eggsNotKept = eligible - val;
+    remainingEl.textContent = `${eggsNotKept} Egg${eggsNotKept === 1 ? '' : 's'}`;
+    remainingEl.style.color = "#2563EB";
+    summaryHatch.textContent = `${val} Kept for Hatch / ${eggsNotKept} Not Kept`;
+    
+    if (!currentEligibleHenData.hasActiveHatchingBatch) {
+      submitBtn.disabled = false;
     }
   }
 
-  function openDetailView(batch) {
-    document.getElementById("btn-detail-delete").onclick = () => {
-      if (confirm(`Cancel hatch batch ${batch.batchCode}?`)) deleteBatch(batch.id);
-    };
-    document.getElementById("btn-detail-edit").onclick = () => {
-      openFormView(batch);
-    };
+  eggsKeptInput.addEventListener("input", updateCalculatedMetrics);
 
-    let badgeClass = batch.status === "COMPLETED" ? "healthy" : (batch.status === "ACTIVE" ? "breeding" : "treatment");
-    let statusText = batch.status === "ACTIVE" ? "Incubating" : batch.status;
-    let methodLabel = batch.incubationMethod === "NATURAL_BROODING" ? "Natural Brooding" : "Machine Incubator";
+  let allEligibleHens = [];
+  let isDropdownOpen = false;
 
-    document.getElementById("hatch-detail-layout-container").innerHTML = `
-      <div class="detail-main-content-card">
-        <div class="form-section-card">
-          <div class="card-title-row"><i class="fa-solid fa-toolbox"></i><h3>Hatching Batch Matrix</h3></div>
-          <table class="drawer-data-table">
-            <tr><td>Hatch Batch ID</td><td><span class="highlight-band">${batch.batchCode}</span></td></tr>
-            <tr><td>Mother Hen</td><td><strong>${batch.sourceHenName || 'Hen'} (${batch.sourceHenCode || 'N/A'})</strong></td></tr>
-            <tr><td>Father Rooster</td><td><strong>${batch.maleChickenName || 'Rooster'} (${batch.maleChickenCode || 'N/A'})</strong></td></tr>
-            <tr><td>Incubation Method</td><td><strong>${methodLabel}</strong></td></tr>
-            <tr><td>Equipment / Location</td><td>${batch.incubationMethod === 'NATURAL_BROODING' ? (batch.nestLocation || 'Nest 3') : (batch.incubatorNumber || 'SmartHatch Elite v2')}</td></tr>
-            <tr><td>Setting Date</td><td>${batch.startDate}</td></tr>
-            <tr><td>Expected Hatch Date</td><td><strong>${batch.expectedHatchDate}</strong></td></tr>
-            <tr><td>Current Day</td><td><strong>Day ${batch.currentDay || 1} of 21</strong></td></tr>
-          </table>
+  function setMotherHenDropdownOpen(open) {
+    const menu = document.getElementById("dropdown-mother-hen-menu");
+    const chevron = document.getElementById("icon-mother-hen-chevron");
+    isDropdownOpen = open;
+    if (menu) {
+      menu.style.display = open ? "block" : "none";
+    }
+    if (chevron) {
+      chevron.style.transform = open ? "rotate(180deg)" : "rotate(0deg)";
+    }
+  }
+
+  function renderEligibleHensDropdown(hens, filterQuery = "") {
+    const menu = document.getElementById("dropdown-mother-hen-menu");
+    if (!menu) return;
+
+    const q = (filterQuery || "").trim().toLowerCase();
+    const filtered = hens.filter(h => 
+      !q ||
+      (h.henCode && h.henCode.toLowerCase().includes(q)) ||
+      (h.henName && h.henName.toLowerCase().includes(q)) ||
+      (h.breed && h.breed.toLowerCase().includes(q)) ||
+      (h.pairedRoosterCode && h.pairedRoosterCode.toLowerCase().includes(q)) ||
+      (h.pairedRoosterName && h.pairedRoosterName.toLowerCase().includes(q))
+    );
+
+    if (filtered.length === 0) {
+      menu.innerHTML = `
+        <div style="padding: 14px 16px; font-size: 0.86rem; color: #64748B; text-align: center;">
+          ${hens.length === 0 ? 'No eligible hens found with &ge; 8 undamaged eggs.' : 'No matching hens found for "' + filterQuery + '"'}
         </div>
-      </div>
+      `;
+      return;
+    }
 
-      <div class="detail-side-sidebar-card">
-        <div class="form-section-card" style="text-align:center;">
-          <div class="detail-hero-avatar-circle" style="font-size:3rem; width:80px; height:80px; margin: 0 auto 12px auto;">🥚</div>
-          <h2 style="font-size:1.6rem; color:var(--primary-green-dark);">${batch.totalEggs || 0} Eggs Set</h2>
-          <span style="font-size:0.8rem; color:var(--neutral-gray);">Total Cohort Volume</span>
-          <div class="flock-card-status-badges" style="margin-top:14px; justify-content:center;">
-            <span class="chk-status-pill ${badgeClass}">${statusText}</span>
+    menu.innerHTML = filtered.map(h => {
+      const eggs = h.eligibleEggsAvailable || h.notDamagedEggs || h.totalEggsCollected || 0;
+      const isEligible = eggs >= 8;
+      return `
+        <div class="dropdown-hen-item" data-hen-id="${h.henId}" style="padding: 10px 14px; border-radius: 8px; cursor: pointer; transition: background 0.15s ease; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid #F1F5F9;">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <div style="width: 34px; height: 34px; border-radius: 8px; background: ${isEligible ? '#FAF5FF' : '#F1F5F9'}; color: ${isEligible ? '#7C3AED' : '#64748B'}; display: flex; align-items: center; justify-content: center; font-size: 1rem; border: 1px solid ${isEligible ? '#D8B4FE' : '#E2E8F0'};">
+              🐔
+            </div>
+            <div>
+              <div style="font-weight: 800; font-size: 0.88rem; color: #0F172A; display: flex; align-items: center; gap: 6px;">
+                <span style="color: #2563EB;">${h.henCode}</span>
+                <span style="color: #475569; font-weight: 600;">${h.henName || 'Hen'}</span>
+                <span style="font-size: 0.76rem; color: #94A3B8;">(${h.breed || 'Country Chicken'})</span>
+              </div>
+              <div style="font-size: 0.76rem; color: #64748B; margin-top: 2px;">
+                Rooster: <strong>${h.pairedRoosterCode || h.pairedRoosterName || 'Unpaired'}</strong>
+              </div>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="background: ${isEligible ? '#DCFCE7' : '#FEF3C7'}; color: ${isEligible ? '#166534' : '#92400E'}; font-weight: 800; font-size: 0.74rem; padding: 4px 10px; border-radius: 20px; white-space: nowrap;">
+              <i class="fa-solid fa-egg"></i> ${eggs} Undamaged Egg${eggs === 1 ? '' : 's'}
+            </span>
+            <i class="fa-solid fa-chevron-right" style="color: #CBD5E1; font-size: 0.75rem;"></i>
           </div>
         </div>
+      `;
+    }).join("");
+
+    // Add click listeners to items
+    menu.querySelectorAll(".dropdown-hen-item").forEach(item => {
+      item.addEventListener("mouseenter", () => {
+        item.style.background = "#F8FAFC";
+      });
+      item.addEventListener("mouseleave", () => {
+        item.style.background = "transparent";
+      });
+      item.addEventListener("click", () => {
+        const id = Number(item.getAttribute("data-hen-id"));
+        const selectedHen = allEligibleHens.find(h => Number(h.henId) === id);
+        if (selectedHen) {
+          const searchInput = document.getElementById("input-search-mother-hen");
+          if (searchInput) {
+            searchInput.value = `${selectedHen.henCode} — ${selectedHen.henName || 'Hen'} (${selectedHen.eligibleEggsAvailable || selectedHen.notDamagedEggs || 8} Undamaged Eggs)`;
+          }
+          setMotherHenDropdownOpen(false);
+          loadNaturalHatchingSetupForHen(id);
+        }
+      });
+    });
+  }
+
+  // Setup Combobox event listeners
+  const motherHenSearchInput = document.getElementById("input-search-mother-hen");
+  const motherHenToggleBtn = document.getElementById("btn-toggle-mother-hen-dropdown");
+
+  if (motherHenSearchInput) {
+    motherHenSearchInput.addEventListener("focus", () => {
+      const q = motherHenSearchInput.value.startsWith("CHK-") ? "" : motherHenSearchInput.value;
+      renderEligibleHensDropdown(allEligibleHens, q);
+      setMotherHenDropdownOpen(true);
+    });
+    motherHenSearchInput.addEventListener("input", (e) => {
+      renderEligibleHensDropdown(allEligibleHens, e.target.value);
+      setMotherHenDropdownOpen(true);
+    });
+  }
+
+  if (motherHenToggleBtn) {
+    motherHenToggleBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      renderEligibleHensDropdown(allEligibleHens, "");
+      setMotherHenDropdownOpen(!isDropdownOpen);
+    });
+  }
+
+  document.addEventListener("click", (e) => {
+    const box = document.getElementById("form-hen-selector-box");
+    if (box && !box.contains(e.target)) {
+      setMotherHenDropdownOpen(false);
+    }
+  });
+
+  // Open Form Workspace
+  async function openNaturalHatchingWorkspace(henId = null) {
+    switchView(formWorkspace);
+    errorEggsKept.style.display = "none";
+    setMotherHenDropdownOpen(false);
+
+    if (henId) {
+      henSelectorBox.style.display = "none";
+      await loadNaturalHatchingSetupForHen(henId);
+    } else {
+      henSelectorBox.style.display = "block";
+      if (motherHenSearchInput) {
+        motherHenSearchInput.value = "";
+        motherHenSearchInput.placeholder = "Loading eligible hens...";
+      }
+      
+      let hens = [];
+      try {
+        const [hatchingEligibleRes, eggEligibleRes, eggRecordsRes, incRes] = await Promise.all([
+          Api.get('hatching/eligible-hens').catch(() => null),
+          Api.get('egg-collections/eligible-hens').catch(() => null),
+          Api.get('egg-records?size=1000').catch(() => null),
+          Api.get('incubators?size=500').catch(() => null)
+        ]);
+
+        if (hatchingEligibleRes?.success && Array.isArray(hatchingEligibleRes.data) && hatchingEligibleRes.data.length > 0) {
+          hens = hatchingEligibleRes.data;
+        }
+
+        // If backend hatching/eligible-hens didn't return hens, compute directly matching egg-tracking.html exactly
+        if (!hens || hens.length === 0) {
+          let layingHens = (eggEligibleRes?.success && Array.isArray(eggEligibleRes.data)) ? eggEligibleRes.data : [];
+          if (layingHens.length === 0) {
+            const chkRes = await Api.get('chickens?gender=FEMALE&status=ACTIVE&size=100').catch(() => null);
+            if (chkRes?.success && chkRes.data?.content) {
+              layingHens = chkRes.data.content.map(c => ({
+                henId: c.id,
+                henCode: c.chickenCode,
+                henName: c.name || 'Hen',
+                breed: c.breed || 'COUNTRY_CHICKEN',
+                roosterCode: c.pairedRoosterCode || "",
+                roosterName: ""
+              }));
+            }
+          }
+
+          let eggRecords = eggRecordsRes?.success && eggRecordsRes.data?.content ? eggRecordsRes.data.content : (Array.isArray(eggRecordsRes?.data) ? eggRecordsRes.data : []);
+          let activeIncubators = incRes?.success && incRes.data?.content ? incRes.data.content : (Array.isArray(incRes?.data) ? incRes.data : []);
+
+          hens = layingHens.map(item => {
+            const dbId = item.henId || item.id || item.dbId;
+            const henCode = item.henCode || item.id || `CHK-${dbId}`;
+            const henRecords = eggRecords.filter(r => 
+              String(r.henId) === String(dbId) || 
+              (r.henCode && String(r.henCode) === String(henCode)) ||
+              (r.hen && (String(r.hen.id) === String(dbId) || String(r.hen.chickenCode) === String(henCode)))
+            );
+            const totalEggsLaid = henRecords.reduce((sum, r) => sum + (r.numberOfEggs || 0), 0);
+            const damagedEggs = henRecords.reduce((sum, r) => sum + (r.damagedEggs || 0), 0);
+            const notDamagedEggs = Math.max(0, totalEggsLaid - damagedEggs);
+
+            const hasActive = activeIncubators.some(b => 
+              b.status === "ACTIVE" && (
+                String(b.sourceHenId) === String(dbId) || 
+                String(b.sourceHenCode) === String(henCode) || 
+                String(b.broodyHenId) === String(dbId) ||
+                (b.sourceHen && (String(b.sourceHen.id) === String(dbId) || String(b.sourceHen.chickenCode) === String(henCode)))
+              )
+            );
+
+            return {
+              henId: dbId,
+              henCode: henCode,
+              henName: item.henName || item.name || ("Hen " + henCode),
+              breed: item.breed || "COUNTRY_CHICKEN",
+              henStatus: "ACTIVE",
+              pairedRoosterId: item.roosterId || null,
+              pairedRoosterCode: item.roosterCode || "N/A",
+              pairedRoosterName: item.roosterName || (item.roosterCode ? `Rooster (${item.roosterCode})` : "Unpaired"),
+              pairedRoosterBreed: item.breed || "COUNTRY_CHICKEN",
+              pairingStatus: item.pairCode ? "ACTIVE" : "UNPAIRED",
+              totalEggsCollected: totalEggsLaid,
+              damagedEggs: damagedEggs,
+              notDamagedEggs: notDamagedEggs,
+              eligibleEggsAvailable: notDamagedEggs,
+              hasActiveHatchingBatch: hasActive
+            };
+          }).filter(h => !h.hasActiveHatchingBatch && h.eligibleEggsAvailable >= 8);
+        }
+      } catch (err) {
+        console.error("Error loading eligible hens:", err);
+      }
+
+      allEligibleHens = hens || [];
+      if (motherHenSearchInput) {
+        motherHenSearchInput.placeholder = "Search or select eligible Mother Hen (e.g. CHK-000006)...";
+      }
+      renderEligibleHensDropdown(allEligibleHens, "");
+
+      if (allEligibleHens.length > 0) {
+        const firstEligible = allEligibleHens[0];
+        if (motherHenSearchInput) {
+          motherHenSearchInput.value = `${firstEligible.henCode} — ${firstEligible.henName || 'Hen'} (${firstEligible.eligibleEggsAvailable || firstEligible.notDamagedEggs || 0} Undamaged Eggs)`;
+        }
+        await loadNaturalHatchingSetupForHen(firstEligible.henId);
+      } else {
+        if (motherHenSearchInput) {
+          motherHenSearchInput.value = "";
+          motherHenSearchInput.placeholder = "No eligible hens found (Require >= 8 undamaged eggs)";
+        }
+        currentEligibleHenData = null;
+        submitBtn.disabled = true;
+      }
+    }
+  }
+
+  // Handle Form Submit: "Start Natural Hatching"
+  document.getElementById("form-natural-hatch-setup").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!currentEligibleHenData) {
+      alert("Please select a valid mother hen first.");
+      return;
+    }
+
+    const eggsKept = parseInt(eggsKeptInput.value, 10);
+    const eligible = currentEligibleHenData.eligibleEggsAvailable || 0;
+
+    if (isNaN(eggsKept) || eggsKept <= 0) {
+      alert("Number of eggs kept for hatching must be greater than 0.");
+      return;
+    }
+    if (eggsKept > eligible) {
+      alert(`Only ${eligible} eligible eggs are available for hatching.`);
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Starting Batch...`;
+
+    try {
+      const payload = {
+        henId: currentEligibleHenData.henId,
+        eggsKeptForHatching: eggsKept,
+        notes: `Natural brooding started with ${eggsKept} eggs under hen ${currentEligibleHenData.henCode}.`
+      };
+
+      const res = await Api.post('hatching/start-natural', payload);
+      if (res?.success) {
+        showSuccessToast(`✓ Natural hatching batch started for Hen ${currentEligibleHenData.henCode}!`);
+        await initDatabase();
+        if (res.data) {
+          openDetailView(res.data);
+        } else {
+          switchView(listWorkspace);
+        }
+      }
+    } catch(err) {
+      console.error("Failed to start natural hatching:", err);
+      alert("Failed to start natural hatching: " + (err.message || err));
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = `<i class="fa-solid fa-play"></i> Start Natural Hatching`;
+    }
+  });
+
+  // Open Detail View for Natural Hatching Batch
+  function openDetailView(batch) {
+    const title = document.getElementById("detail-batch-title");
+    const container = document.getElementById("hatch-detail-layout-container");
+    const actionsBar = document.getElementById("detail-actions-bar");
+
+    title.innerHTML = `<i class="fa-solid fa-feather" style="color:#7C3AED;"></i> Batch: ${batch.batchCode}`;
+
+    actionsBar.innerHTML = `
+      ${batch.status === 'ACTIVE' ? `
+        <button class="btn btn-primary" id="btn-detail-record-chicks" style="background:#059669; border-color:#059669;"><i class="fa-solid fa-baby"></i> Record Chicks Born</button>
+        <button class="btn btn-outline" id="btn-detail-hen-left" style="color:#EA580C; border-color:#FED7AA;"><i class="fa-solid fa-feather"></i> Hen Left Nest</button>
+        <button class="btn btn-primary" id="btn-detail-complete-batch" style="background:#7C3AED; border-color:#7C3AED;"><i class="fa-solid fa-flag-checkered"></i> Complete Hatching</button>
+      ` : `
+        <button class="btn btn-primary" id="btn-detail-view-report" style="background:#059669; border-color:#059669;"><i class="fa-solid fa-file-invoice"></i> View Report</button>
+      `}
+    `;
+
+    const dayNum = batch.currentDay || 1;
+    let dayText = `Day ${dayNum} of 21`;
+    if (dayNum > 21 && dayNum <= 25) dayText = `Day ${dayNum} (Hatching Window)`;
+    if (dayNum > 25) dayText = `Day ${dayNum} (Overdue)`;
+    let pct = Math.min(100, Math.round((dayNum / 21) * 100));
+
+    container.innerHTML = `
+      <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px;">
+        
+        <!-- Left: Parentage & Egg Snapshot -->
+        <div style="display: flex; flex-direction: column; gap: 20px;">
+          <div class="natural-hatch-card">
+            <h3 style="margin:0 0 16px 0; font-size:1.1rem; color:#0F172A;"><i class="fa-solid fa-feather" style="color:#E91E63;"></i> Mother Hen & Paired Rooster</h3>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+              <div class="stat-pill-box">
+                <span>Mother Hen</span>
+                <strong style="font-size:1rem; color:#0F172A;">${batch.sourceHenName || 'Hen'} (${batch.sourceHenCode || ('ID: ' + batch.sourceHenId)})</strong>
+              </div>
+              <div class="stat-pill-box">
+                <span>Paired Rooster</span>
+                <strong style="font-size:1rem; color:#0F172A;">${batch.maleChickenName || 'Rooster'} (${batch.maleChickenCode || ('ID: ' + (batch.maleChickenId || 'N/A'))})</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="natural-hatch-card">
+            <h3 style="margin:0 0 16px 0; font-size:1.1rem; color:#0F172A;"><i class="fa-solid fa-egg" style="color:#D97706;"></i> Egg Collection & Clutch Snapshot</h3>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
+              <div class="stat-pill-box">
+                <span>Total Collected</span>
+                <strong style="font-size:1.2rem;">${batch.totalEggsCollected || batch.totalEggs || 0}</strong>
+              </div>
+              <div class="stat-pill-box" style="background:#FAF5FF; border-color:#E9D5FF;">
+                <span style="color:#7C3AED;">Eggs Kept for Hatch</span>
+                <strong style="color:#7C3AED; font-size:1.3rem;">${batch.eggsKeptForHatching || batch.totalEggs || 0}</strong>
+              </div>
+              <div class="stat-pill-box">
+                <span>Eggs Not Kept</span>
+                <strong style="color:#2563EB; font-size:1.2rem;">${batch.remainingEggs !== undefined ? batch.remainingEggs : 0}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: 21-Day Brooding Progress -->
+        <div style="display: flex; flex-direction: column; gap: 20px;">
+          <div class="natural-hatch-card">
+            <h3 style="margin:0 0 16px 0; font-size:1.1rem; color:#0F172A;"><i class="fa-solid fa-calendar-check" style="color:#059669;"></i> 21-Day Brooding Lifecycle</h3>
+            
+            <div style="margin-bottom:18px;">
+              <div style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:700; margin-bottom:6px;">
+                <span>Brooding Progress</span>
+                <span style="color:#059669;">${dayText}</span>
+              </div>
+              <div style="width:100%; height:10px; background:#E2E8F0; border-radius:6px; overflow:hidden;">
+                <div style="width:${pct}%; height:100%; background:linear-gradient(90deg, #10B981, #059669);"></div>
+              </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+              <div class="stat-pill-box">
+                <span>Hatching Start Date</span>
+                <strong>${batch.startDate || '-'}</strong>
+              </div>
+              <div class="stat-pill-box">
+                <span>Expected Hatch (+21d)</span>
+                <strong style="color:#059669;">${batch.expectedHatchDate || '-'}</strong>
+              </div>
+              <div class="stat-pill-box">
+                <span>Chicks Hatched</span>
+                <strong style="color:#059669; font-size:1.3rem;">${batch.hatchedChicks || 0}</strong>
+              </div>
+              <div class="stat-pill-box">
+                <span>Status</span>
+                <strong style="color:#7C3AED;">${batch.status}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
       </div>
     `;
+
+    document.getElementById("btn-detail-record-chicks")?.addEventListener("click", () => openRecordChicksModal(batch));
+    document.getElementById("btn-detail-hen-left")?.addEventListener("click", () => openHenLeftModal(batch));
+    document.getElementById("btn-detail-complete-batch")?.addEventListener("click", () => openCompleteHatchingModal(batch));
+    document.getElementById("btn-detail-view-report")?.addEventListener("click", () => openHatchingReportModal(batch.id));
 
     switchView(detailWorkspace);
   }
 
-  async function deleteBatch(id) {
+  // Modals Wiring
+  const modalRecordChicks = document.getElementById("modal-record-chicks");
+  const formRecordChicks = document.getElementById("form-record-chicks");
+  const modalHenLeft = document.getElementById("modal-hen-left-confirm");
+  const modalCompleteHatch = document.getElementById("modal-hatch-complete-confirm");
+  const modalReport = document.getElementById("modal-hatching-report");
+
+  function openRecordChicksModal(batch) {
+    document.getElementById("record-chicks-batch-id").value = batch.id;
+    document.getElementById("record-chicks-count").value = "1";
+    document.getElementById("record-chicks-date").value = getTodayStr();
+    document.getElementById("record-chicks-result-box").style.display = "none";
+    modalRecordChicks.style.display = "flex";
+  }
+
+  document.getElementById("btn-close-record-chicks")?.addEventListener("click", () => modalRecordChicks.style.display = "none");
+  document.getElementById("btn-cancel-record-chicks")?.addEventListener("click", () => modalRecordChicks.style.display = "none");
+
+  formRecordChicks?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const batchId = document.getElementById("record-chicks-batch-id").value;
+    const count = parseInt(document.getElementById("record-chicks-count").value, 10);
+    const hatchDate = document.getElementById("record-chicks-date").value;
+
     try {
-      await Api.delete(`incubators/${id}`);
-      showSuccessToast("✓ Incubator batch cancelled successfully.");
-      await initDatabase();
-      switchView(listWorkspace);
-    } catch(e) {
-      console.error(e);
+      const res = await Api.post(`hatching/${batchId}/record-chicks`, { count, hatchDate });
+      if (res?.success && res?.data) {
+        const summary = res.data;
+        const resultBox = document.getElementById("record-chicks-result-box");
+        const idsContainer = document.getElementById("record-chicks-generated-ids");
+        
+        resultBox.style.display = "block";
+        idsContainer.innerHTML = (summary.registeredChickCodes || []).map(code => `<span style="background:#DCFCE7; padding:2px 6px; border-radius:4px; margin:2px; display:inline-block;">${code}</span>`).join(" ");
+        
+        showSuccessToast(`✓ ${count} chicks recorded successfully!`);
+        await initDatabase();
+      }
+    } catch(err) {
+      console.error(err);
+      alert("Error recording chicks: " + (err.message || err));
+    }
+  });
+
+  function openHenLeftModal(batch) {
+    document.getElementById("hen-left-batch-id").value = batch.id;
+    modalHenLeft.style.display = "flex";
+  }
+
+  document.getElementById("btn-cancel-hen-left")?.addEventListener("click", () => modalHenLeft.style.display = "none");
+  document.getElementById("btn-confirm-hen-left")?.addEventListener("click", async () => {
+    const batchId = document.getElementById("hen-left-batch-id").value;
+    try {
+      const res = await Api.post(`hatching/${batchId}/hen-left`, {});
+      if (res?.success) {
+        modalHenLeft.style.display = "none";
+        showSuccessToast("✓ Hen left nest event logged.");
+        await initDatabase();
+      }
+    } catch(err) {
+      alert("Error: " + (err.message || err));
+    }
+  });
+
+  function openCompleteHatchingModal(batch) {
+    document.getElementById("complete-hatch-batch-id").value = batch.id;
+    document.getElementById("complete-hatch-reason").value = "";
+    modalCompleteHatch.style.display = "flex";
+  }
+
+  document.getElementById("btn-cancel-complete-hatch")?.addEventListener("click", () => modalCompleteHatch.style.display = "none");
+  document.getElementById("btn-confirm-complete-hatch")?.addEventListener("click", async () => {
+    const batchId = document.getElementById("complete-hatch-batch-id").value;
+    const reason = document.getElementById("complete-hatch-reason").value;
+    try {
+      const res = await Api.post(`hatching/${batchId}/complete`, { reason });
+      if (res?.success) {
+        modalCompleteHatch.style.display = "none";
+        showSuccessToast("✓ Natural hatching batch marked as completed.");
+        await initDatabase();
+        openHatchingReportModal(batchId);
+      }
+    } catch(err) {
+      alert("Error completing batch: " + (err.message || err));
+    }
+  });
+
+  async function openHatchingReportModal(batchId) {
+    try {
+      const res = await Api.get(`reports/hatching/${batchId}`);
+      if (res?.success && res?.data) {
+        const r = res.data;
+        const container = document.getElementById("hatching-report-container-content");
+        container.innerHTML = `
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px;">
+            <div class="stat-pill-box">
+              <span>Report Code</span>
+              <strong style="color:#7C3AED; font-family:monospace;">${r.reportCode || 'RPT-HATCH'}</strong>
+            </div>
+            <div class="stat-pill-box">
+              <span>Batch Code</span>
+              <strong style="color:#2563EB; font-family:monospace;">${r.batchCode}</strong>
+            </div>
+            <div class="stat-pill-box">
+              <span>Mother Hen</span>
+              <strong>${r.sourceHenName || 'Hen'} (${r.sourceHenCode || ('ID: ' + r.sourceHenId)})</strong>
+            </div>
+            <div class="stat-pill-box">
+              <span>Paired Rooster</span>
+              <strong>${r.maleChickenName || 'Rooster'} (${r.maleChickenCode || ('ID: ' + (r.maleChickenId || 'N/A'))})</strong>
+            </div>
+          </div>
+
+          <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:12px; padding:16px; margin-bottom:20px;">
+            <h4 style="margin:0 0 12px 0; font-size:0.95rem; color:#0F172A;">Hatch Performance Metrics</h4>
+            <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:10px;">
+              <div class="stat-pill-box">
+                <span>Eggs Set</span>
+                <strong>${r.eggsSelectedForHatching || r.totalEggsSet || 0}</strong>
+              </div>
+              <div class="stat-pill-box">
+                <span>Chicks Born</span>
+                <strong style="color:#059669;">${r.hatchedChicks || 0}</strong>
+              </div>
+              <div class="stat-pill-box">
+                <span>Failed Eggs</span>
+                <strong style="color:#DC2626;">${r.failedEggs || 0}</strong>
+              </div>
+              <div class="stat-pill-box">
+                <span>Hatch Rate</span>
+                <strong style="color:#7C3AED;">${(r.hatchSuccessRate || 0).toFixed(1)}%</strong>
+              </div>
+            </div>
+          </div>
+        `;
+        modalReport.style.display = "flex";
+      }
+    } catch(err) {
+      console.error(err);
+      alert("Error loading hatching report: " + (err.message || err));
     }
   }
 
-  document.getElementById("btn-trigger-add-view").addEventListener("click", () => openFormView(null));
+  document.getElementById("btn-close-modal-hatch-report")?.addEventListener("click", () => modalReport.style.display = "none");
+  document.getElementById("btn-print-hatch-report")?.addEventListener("click", () => window.print());
+
+  document.getElementById("btn-trigger-add-view").addEventListener("click", () => openNaturalHatchingWorkspace(null));
   document.getElementById("btn-form-back").addEventListener("click", () => switchView(listWorkspace));
   document.getElementById("btn-form-cancel").addEventListener("click", () => switchView(listWorkspace));
   document.getElementById("btn-detail-back").addEventListener("click", () => switchView(listWorkspace));
 
-  initDatabase();
+  initDatabase().then(() => {
+    // Check URL parameters: startHenId (from Egg Tracking) or batchId
+    const urlParams = new URLSearchParams(window.location.search);
+    const startHenId = urlParams.get('startHenId');
+    const viewBatchId = urlParams.get('batchId');
+
+    if (startHenId) {
+      openNaturalHatchingWorkspace(Number(startHenId));
+    } else if (viewBatchId) {
+      const foundBatch = incubatorBatches.find(b => String(b.id) === String(viewBatchId));
+      if (foundBatch) openDetailView(foundBatch);
+    }
+  });
 });
-</script>
+  </script>
 </body>
 </html>

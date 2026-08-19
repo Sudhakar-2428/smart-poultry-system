@@ -50,12 +50,14 @@ public class HatchingMapper {
         int currentDay = 1;
         double progressPct = 0.0;
         if (batch.getStartDate() != null) {
-            long daysPassed = ChronoUnit.DAYS.between(batch.getStartDate(), LocalDate.now()) + 1;
-            currentDay = (int) Math.max(1, Math.min(21, daysPassed));
+            LocalDate todayInAsiaKolkata = LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
+            long daysPassed = ChronoUnit.DAYS.between(batch.getStartDate(), todayInAsiaKolkata) + 1;
+            currentDay = (int) Math.max(1, daysPassed);
             progressPct = Math.min(100.0, Math.max(0.0, (daysPassed / 21.0) * 100.0));
         }
 
         int totalEggs = batch.getEggBatch() != null ? batch.getEggBatch().getTotalEggs() : 0;
+        String henSittingStatus = batch.getHenLeftAt() != null ? "HEN LEFT NEST" : "HEN SITTING";
 
         return IncubatorResponse.builder()
                 .id(batch.getId())
@@ -80,16 +82,31 @@ public class HatchingMapper {
                 .broodyHenName(batch.getBroodyHen() != null ? batch.getBroodyHen().getName() : null)
                 .nestLocation(batch.getNestLocation())
                 .totalEggs(totalEggs)
+                .henSittingStatus(henSittingStatus)
                 .currentDay(currentDay)
                 .progressPercentage(progressPct)
                 .startDate(batch.getStartDate())
                 .expectedHatchDate(batch.getExpectedHatchDate())
                 .actualHatchDate(batch.getActualHatchDate())
                 .status(batch.getStatus())
+                .henLeftAt(batch.getHenLeftAt())
+                .henLeftDate(batch.getHenLeftDate())
+                .henLeftRecordedBy(batch.getHenLeftRecordedBy())
+                .completedDate(batch.getCompletedDate())
+                .completedTime(batch.getCompletedTime())
+                .completionReason(batch.getCompletionReason())
+                .completedBy(batch.getCompletedBy())
                 .temperature(batch.getTemperature())
                 .humidity(batch.getHumidity())
                 .notes(batch.getNotes())
                 .remainingIncubationDays(remainingDays)
+                .totalEggsCollected(batch.getTotalEggsCollected())
+                .damagedEggs(batch.getDamagedEggs())
+                .notDamagedEggs(batch.getNotDamagedEggs())
+                .eligibleEggs(batch.getEligibleEggs())
+                .eggsKeptForHatching(batch.getEggsKeptForHatching())
+                .remainingEggsSnapshot(batch.getRemainingEggs())
+                .startedBy(batch.getStartedBy())
                 .createdAt(batch.getCreatedAt())
                 .updatedAt(batch.getUpdatedAt())
                 .build();
