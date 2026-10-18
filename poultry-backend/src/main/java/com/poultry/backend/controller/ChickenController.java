@@ -72,9 +72,24 @@ public class ChickenController {
     @GetMapping("/{id}")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get chicken details by ID", description = "Retrieve detailed information for a specific chicken by database ID.")
-    public ResponseEntity<ApiResponse<ChickenResponse>> getChickenById(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<ChickenResponse>> getChickenById(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Farm-Id", required = false) String xFarmId) {
         log.info("REST request to view chicken ID: {}", id);
-        ChickenResponse response = chickenService.getChickenById(id);
+        Long resolvedFarmId = com.poultry.backend.security.FarmSecurityContext.parseFarmId(xFarmId);
+        ChickenResponse response = chickenService.getChickenById(id, resolvedFarmId);
+        return ResponseEntity.ok(ApiResponse.success(response, "Chicken details retrieved successfully"));
+    }
+
+    @GetMapping("/code/{code}")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get chicken details by chicken code", description = "Retrieve detailed information for a specific chicken by unique chicken code.")
+    public ResponseEntity<ApiResponse<ChickenResponse>> getChickenByCode(
+            @PathVariable String code,
+            @RequestHeader(value = "X-Farm-Id", required = false) String xFarmId) {
+        log.info("REST request to view chicken by code: {}", code);
+        Long resolvedFarmId = com.poultry.backend.security.FarmSecurityContext.parseFarmId(xFarmId);
+        ChickenResponse response = chickenService.getChickenByCode(code, resolvedFarmId);
         return ResponseEntity.ok(ApiResponse.success(response, "Chicken details retrieved successfully"));
     }
 
@@ -138,9 +153,11 @@ public class ChickenController {
     @GetMapping("/stats")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get chicken dashboard statistics", description = "Retrieve total, healthy, sick, sold, dead, hen, rooster, category and recent registration counts.")
-    public ResponseEntity<ApiResponse<com.poultry.backend.dto.ChickenDashboardStatsResponse>> getDashboardStats() {
-        log.info("REST request to fetch chicken dashboard statistics");
-        com.poultry.backend.dto.ChickenDashboardStatsResponse stats = chickenService.getDashboardStats();
+    public ResponseEntity<ApiResponse<com.poultry.backend.dto.ChickenDashboardStatsResponse>> getDashboardStats(
+            @RequestHeader(value = "X-Farm-Id", required = false) String xFarmId) {
+        Long resolvedFarmId = com.poultry.backend.security.FarmSecurityContext.parseFarmId(xFarmId);
+        log.info("REST request to fetch chicken dashboard statistics for farm: {}", resolvedFarmId);
+        com.poultry.backend.dto.ChickenDashboardStatsResponse stats = chickenService.getDashboardStats(resolvedFarmId);
         return ResponseEntity.ok(ApiResponse.success(stats, "Chicken dashboard statistics retrieved successfully"));
     }
 
@@ -157,6 +174,8 @@ public class ChickenController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Search and filter chickens", description = "Retrieve a paginated, sorted list of chickens dynamically filtered by search term, breed, gender, category, status, healthStatus, origin, ageGroup, weight, and dynamic age limits.")
     public ResponseEntity<ApiResponse<Page<ChickenSummaryResponse>>> searchChickens(
+            @RequestHeader(value = "X-Farm-Id", required = false) String xFarmId,
+            @RequestParam(required = false) Long farmId,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) Breed breed,
             @RequestParam(required = false) Gender gender,
@@ -175,7 +194,9 @@ public class ChickenController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "id,desc") String sort) {
 
-        log.info("REST request to search chickens with search: '{}', status: {}, category: {}", search, status, category);
+        Long parsedHeaderFarmId = com.poultry.backend.security.FarmSecurityContext.parseFarmId(xFarmId);
+        Long targetFarmId = farmId != null ? farmId : parsedHeaderFarmId;
+        log.info("REST request to search chickens with search: '{}', status: {}, category: {}, farmId: {}", search, status, category, targetFarmId);
 
         String[] sortParts = sort.split(",");
         String sortProperty = sortParts[0];
@@ -197,7 +218,7 @@ public class ChickenController {
         Pageable pageable = PageRequest.of(page, size, sortOrder);
         Page<ChickenSummaryResponse> results = chickenService.searchChickens(
                 search, breed, gender, category, status, healthStatus, origin, ageGroup,
-                minAgeDays, maxAgeDays, minWeight, maxWeight, chickenCode, name, pageable
+                minAgeDays, maxAgeDays, minWeight, maxWeight, chickenCode, name, targetFarmId, pageable
         );
 
         return ResponseEntity.ok(ApiResponse.success(results, "Chickens search query processed successfully"));
@@ -366,6 +387,17 @@ public class ChickenController {
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<List<com.poultry.backend.dto.ChickenAdvancedDTOs.AuditItemDTO>>> getAuditHistory(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(chickenService.getAuditHistory(id), "Audit history retrieved"));
+    }
+
+    @PatchMapping("/{id}/eligibility")
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SALES_MANAGER', 'MANAGER', 'ADMIN', 'SUPER_ADMIN')")
+    @Operation(summary = "Update chicken sale eligibility", description = "Set eligibility (AVAILABLE_FOR_SALE, NOT_FOR_SALE / Protected, APPROVAL_REQUIRED, RESERVED)")
+    public ResponseEntity<ApiResponse<ChickenResponse>> updateSaleEligibility(
+            @PathVariable Long id,
+            @RequestParam com.poultry.backend.entity.SaleEligibility eligibility,
+            @RequestParam(required = false) String reason) {
+        ChickenResponse response = chickenService.updateSaleEligibility(id, eligibility, reason);
+        return ResponseEntity.ok(ApiResponse.success(response, "Sale eligibility updated successfully"));
     }
 }
 

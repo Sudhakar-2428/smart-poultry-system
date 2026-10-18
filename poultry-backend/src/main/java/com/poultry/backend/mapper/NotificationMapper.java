@@ -26,6 +26,8 @@ public class NotificationMapper {
                 .isArchived(notification.isArchived())
                 .archivedAt(notification.getArchivedAt())
                 .createdAt(notification.getCreatedAt())
+                .farmId(notification.getFarmId())
+                .idempotencyKey(notification.getIdempotencyKey())
                 .build();
     }
 }

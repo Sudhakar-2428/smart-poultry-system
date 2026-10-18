@@ -30,5 +30,6 @@ public class LedgerTransactionResponse {
     private PaymentMethod paymentMethod;
     private String createdBy;
     private String remarks;
+    private Long farmId;
     private LocalDateTime createdAt;
 }

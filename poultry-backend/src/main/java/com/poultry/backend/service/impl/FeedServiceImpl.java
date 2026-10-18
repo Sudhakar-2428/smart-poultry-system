@@ -9,6 +9,7 @@ import com.poultry.backend.exception.ValidationException;
 import com.poultry.backend.mapper.FeedMapper;
 import com.poultry.backend.repository.*;
 import com.poultry.backend.service.FeedService;
+import com.poultry.backend.util.PhoneValidator;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -140,6 +141,10 @@ public class FeedServiceImpl implements FeedService {
     public FeedSupplierResponse registerSupplier(FeedSupplierRequest request) {
         log.info("Registering supplier. Code: {}", request.getSupplierCode());
 
+        if (request.getPhoneNumber() != null && !request.getPhoneNumber().trim().isEmpty()) {
+            PhoneValidator.validate(request.getPhoneNumber().trim(), true);
+        }
+
         if (feedSupplierRepository.existsBySupplierCode(request.getSupplierCode())) {
             throw new DuplicateRecordException("Supplier code '" + request.getSupplierCode() + "' is already registered.");
         }
@@ -173,10 +178,16 @@ public class FeedServiceImpl implements FeedService {
 
         SupplierStatus oldStatus = supplier.getStatus();
 
+        if (request.getPhoneNumber() != null && !request.getPhoneNumber().trim().isEmpty()) {
+            PhoneValidator.validate(request.getPhoneNumber().trim(), true);
+            supplier.setPhoneNumber(request.getPhoneNumber().trim());
+        } else if (request.getPhoneNumber() != null) {
+            supplier.setPhoneNumber(null);
+        }
+
         supplier.setSupplierCode(request.getSupplierCode());
         supplier.setSupplierName(request.getSupplierName());
         supplier.setContactPerson(request.getContactPerson());
-        supplier.setPhoneNumber(request.getPhoneNumber());
         supplier.setEmail(request.getEmail());
         supplier.setAddress(request.getAddress());
         supplier.setStatus(request.getStatus());

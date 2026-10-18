@@ -69,6 +69,7 @@ class GlobalErrorManager {
     if (path.includes('hatching')) return 'Unable to load hatching data.';
     if (path.includes('pairing')) return 'Unable to load pairing data.';
     if (path.includes('egg-tracking')) return 'Unable to load egg records.';
+    if (path.includes('chick-growth')) return 'Unable to load chick growth data.';
     if (path.includes('settings')) return 'Unable to load farm settings.';
     return 'Some information could not be loaded.';
   }
@@ -178,7 +179,14 @@ export function showToast(message, type = 'error') {
 }
 
 export async function request(endpoint, options = {}) {
-  const url = `${CONFIG.API_BASE_URL}/${endpoint.replace(/^\//, '')}`;
+  let url;
+  if (endpoint.startsWith('http://') || endpoint.startsWith('https://')) {
+    url = endpoint;
+  } else {
+    // Strip any accidental leading /api/v1/, api/v1/, /api/v2/, api/v2/, or duplicate slashes
+    const cleanEndpoint = endpoint.replace(/^\/?(api\/v[12]\/)?/i, '').replace(/^\//, '');
+    url = `${CONFIG.API_BASE_URL}/${cleanEndpoint}`;
+  }
   const isGet = (options.method || 'GET').toUpperCase() === 'GET';
   
   const headers = new Headers(options.headers || {});
@@ -189,6 +197,16 @@ export async function request(endpoint, options = {}) {
   const token = Storage.getToken();
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  let activeFarmId = localStorage.getItem('poultry_active_farm_id');
+  if (activeFarmId) {
+    activeFarmId = String(activeFarmId).replace(/^FARM-/i, '').trim();
+    if (activeFarmId && !isNaN(parseInt(activeFarmId, 10))) {
+      if (!headers.has('X-Farm-Id') && !endpoint.includes('auth/')) {
+        headers.set('X-Farm-Id', activeFarmId);
+      }
+    }
   }
 
   const requestOptions = {
@@ -229,15 +247,33 @@ export async function request(endpoint, options = {}) {
     }
 
     if (response.status === 403) {
-      if (!isGet) {
-        showToast('You do not have permission to access this resource or perform this action.');
+      let forbiddenMsg = 'You do not have permission to modify this resource.';
+      try {
+        const errJson = await response.clone().json();
+        if (errJson && errJson.message) forbiddenMsg = errJson.message;
+      } catch (e) {}
+      if (!isGet && !options.suppressToast) {
+        showToast(forbiddenMsg, 'error');
       }
-      throw new Error('Forbidden access');
+      const err = new Error(forbiddenMsg);
+      err.status = 403;
+      err.alreadyToasted = !options.suppressToast;
+      throw err;
     }
 
     if (response.status === 404) {
-      errorManager.handleApiError('Resource not found', endpoint, isGet);
-      throw new Error('Not found');
+      let notFoundMsg = 'Resource not found';
+      try {
+        const errJson = await response.clone().json();
+        if (errJson && errJson.message) notFoundMsg = errJson.message;
+      } catch (e) {}
+      if (!options.suppressToast) {
+        errorManager.handleApiError(notFoundMsg, endpoint, isGet);
+      }
+      const err = new Error(notFoundMsg);
+      err.status = 404;
+      err.alreadyToasted = !options.suppressToast;
+      throw err;
     }
 
     let data;
@@ -249,8 +285,13 @@ export async function request(endpoint, options = {}) {
 
     if (!response.ok) {
       const errorMsg = data.message || `Request failed with status ${response.status}`;
-      errorManager.handleApiError(errorMsg, endpoint, isGet);
-      throw new Error(errorMsg);
+      if (!options.suppressToast) {
+        errorManager.handleApiError(errorMsg, endpoint, isGet);
+      }
+      const err = new Error(errorMsg);
+      err.status = response.status;
+      err.alreadyToasted = !options.suppressToast;
+      throw err;
     }
 
     return data;

@@ -38,6 +38,13 @@ public class LedgerTransaction {
     @JoinColumn(name = "ledger_account_id", nullable = false)
     private LedgerAccount ledgerAccount;
 
+    @Column(name = "farm_id")
+    private Long farmId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "farm_id", insertable = false, updatable = false)
+    private Farm farm;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "income_category_id")
     private IncomeCategory incomeCategory;

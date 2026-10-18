@@ -35,7 +35,7 @@ public class ChickGrowthController {
     private final ChickGrowthService growthService;
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SUPER_ADMIN')")
     @Operation(summary = "Create a chick growth record", 
                description = "Log physical traits for a growing chick. Eligible only if chicken belongs to CHICK category and has status BROODER/GROWING. Requires ADMIN/MANAGER.")
     public ResponseEntity<ApiResponse<ChickGrowthResponse>> createGrowthRecord(@Valid @RequestBody ChickGrowthRequest request) {
@@ -54,7 +54,7 @@ public class ChickGrowthController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SUPER_ADMIN')")
     @Operation(summary = "Update a growth record", 
                description = "Modify an existing growth log entry. Cannot log multiple logs on the same date for a single chick. Requires ADMIN/MANAGER.")
     public ResponseEntity<ApiResponse<ChickGrowthResponse>> updateGrowthRecord(
@@ -66,7 +66,7 @@ public class ChickGrowthController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SUPER_ADMIN')")
     @Operation(summary = "Delete growth record", description = "Permanently remove growth log by record ID. Requires ADMIN/MANAGER.")
     public ResponseEntity<ApiResponse<Void>> deleteGrowthRecord(@PathVariable Long id) {
         log.info("REST request to delete growth record ID: {}", id);

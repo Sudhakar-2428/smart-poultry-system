@@ -64,6 +64,13 @@ public class Notification {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    @Builder.Default
+    @Column(name = "farm_id")
+    private Long farmId = 1L;
+
+    @Column(name = "idempotency_key", length = 150)
+    private String idempotencyKey;
+
     // --- Backward Compatibility Fields ---
     @Column(name = "target_id")
     private Long targetId;

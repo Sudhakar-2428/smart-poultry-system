@@ -21,12 +21,15 @@ public interface ChickenService {
     String generateNextPurchasedBirdCode(LocalDate purchaseDate);
     ChickenResponse createChicken(ChickenRequest request);
     ChickenResponse getChickenById(Long id);
+    ChickenResponse getChickenById(Long id, Long farmId);
+    ChickenResponse getChickenByCode(String chickenCode, Long farmId);
     ChickenResponse updateChicken(Long id, ChickenRequest request);
     ChickenResponse updateChickenProfile(Long id, com.poultry.backend.dto.UpdateChickenRequest request);
     ChickenResponse updateStatus(Long id, com.poultry.backend.dto.ChickenStatusPatchRequest request);
     List<com.poultry.backend.dto.ChickenTimelineEventDTO> getChickenTimeline(Long id);
     void deleteChicken(Long id);
     ChickenDashboardStatsResponse getDashboardStats();
+    ChickenDashboardStatsResponse getDashboardStats(Long farmId);
     void bulkArchive(List<Long> ids);
     Page<ChickenSummaryResponse> searchChickens(
             String search,
@@ -43,6 +46,24 @@ public interface ChickenService {
             Double maxWeight,
             String chickenCode,
             String name,
+            Pageable pageable
+    );
+    Page<ChickenSummaryResponse> searchChickens(
+            String search,
+            Breed breed,
+            Gender gender,
+            ChickenCategory category,
+            ChickenStatus status,
+            HealthStatus healthStatus,
+            ChickenOrigin origin,
+            String ageGroup,
+            Integer minAgeDays,
+            Integer maxAgeDays,
+            Double minWeight,
+            Double maxWeight,
+            String chickenCode,
+            String name,
+            Long farmId,
             Pageable pageable
     );
     ChickenResponse updateWeight(Long id, com.poultry.backend.dto.ChickenActionDTOs.WeightUpdateRequest request);
@@ -71,5 +92,6 @@ public interface ChickenService {
     com.poultry.backend.dto.ChickenAdvancedDTOs.RelatedChickensResponse getRelatedChickens(Long id);
     List<com.poultry.backend.dto.ChickenAdvancedDTOs.ActivityItemDTO> getActivityLog(Long id);
     List<com.poultry.backend.dto.ChickenAdvancedDTOs.AuditItemDTO> getAuditHistory(Long id);
+    ChickenResponse updateSaleEligibility(Long id, com.poultry.backend.entity.SaleEligibility eligibility, String reason);
 }
 

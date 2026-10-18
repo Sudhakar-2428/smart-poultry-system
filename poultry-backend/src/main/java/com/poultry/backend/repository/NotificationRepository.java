@@ -24,6 +24,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Query("UPDATE Notification n SET n.isRead = true, n.readAt = :readAt WHERE n.isRead = false AND n.isArchived = false AND n.recipientRole IN :roles")
     int markAllAsReadForRoles(@Param("roles") Collection<RecipientRole> roles, @Param("readAt") LocalDateTime readAt);
 
+    boolean existsByIdempotencyKey(String idempotencyKey);
+    List<Notification> findByFarmIdOrderByCreatedAtDesc(Long farmId);
+
     // Dashboard metrics
     List<Notification> findTop10ByRecipientRoleInAndIsArchivedFalseOrderByCreatedAtDesc(Collection<RecipientRole> roles);
 }

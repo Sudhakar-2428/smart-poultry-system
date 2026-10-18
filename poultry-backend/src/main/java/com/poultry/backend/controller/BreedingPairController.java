@@ -162,4 +162,13 @@ public class BreedingPairController {
         RoosterPairingProfileResponse profile = pairService.getRoosterPairingProfile(roosterId);
         return ResponseEntity.ok(ApiResponse.success(profile, "Rooster breeding profile retrieved successfully"));
     }
+
+    @GetMapping("/eligible-hens")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get hens eligible for pairing", description = "Retrieve all female chickens that are strictly available for pairing (base point).")
+    public ResponseEntity<ApiResponse<java.util.List<com.poultry.backend.dto.ChickenSummaryResponse>>> getEligibleHens() {
+        log.info("REST request to get eligible hens for pairing");
+        java.util.List<com.poultry.backend.dto.ChickenSummaryResponse> eligibleHens = pairService.getEligibleHensForPairing();
+        return ResponseEntity.ok(ApiResponse.success(eligibleHens, "Eligible hens for pairing retrieved successfully"));
+    }
 }

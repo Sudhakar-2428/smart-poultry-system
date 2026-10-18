@@ -14,6 +14,7 @@ import com.poultry.backend.repository.UserRepository;
 import com.poultry.backend.security.CustomUserDetails;
 import com.poultry.backend.service.WorkerService;
 import com.poultry.backend.util.JwtUtils;
+import com.poultry.backend.util.PhoneValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
@@ -38,6 +39,11 @@ public class WorkerServiceImpl implements WorkerService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtils jwtUtils;
     private final UserMapper userMapper;
+    private final com.poultry.backend.repository.WorkerInvitationRepository workerInvitationRepository;
+    private final com.poultry.backend.service.EmailService emailService;
+
+    @org.springframework.beans.factory.annotation.Value("${app.frontend-url:http://localhost:3000}")
+    private String frontendUrl;
 
     @Override
     @Transactional(readOnly = true)
@@ -59,6 +65,8 @@ public class WorkerServiceImpl implements WorkerService {
         log.info("Creating worker for farm ID: {} by caller: {}", farmId, currentUserEmail);
         Farm farm = getFarmOrThrow(farmId);
         validateOwnerOrCoOwnerAccess(farm.getId(), currentUserEmail);
+
+        PhoneValidator.validate(request.getPhoneNumber(), true);
 
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new DuplicateRecordException("Email is already registered: " + request.getEmail());
@@ -104,6 +112,7 @@ public class WorkerServiceImpl implements WorkerService {
 
         String email = request.getEmail().trim().toLowerCase();
         String phone = request.getPhoneNumber().trim();
+        PhoneValidator.validate(phone, true);
 
         if (userRepository.existsByEmail(email)) {
             throw new DuplicateRecordException("Email is already registered: " + email);
@@ -122,8 +131,8 @@ public class WorkerServiceImpl implements WorkerService {
                 .phoneNumber(phone)
                 .password(passwordEncoder.encode(tempPassword))
                 .role(Role.USER)
-                .isActive(true)
-                .emailVerified(true)
+                .isActive(false)
+                .emailVerified(false)
                 .mustChangePassword(true)
                 .build();
         workerUser = userRepository.save(workerUser);
@@ -137,9 +146,39 @@ public class WorkerServiceImpl implements WorkerService {
         farmMember = farmMemberRepository.save(farmMember);
 
         String formattedWorkerId = "WRK-" + workerUser.getId();
+        String invitationToken = java.util.UUID.randomUUID().toString();
 
-        log.info("Successfully invited worker. User ID: {}, Formatted ID: {}, Member ID: {}, Farm ID: {}",
-                workerUser.getId(), formattedWorkerId, farmMember.getId(), farm.getId());
+        com.poultry.backend.entity.WorkerInvitation invitation = com.poultry.backend.entity.WorkerInvitation.builder()
+                .farm(farm)
+                .email(email)
+                .phoneNumber(phone)
+                .workerName(request.getFullName())
+                .invitedRole(targetRole)
+                .invitedBy(currentUserEmail)
+                .invitationToken(invitationToken)
+                .status("PENDING")
+                .isEmailVerified(false)
+                .expiresAt(LocalDateTime.now().plusDays(7))
+                .build();
+        workerInvitationRepository.save(invitation);
+
+        try {
+            emailService.sendWorkerInvitationEmail(
+                    email,
+                    request.getFullName(),
+                    farm.getName(),
+                    targetRole.name().replace("_", " "),
+                    invitationToken,
+                    currentUserEmail
+            );
+        } catch (Exception ex) {
+            log.warn("Failed to dispatch worker invitation email: {}", ex.getMessage());
+        }
+
+        String invitationLink = frontendUrl + "/register-worker.html?token=" + invitationToken;
+
+        log.info("Successfully invited worker. User ID: {}, Formatted ID: {}, Member ID: {}, Farm ID: {}, InvitationToken: {}",
+                workerUser.getId(), formattedWorkerId, farmMember.getId(), farm.getId(), invitationToken);
 
         return WorkerInviteResponse.builder()
                 .id(farmMember.getId())
@@ -151,6 +190,8 @@ public class WorkerServiceImpl implements WorkerService {
                 .email(workerUser.getEmail())
                 .phoneNumber(workerUser.getPhoneNumber())
                 .temporaryPassword(tempPassword)
+                .invitationToken(invitationToken)
+                .invitationLink(invitationLink)
                 .role(farmMember.getRole())
                 .status(farmMember.getStatus())
                 .createdAt(farmMember.getCreatedAt() != null ? farmMember.getCreatedAt() : LocalDateTime.now())
@@ -186,7 +227,17 @@ public class WorkerServiceImpl implements WorkerService {
         }
 
         workerUser.setMustChangePassword(false);
+        workerUser.setActive(true);
+        workerUser.setEmailVerified(true);
         userRepository.save(workerUser);
+
+        // Mark invitation accepted if present
+        workerInvitationRepository.findPendingByFarmIdAndEmail(farm.getId(), workerUser.getEmail())
+                .ifPresent(inv -> {
+                    inv.setStatus("ACCEPTED");
+                    inv.setAcceptedAt(LocalDateTime.now());
+                    workerInvitationRepository.save(inv);
+                });
 
         // Send notifications
         // 1. To Farm Primary Owner(s)
@@ -247,13 +298,14 @@ public class WorkerServiceImpl implements WorkerService {
             targetUser.setEmail(request.getEmail());
         }
 
-        if (request.getPhoneNumber() != null && !request.getPhoneNumber().equals(targetUser.getPhoneNumber())) {
+        if (request.getPhoneNumber() != null && !request.getPhoneNumber().isBlank() && !request.getPhoneNumber().equals(targetUser.getPhoneNumber())) {
+            PhoneValidator.validate(request.getPhoneNumber(), true);
             boolean existsOther = userRepository.findAll().stream()
                     .anyMatch(u -> !u.getId().equals(targetUser.getId()) && request.getPhoneNumber().equals(u.getPhoneNumber()));
             if (existsOther) {
                 throw new DuplicateRecordException("Phone number is already registered by another user: " + request.getPhoneNumber());
             }
-            targetUser.setPhoneNumber(request.getPhoneNumber());
+            targetUser.setPhoneNumber(request.getPhoneNumber().trim());
         }
 
         if (request.getFullName() != null && !request.getFullName().isBlank()) {
@@ -266,12 +318,27 @@ public class WorkerServiceImpl implements WorkerService {
             targetMember.setRole(request.getRole());
         }
 
-        if (request.getStatus() != null) {
+        // If worker membership is PENDING, preserve PENDING status unless registration completed
+        if (targetMember.getStatus() == MembershipStatus.PENDING) {
+            targetMember.setStatus(MembershipStatus.PENDING);
+        } else if (request.getStatus() != null) {
             targetMember.setStatus(request.getStatus());
         }
 
         FarmMember updatedMember = farmMemberRepository.save(targetMember);
         log.info("Successfully updated worker ID: {}", workerId);
+
+        // Synchronize updated worker details to pending WorkerInvitation if one exists
+        if (targetMember.getStatus() == MembershipStatus.PENDING) {
+            workerInvitationRepository.findPendingByFarmIdAndEmail(farm.getId(), targetUser.getEmail())
+                    .ifPresent(inv -> {
+                        inv.setWorkerName(targetUser.getFullName());
+                        inv.setPhoneNumber(targetUser.getPhoneNumber());
+                        inv.setEmail(targetUser.getEmail());
+                        inv.setInvitedRole(targetMember.getRole());
+                        workerInvitationRepository.save(inv);
+                    });
+        }
 
         return mapToWorkerResponse(updatedMember);
     }
@@ -312,11 +379,20 @@ public class WorkerServiceImpl implements WorkerService {
             }
         }
 
+        // Cancel any pending WorkerInvitation for this worker in this farm
+        workerInvitationRepository.findPendingByFarmIdAndEmail(farm.getId(), targetUser.getEmail())
+                .ifPresent(inv -> {
+                    inv.setStatus("CANCELLED");
+                    workerInvitationRepository.save(inv);
+                });
+
         log.info("Successfully deleted worker membership ID: {} from farm ID: {}", workerId, farmId);
     }
 
     private Farm getFarmOrThrow(Long farmId) {
         return farmRepository.findById(farmId)
+                .or(() -> farmRepository.findByFarmUniqueId("FARM-" + farmId))
+                .or(() -> farmRepository.findByFarmUniqueId(String.valueOf(farmId)))
                 .orElseThrow(() -> new NotFoundException("Farm not found with ID: " + farmId));
     }
 
@@ -331,7 +407,10 @@ public class WorkerServiceImpl implements WorkerService {
             throw new AccessDeniedException("Your membership status is not approved.");
         }
 
-        if (callerMembership.getRole() != FarmRole.PRIMARY_OWNER && callerMembership.getRole() != FarmRole.CO_OWNER) {
+        if (callerMembership.getRole() != FarmRole.PRIMARY_OWNER &&
+                callerMembership.getRole() != FarmRole.CO_OWNER &&
+                callerMembership.getRole() != FarmRole.FARM_MANAGER &&
+                callerMembership.getRole() != FarmRole.FARM_OPERATIONS_MANAGER) {
             throw new AccessDeniedException("Workers are not authorized to manage farm workers.");
         }
     }
@@ -404,6 +483,8 @@ public class WorkerServiceImpl implements WorkerService {
                 .phoneNumber(member.getUser().getPhoneNumber())
                 .role(member.getRole())
                 .status(member.getStatus())
+                .canManageMasterData(Boolean.TRUE.equals(member.getCanManageMasterData()) || member.getRole() == FarmRole.PRIMARY_OWNER)
+                .canManageLifecycleSettings(Boolean.TRUE.equals(member.getCanManageLifecycleSettings()) || member.getRole() == FarmRole.PRIMARY_OWNER)
                 .createdAt(member.getCreatedAt() != null ? member.getCreatedAt() : member.getUser().getCreatedAt())
                 .updatedAt(member.getUpdatedAt() != null ? member.getUpdatedAt() : member.getUser().getUpdatedAt())
                 .build();

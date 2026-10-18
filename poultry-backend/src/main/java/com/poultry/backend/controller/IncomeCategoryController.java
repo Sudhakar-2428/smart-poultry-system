@@ -28,8 +28,8 @@ public class IncomeCategoryController {
     private final FinanceService financeService;
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Create income category", description = "Registers a new category for tagging income. Requires ADMIN.")
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT')")
+    @Operation(summary = "Create income category", description = "Registers a new category for tagging income.")
     public ResponseEntity<ApiResponse<IncomeCategoryResponse>> createIncomeCategory(@Valid @RequestBody IncomeCategoryRequest request) {
         log.info("REST request to create income category. Code: {}", request.getCategoryCode());
         IncomeCategoryResponse response = financeService.createIncomeCategory(request);
@@ -37,8 +37,8 @@ public class IncomeCategoryController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    @Operation(summary = "Get list of income categories", description = "Retrieves all income categories. Requires ADMIN or MANAGER.")
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SUPER_ADMIN', 'ADMIN', 'MANAGER', 'USER', 'ACCOUNTANT')")
+    @Operation(summary = "Get list of income categories", description = "Retrieves all income categories.")
     public ResponseEntity<ApiResponse<List<IncomeCategoryResponse>>> getAllIncomeCategories() {
         log.info("REST request to get all income categories");
         List<IncomeCategoryResponse> response = financeService.getAllIncomeCategories();

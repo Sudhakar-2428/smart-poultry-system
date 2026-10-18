@@ -79,7 +79,7 @@ public class WorkerControllerIntegrationTest {
         ownerUser = User.builder()
                 .fullName("Farm Owner")
                 .email("owner@greenfarm.com")
-                .phoneNumber("+1234567890")
+                .phoneNumber("9876543210")
                 .password(passwordEncoder.encode("OwnerPass123!"))
                 .role(Role.USER)
                 .isActive(true)
@@ -99,7 +99,7 @@ public class WorkerControllerIntegrationTest {
         workerUser = User.builder()
                 .fullName("Existing Worker")
                 .email("worker@greenfarm.com")
-                .phoneNumber("+1987654321")
+                .phoneNumber("9876543211")
                 .password(passwordEncoder.encode("WorkerPass123!"))
                 .role(Role.USER)
                 .isActive(true)
@@ -140,7 +140,7 @@ public class WorkerControllerIntegrationTest {
         WorkerRequest request = WorkerRequest.builder()
                 .fullName("John Doe")
                 .email("john.doe@greenfarm.com")
-                .phoneNumber("+1555666777")
+                .phoneNumber("9876543212")
                 .password("TempPass123!")
                 .role(FarmRole.WORKER)
                 .build();
@@ -166,7 +166,7 @@ public class WorkerControllerIntegrationTest {
         WorkerRequest request = WorkerRequest.builder()
                 .fullName("Duplicate Email Person")
                 .email("worker@greenfarm.com") // Already exists
-                .phoneNumber("+1999888777")
+                .phoneNumber("9876543213")
                 .password("TempPass123!")
                 .role(FarmRole.WORKER)
                 .build();
@@ -185,7 +185,7 @@ public class WorkerControllerIntegrationTest {
         WorkerRequest request = WorkerRequest.builder()
                 .fullName("Duplicate Phone Person")
                 .email("unique.email@greenfarm.com")
-                .phoneNumber("+1987654321") // Already exists on workerUser
+                .phoneNumber("9876543211") // Already exists on workerUser
                 .password("TempPass123!")
                 .role(FarmRole.WORKER)
                 .build();
@@ -197,6 +197,24 @@ public class WorkerControllerIntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.success", is(false)))
                 .andExpect(jsonPath("$.message", containsString("already registered")));
+    }
+
+    @Test
+    void testCreateWorker_InvalidPhone_BadRequest() throws Exception {
+        WorkerRequest request = WorkerRequest.builder()
+                .fullName("Invalid Phone Person")
+                .email("invalid.phone@greenfarm.com")
+                .phoneNumber("987654321000000") // 15 digits invalid
+                .password("TempPass123!")
+                .role(FarmRole.WORKER)
+                .build();
+
+        mockMvc.perform(post("/api/v2/farms/" + farm.getId() + "/workers")
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success", is(false)));
     }
 
     @Test

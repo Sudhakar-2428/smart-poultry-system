@@ -26,6 +26,7 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -46,7 +47,13 @@ public class HatchingServiceImpl implements HatchingService {
     private final EggItemRepository eggItemRepository;
     private final EggCollectionRepository eggCollectionRepository;
     private final BreedingPairRepository breedingPairRepository;
+    private final EggCollectionQueueRepository eggCollectionQueueRepository;
+    private final EggCollectionNotificationRepository eggCollectionNotificationRepository;
     private final HatchingMapper hatchingMapper;
+    private final com.poultry.backend.mapper.ChickenMapper chickenMapper;
+    private final com.poultry.backend.service.PoultryLifecycleService poultryLifecycleService;
+    private final com.poultry.backend.service.FarmLifecycleRulesService farmLifecycleRulesService;
+    private final com.poultry.backend.security.FarmSecurityContext farmSecurityContext;
 
     @Override
     @Transactional
@@ -78,7 +85,9 @@ public class HatchingServiceImpl implements HatchingService {
         incubatorBatch.setSourceHen(eggBatch.getSourceHen());
         incubatorBatch.setMaleChicken(eggBatch.getMaleChicken());
         incubatorBatch.setBreedingPair(eggBatch.getBreedingPair());
-        incubatorBatch.setExpectedHatchDate(eggBatch.getExpectedHatchDate() != null ? eggBatch.getExpectedHatchDate() : request.getStartDate().plusDays(21));
+        Long farmId = eggBatch.getSourceHen() != null ? eggBatch.getSourceHen().getFarmId() : farmSecurityContext.resolveAuthorizedFarmId(null);
+        int incubationDays = farmLifecycleRulesService.getEggIncubationDays(farmId);
+        incubatorBatch.setExpectedHatchDate(eggBatch.getExpectedHatchDate() != null ? eggBatch.getExpectedHatchDate() : request.getStartDate().plusDays(incubationDays));
 
         IncubatorBatch savedBatch = incubatorBatchRepository.save(incubatorBatch);
 
@@ -188,7 +197,7 @@ public class HatchingServiceImpl implements HatchingService {
         log.info("Fetching incubator details for ID: {}", id);
         IncubatorBatch batch = incubatorBatchRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Incubator batch not found with ID: " + id));
-        return hatchingMapper.toIncubatorResponse(batch);
+        return buildNaturalHatchingResponse(batch);
     }
 
     @Override
@@ -481,6 +490,31 @@ public class HatchingServiceImpl implements HatchingService {
             throw new ValidationException("Cannot record chicks for a hatch batch that is already " + batch.getStatus());
         }
 
+        // Validate Day 18 incubation rule
+        LocalDate startDate = batch.getStartDate() != null ? batch.getStartDate() : LocalDate.now(IST_ZONE);
+        long daysPassed = java.time.temporal.ChronoUnit.DAYS.between(startDate, LocalDate.now(IST_ZONE)) + 1;
+        int currentDay = (int) Math.max(1, daysPassed);
+        if (currentDay < 18) {
+            throw new ValidationException("Record Chicks Born is available starting from Day 18 of incubation (current incubation day: Day " + currentDay + ").");
+        }
+
+        // Validate max chicks limit vs eggs kept
+        Long hatchFarmId = batch.getSourceHen() != null ? batch.getSourceHen().getFarmId() : (batch.getBroodyHen() != null ? batch.getBroodyHen().getFarmId() : null);
+        int defaultThreshold = farmLifecycleRulesService.getNaturalHatchingEggThreshold(hatchFarmId);
+        int eggsKept = batch.getEggsKeptForHatching() != null ? batch.getEggsKeptForHatching() : (batch.getEggBatch() != null && batch.getEggBatch().getTotalEggs() != null ? batch.getEggBatch().getTotalEggs() : defaultThreshold);
+        
+        IncubatorResponse currentStatus = buildNaturalHatchingResponse(batch);
+        long existingChicks = currentStatus.getChicksBornCount() != null ? currentStatus.getChicksBornCount() : 0;
+        long remainingEggs = eggsKept - existingChicks;
+
+        if (existingChicks + request.getCount() > eggsKept) {
+            if (remainingEggs <= 0) {
+                throw new ValidationException("Cannot record " + request.getCount() + " chicks. All " + eggsKept + " eggs have already been recorded.");
+            } else {
+                throw new ValidationException("Cannot record " + request.getCount() + " chicks. Only " + remainingEggs + " egg" + (remainingEggs == 1 ? " remains" : "s remain") + " unrecorded.");
+            }
+        }
+
         Chicken mother = batch.getSourceHen() != null ? batch.getSourceHen() : (batch.getEggBatch() != null ? batch.getEggBatch().getSourceHen() : null);
         if (mother == null && batch.getBroodyHen() != null) {
             mother = batch.getBroodyHen();
@@ -491,6 +525,32 @@ public class HatchingServiceImpl implements HatchingService {
         }
 
         LocalDate hatchDate = request.getHatchDate() != null ? request.getHatchDate() : LocalDate.now(IST_ZONE);
+
+        // Create or update HatchResult to link chicks to this incubator batch
+        java.util.Optional<HatchResult> hatchResultOpt = hatchResultRepository.findByIncubatorBatchId(batchId);
+        HatchResult hatchResult;
+        if (hatchResultOpt.isPresent()) {
+            hatchResult = hatchResultOpt.get();
+            hatchResult.setHatchedChicks((hatchResult.getHatchedChicks() != null ? hatchResult.getHatchedChicks() : 0) + request.getCount());
+            hatchResult.setHealthyChicks((hatchResult.getHealthyChicks() != null ? hatchResult.getHealthyChicks() : 0) + request.getCount());
+            hatchResultRepository.save(hatchResult);
+        } else {
+            hatchResult = HatchResult.builder()
+                    .incubatorBatch(batch)
+                    .totalEggs(eggsKept)
+                    .fertileEggs(request.getCount())
+                    .hatchedChicks(request.getCount())
+                    .healthyChicks(request.getCount())
+                    .weakChicks(0)
+                    .deadChicks(0)
+                    .deadEmbryos(0)
+                    .unhatchedEggs(Math.max(0, eggsKept - request.getCount()))
+                    .hatchPercentage(eggsKept > 0 ? (request.getCount() / (double)eggsKept) * 100 : 0.0)
+                    .recordedDate(LocalDate.now(IST_ZONE))
+                    .remarks("Partial hatch result recorded during natural hatching")
+                    .build();
+            hatchResultRepository.save(hatchResult);
+        }
 
         ChickRegistrationDTOs.RegisterChicksRequest regRequest = ChickRegistrationDTOs.RegisterChicksRequest.builder()
                 .motherId(mother.getId())
@@ -511,10 +571,16 @@ public class HatchingServiceImpl implements HatchingService {
     @Override
     @Transactional
     public IncubatorResponse markHenLeft(Long batchId, NaturalHatchingDTOs.MarkHenLeftRequest request, String currentUser) {
-        log.info("Marking hen left for hatch batch ID: {}", batchId);
-
         IncubatorBatch batch = incubatorBatchRepository.findById(batchId)
                 .orElseThrow(() -> new NotFoundException("Hatching batch not found with ID: " + batchId));
+
+        if (batch.getStatus() == IncubatorStatus.COMPLETED || batch.getStatus() == IncubatorStatus.CANCELLED) {
+            throw new ValidationException("Cannot mark hen left for a batch that is already " + batch.getStatus());
+        }
+
+        if (batch.getHenLeftAt() != null) {
+            throw new ValidationException("Hen left nest event has already been recorded for batch " + batch.getBatchCode());
+        }
 
         LocalDateTime now = LocalDateTime.now(IST_ZONE);
         batch.setHenLeftAt(now);
@@ -569,46 +635,76 @@ public class HatchingServiceImpl implements HatchingService {
             eggBatchRepository.save(eggBatch);
         }
 
+        Chicken broodyHen = batch.getBroodyHen() != null ? batch.getBroodyHen() : batch.getSourceHen();
+        if (broodyHen != null) {
+            if (broodyHen.getStatus() == ChickenStatus.BROODER) {
+                broodyHen.setStatus(ChickenStatus.ACTIVE);
+                chickenRepository.save(broodyHen);
+            }
+            poultryLifecycleService.syncHenLifecycleStage(broodyHen.getId());
+        }
+
         return buildNaturalHatchingResponse(updated);
     }
 
     @Override
     @Transactional
+    public void checkAndAutoCompleteOverdueBatches() {
+        LocalDate todayInIst = LocalDate.now(IST_ZONE);
+        List<IncubatorBatch> activeBatches = incubatorBatchRepository.findAll().stream()
+                .filter(b -> b.getStatus() == IncubatorStatus.ACTIVE)
+                .toList();
+
+        for (IncubatorBatch batch : activeBatches) {
+            if (batch.getStartDate() != null) {
+                long daysPassed = ChronoUnit.DAYS.between(batch.getStartDate(), todayInIst) + 1;
+                int currentDay = (int) Math.max(1, daysPassed);
+
+                Long batchFarmId = batch.getBroodyHen() != null ? batch.getBroodyHen().getFarmId() :
+                        (batch.getSourceHen() != null ? batch.getSourceHen().getFarmId() : null);
+                int autoCompletionDays = farmLifecycleRulesService.getHatchingAutoCompletionDays(batchFarmId);
+
+                if (currentDay >= autoCompletionDays) {
+                    log.info("Auto-completion threshold {} days reached for hatch batch {}. Automatically completing lifecycle...", autoCompletionDays, batch.getBatchCode());
+                    batch.setStatus(IncubatorStatus.COMPLETED);
+                    batch.setCompletedDate(todayInIst);
+                    batch.setCompletedTime(LocalDateTime.now(IST_ZONE));
+                    batch.setCompletionReason("Maximum " + autoCompletionDays + "-day natural hatching period reached.");
+                    batch.setCompletedBy("System Auto-Completion");
+                    batch.setActualHatchDate(todayInIst);
+                    incubatorBatchRepository.save(batch);
+
+                    if (batch.getEggBatch() != null) {
+                        EggBatch eggBatch = batch.getEggBatch();
+                        eggBatch.setStatus(EggBatchStatus.HATCHED);
+                        eggBatch.setActualHatchDate(todayInIst);
+                        eggBatchRepository.save(eggBatch);
+                    }
+
+                    Chicken broodyHen = batch.getBroodyHen() != null ? batch.getBroodyHen() : batch.getSourceHen();
+                    if (broodyHen != null) {
+                        if (broodyHen.getStatus() == ChickenStatus.BROODER) {
+                            broodyHen.setStatus(ChickenStatus.ACTIVE);
+                            chickenRepository.save(broodyHen);
+                        }
+                        poultryLifecycleService.syncHenLifecycleStage(broodyHen.getId());
+                    }
+                }
+            }
+        }
+    }
+
+    @Override
+    @Transactional
     public List<IncubatorResponse> getActiveNaturalHatches() {
-        log.info("Fetching active natural hatching batches...");
+        log.info("Fetching all active natural brooding batches");
+        checkAndAutoCompleteOverdueBatches();
 
         List<IncubatorBatch> batches = incubatorBatchRepository.findAll();
-        LocalDate todayInIst = LocalDate.now(IST_ZONE);
         List<IncubatorResponse> activeResponses = new ArrayList<>();
 
         for (IncubatorBatch batch : batches) {
             if (batch.getStatus() == IncubatorStatus.ACTIVE) {
-                // Calculate current hatch day dynamically relative to startDate in IST
-                if (batch.getStartDate() != null) {
-                    long daysPassed = ChronoUnit.DAYS.between(batch.getStartDate(), todayInIst) + 1;
-                    int currentDay = (int) Math.max(1, daysPassed);
-
-                    // Day 25 Automatic Completion Rule
-                    if (currentDay >= 25) {
-                        log.info("Day 25 reached for hatch batch {}. Automatically completing lifecycle...", batch.getBatchCode());
-                        batch.setStatus(IncubatorStatus.COMPLETED);
-                        batch.setCompletedDate(todayInIst);
-                        batch.setCompletedTime(LocalDateTime.now(IST_ZONE));
-                        batch.setCompletionReason("Maximum 25-day natural hatching period reached.");
-                        batch.setCompletedBy("System Auto-Completion");
-                        batch.setActualHatchDate(todayInIst);
-                        incubatorBatchRepository.save(batch);
-
-                        if (batch.getEggBatch() != null) {
-                            EggBatch eggBatch = batch.getEggBatch();
-                            eggBatch.setStatus(EggBatchStatus.HATCHED);
-                            eggBatch.setActualHatchDate(todayInIst);
-                            eggBatchRepository.save(eggBatch);
-                        }
-
-                        continue; // Skip adding to active list
-                    }
-                }
                 activeResponses.add(buildNaturalHatchingResponse(batch));
             }
         }
@@ -632,6 +728,13 @@ public class HatchingServiceImpl implements HatchingService {
 
         // Calculate total chicks born for this batch
         Chicken mother = batch.getSourceHen() != null ? batch.getSourceHen() : (batch.getEggBatch() != null ? batch.getEggBatch().getSourceHen() : null);
+
+        Long batchHatchResultId = null;
+        if (batch.getId() != null) {
+            java.util.Optional<HatchResult> hatchResultOpt = hatchResultRepository.findByIncubatorBatchId(batch.getId());
+            batchHatchResultId = hatchResultOpt.map(HatchResult::getId).orElse(null);
+        }
+        final Long finalBatchHatchResultId = batchHatchResultId;
 
         long chicksBorn = 0;
         if (mother != null) {
@@ -657,13 +760,14 @@ public class HatchingServiceImpl implements HatchingService {
             chicksBorn = chickenRepository.findAll().stream()
                     .filter(c -> c.getCategory() == ChickenCategory.CHICK)
                     .filter(c -> (c.getChickenCode() != null && c.getChickenCode().startsWith(batchPrefix)) ||
-                                 (c.getHatchResultId() != null && batch.getId() != null) ||
+                                 (finalBatchHatchResultId != null && finalBatchHatchResultId.equals(c.getHatchResultId())) ||
                                  (c.getEggBatchId() != null && batch.getEggBatch() != null && c.getEggBatchId().equals(batch.getEggBatch().getId())))
                     .count();
         } else {
             chicksBorn = chickenRepository.findAll().stream()
                     .filter(c -> c.getCategory() == ChickenCategory.CHICK)
-                    .filter(c -> (c.getEggBatchId() != null && batch.getEggBatch() != null && c.getEggBatchId().equals(batch.getEggBatch().getId())))
+                    .filter(c -> (finalBatchHatchResultId != null && finalBatchHatchResultId.equals(c.getHatchResultId())) ||
+                                 (c.getEggBatchId() != null && batch.getEggBatch() != null && c.getEggBatchId().equals(batch.getEggBatch().getId())))
                     .count();
         }
 
@@ -678,11 +782,11 @@ public class HatchingServiceImpl implements HatchingService {
     @Override
     @Transactional(readOnly = true)
     public List<NaturalHatchingDTOs.EligibleHenHatchingResponse> getEligibleHensForNaturalHatching() {
-        log.info("Fetching eligible hens for traditional natural hatching (threshold >= 8 eggs)");
+        log.info("Fetching eligible hens for traditional natural hatching (threshold >= 8 undamaged eggs from current batch)");
         LocalDate todayIST = LocalDate.now(IST_ZONE);
 
         List<Chicken> activeFemaleHens = chickenRepository.findAll().stream()
-                .filter(c -> (c.getStatus() == null || c.getStatus() == ChickenStatus.ACTIVE)
+                .filter(c -> (c.getStatus() == null || (c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD && c.getStatus() != ChickenStatus.INACTIVE))
                         && (c.getGender() == null || c.getGender() == Gender.FEMALE)
                         && c.getCategory() != ChickenCategory.CHICK
                         && c.getCategory() != ChickenCategory.ROOSTER)
@@ -695,65 +799,9 @@ public class HatchingServiceImpl implements HatchingService {
         List<NaturalHatchingDTOs.EligibleHenHatchingResponse> result = new ArrayList<>();
 
         for (Chicken hen : activeFemaleHens) {
-            long totalEggs = eggRecordRepository.sumTotalEggsByHenId(hen.getId());
-            long damagedEggs = eggRecordRepository.sumDamagedEggsByHenId(hen.getId());
-            if (totalEggs == 0) {
-                List<EggRecord> records = eggRecordRepository.findAll().stream()
-                        .filter(r -> r.getHen() != null && (r.getHen().getId().equals(hen.getId()) || (hen.getChickenCode() != null && hen.getChickenCode().equals(r.getHen().getChickenCode()))))
-                        .toList();
-                if (!records.isEmpty()) {
-                    totalEggs = records.stream().mapToLong(r -> r.getNumberOfEggs() != null ? r.getNumberOfEggs() : 0).sum();
-                    damagedEggs = records.stream().mapToLong(r -> r.getDamagedEggs() != null ? r.getDamagedEggs() : 0).sum();
-                }
-            }
-            long notDamagedEggs = Math.max(0, totalEggs - damagedEggs);
-            long eligibleEggs = notDamagedEggs;
-
-            // Fallback to EggBatch if totalEggs is 0
-            if (totalEggs == 0) {
-                List<EggBatch> batches = eggBatchRepository.findBySourceHenId(hen.getId());
-                long batchTotal = batches.stream().mapToLong(b -> b.getTotalEggs() != null ? b.getTotalEggs() : 0).sum();
-                long batchDamaged = batches.stream().mapToLong(b -> (b.getDamagedEggs() != null ? b.getDamagedEggs() : 0) + (b.getBrokenEggs() != null ? b.getBrokenEggs() : 0) + (b.getCrackedEggs() != null ? b.getCrackedEggs() : 0)).sum();
-                long batchGood = batches.stream().mapToLong(b -> b.getGoodEggs() != null ? b.getGoodEggs() : 0).sum();
-                if (batchGood == 0 && batchTotal > 0) {
-                    batchGood = Math.max(0, batchTotal - batchDamaged);
-                }
-                if (batchTotal > 0) {
-                    eligibleEggs = batchGood;
-                    totalEggs = batchTotal;
-                    damagedEggs = batchDamaged;
-                    notDamagedEggs = eligibleEggs;
-                }
-            }
-
-            // Fallback to EggItem if totalEggs is 0
-            if (totalEggs == 0) {
-                List<EggItem> eggItems = eggItemRepository.findByFemaleChickenId(hen.getId());
-                if (!eggItems.isEmpty()) {
-                    long itemTotal = eggItems.size();
-                    long itemDamaged = eggItems.stream().filter(i -> i.getEggQuality() == EggQuality.BROKEN || i.getEggQuality() == EggQuality.DAMAGED || i.getEggQuality() == EggQuality.CRACKED).count();
-                    long itemGood = Math.max(0, itemTotal - itemDamaged);
-                    eligibleEggs = itemGood;
-                    totalEggs = itemTotal;
-                    damagedEggs = itemDamaged;
-                    notDamagedEggs = eligibleEggs;
-                }
-            }
-
-            // Fallback to EggCollection if totalEggs is 0
-            if (totalEggs == 0) {
-                List<EggCollection> collections = eggCollectionRepository.findAll((root, query, cb) -> cb.equal(root.get("femaleChicken").get("id"), hen.getId()));
-                for (EggCollection col : collections) {
-                    if (col.getTotalEggCount() != null && col.getTotalEggCount() > 0) {
-                        totalEggs = col.getTotalEggCount();
-                        notDamagedEggs = totalEggs;
-                        eligibleEggs = notDamagedEggs;
-                    }
-                }
-            }
-
-            // Threshold: At least 8 eligible eggs
-            if (eligibleEggs < 8) {
+            // Strictly enforce lifecycle stage: Only hens in EGG_COLLECTION can be eligible for Natural Hatching
+            HenLifecycleStage stage = poultryLifecycleService.deriveLifecycleStage(hen);
+            if (stage != HenLifecycleStage.EGG_COLLECTION) {
                 continue;
             }
 
@@ -768,6 +816,65 @@ public class HatchingServiceImpl implements HatchingService {
                 continue;
             }
 
+            Optional<EggCollection> activeColOpt = eggCollectionRepository.findByFemaleChickenIdAndStatus(hen.getId(), EggCollectionStatus.ACTIVE);
+            int currentBatchNumber = activeColOpt.map(EggCollection::getCurrentBatchNumber).orElse(1);
+
+            // Calculate eggs strictly for the CURRENT batch
+            List<EggItem> currentBatchItems = activeColOpt.isPresent()
+                    ? eggItemRepository.findByFemaleChickenIdAndBatchNumber(hen.getId(), currentBatchNumber)
+                    : java.util.Collections.emptyList();
+            long totalEggs = currentBatchItems.size();
+            long damagedEggs = currentBatchItems.stream()
+                    .filter(i -> i.getEggQuality() == EggQuality.BROKEN || i.getEggQuality() == EggQuality.DAMAGED || i.getEggQuality() == EggQuality.CRACKED)
+                    .count();
+            long eligibleEggs = Math.max(0, totalEggs - damagedEggs);
+
+            if (totalEggs == 0 && activeColOpt.isPresent() && activeColOpt.get().getTotalEggCount() != null) {
+                totalEggs = activeColOpt.get().getTotalEggCount();
+                damagedEggs = 0;
+                eligibleEggs = totalEggs;
+            }
+
+            if (totalEggs == 0 && activeColOpt.isPresent()) {
+                Optional<EggBatch> eggBatchOpt = eggBatchRepository.findBySourceHenIdAndBatchNumber(hen.getId(), currentBatchNumber);
+                if (eggBatchOpt.isPresent()) {
+                    EggBatch b = eggBatchOpt.get();
+                    totalEggs = b.getTotalEggs() != null ? b.getTotalEggs() : 0;
+                    damagedEggs = (b.getDamagedEggs() != null ? b.getDamagedEggs() : 0) + (b.getBrokenEggs() != null ? b.getBrokenEggs() : 0) + (b.getCrackedEggs() != null ? b.getCrackedEggs() : 0);
+                    eligibleEggs = b.getGoodEggs() != null ? b.getGoodEggs() : Math.max(0, totalEggs - damagedEggs);
+                }
+            }
+
+            if (totalEggs == 0) {
+                LocalDate latestBatchStartDate = incubatorBatchRepository.findAll().stream()
+                        .filter(b -> (b.getBroodyHen() != null && b.getBroodyHen().getId().equals(hen.getId())) ||
+                                     (b.getSourceHen() != null && b.getSourceHen().getId().equals(hen.getId())))
+                        .map(b -> b.getCompletedDate() != null ? b.getCompletedDate() :
+                                  (b.getActualHatchDate() != null ? b.getActualHatchDate() : b.getStartDate()))
+                        .filter(java.util.Objects::nonNull)
+                        .max(LocalDate::compareTo)
+                        .orElse(null);
+
+                List<EggRecord> records = eggRecordRepository.findAll().stream()
+                        .filter(r -> r.getHen() != null && (r.getHen().getId().equals(hen.getId()) || (hen.getChickenCode() != null && hen.getChickenCode().equals(r.getHen().getChickenCode()))))
+                        .filter(r -> latestBatchStartDate == null || (r.getRecordDate() != null && r.getRecordDate().isAfter(latestBatchStartDate)))
+                        .toList();
+                if (!records.isEmpty()) {
+                    totalEggs = records.stream().mapToLong(r -> r.getNumberOfEggs() != null ? r.getNumberOfEggs() : 0).sum();
+                    damagedEggs = records.stream().mapToLong(r -> r.getDamagedEggs() != null ? r.getDamagedEggs() : 0).sum();
+                    eligibleEggs = Math.max(0, totalEggs - damagedEggs);
+                }
+            }
+
+            Long henFarmId = hen.getFarmId();
+            int threshold = farmLifecycleRulesService.getNaturalHatchingEggThreshold(henFarmId);
+            int incubationDays = farmLifecycleRulesService.getEggIncubationDays(henFarmId);
+
+            // Threshold: At least configured eligible undamaged eggs from CURRENT batch
+            if (eligibleEggs < threshold) {
+                continue;
+            }
+
             // Find active breeding pair for this hen to get paired rooster
             List<BreedingPair> activePairs = breedingPairRepository.findByFemaleChickenIdAndStatusIn(
                     hen.getId(), List.of(PairStatus.TRANSFERRED, PairStatus.READY_FOR_EGG_LAYING, PairStatus.ACTIVE)
@@ -775,12 +882,11 @@ public class HatchingServiceImpl implements HatchingService {
             BreedingPair activePair = !activePairs.isEmpty() ? activePairs.get(0) : null;
             Chicken pairedRooster = activePair != null ? activePair.getMaleChicken() : null;
 
-            LocalDate latestCollectionDate = eggRecordRepository.findAll().stream()
-                    .filter(r -> r.getHen() != null && r.getHen().getId().equals(hen.getId()))
-                    .map(EggRecord::getRecordDate)
+            LocalDate latestCollectionDate = currentBatchItems.stream()
+                    .map(EggItem::getCollectionDate)
                     .filter(java.util.Objects::nonNull)
                     .max(LocalDate::compareTo)
-                    .orElse(null);
+                    .orElse(todayIST);
 
             result.add(NaturalHatchingDTOs.EligibleHenHatchingResponse.builder()
                     .henId(hen.getId())
@@ -795,7 +901,7 @@ public class HatchingServiceImpl implements HatchingService {
                     .pairingStatus(activePair != null ? (activePair.getStatus() != null ? activePair.getStatus().name() : "ACTIVE") : "UNPAIRED")
                     .totalEggsCollected((int) totalEggs)
                     .damagedEggs((int) damagedEggs)
-                    .notDamagedEggs((int) notDamagedEggs)
+                    .notDamagedEggs((int) eligibleEggs)
                     .eligibleEggsAvailable((int) eligibleEggs)
                     .eggsNotKept(0)
                     .latestEggCollectionDate(latestCollectionDate)
@@ -803,7 +909,7 @@ public class HatchingServiceImpl implements HatchingService {
                     .activeHatchingBatchId(null)
                     .activeHatchingBatchCode(null)
                     .suggestedStartDate(todayIST)
-                    .suggestedExpectedHatchDate(todayIST.plusDays(21))
+                    .suggestedExpectedHatchDate(todayIST.plusDays(incubationDays))
                     .build());
         }
 
@@ -824,59 +930,58 @@ public class HatchingServiceImpl implements HatchingService {
         BreedingPair activePair = !activePairs.isEmpty() ? activePairs.get(0) : null;
         Chicken pairedRooster = activePair != null ? activePair.getMaleChicken() : null;
 
-        // Authoritative egg calculations from database
-        long totalEggs = eggRecordRepository.sumTotalEggsByHenId(henId);
-        long damagedEggs = eggRecordRepository.sumDamagedEggsByHenId(henId);
-        long notDamagedEggs = Math.max(0, totalEggs - damagedEggs);
-        long eligibleEggs = notDamagedEggs;
+        // Current batch calculations
+        Optional<EggCollection> activeColOpt = eggCollectionRepository.findByFemaleChickenIdAndStatus(henId, EggCollectionStatus.ACTIVE);
+        int currentBatchNumber = activeColOpt.map(EggCollection::getCurrentBatchNumber).orElse(1);
 
-        // Fallback to EggBatch if totalEggs is 0
-        if (totalEggs == 0) {
-            List<EggBatch> batches = eggBatchRepository.findBySourceHenId(henId);
-            long batchTotal = batches.stream().mapToLong(b -> b.getTotalEggs() != null ? b.getTotalEggs() : 0).sum();
-            long batchDamaged = batches.stream().mapToLong(b -> (b.getDamagedEggs() != null ? b.getDamagedEggs() : 0) + (b.getBrokenEggs() != null ? b.getBrokenEggs() : 0) + (b.getCrackedEggs() != null ? b.getCrackedEggs() : 0)).sum();
-            long batchGood = batches.stream().mapToLong(b -> b.getGoodEggs() != null ? b.getGoodEggs() : 0).sum();
-            if (batchGood == 0 && batchTotal > 0) {
-                batchGood = Math.max(0, batchTotal - batchDamaged);
-            }
-            if (batchTotal > 0) {
-                eligibleEggs = batchGood;
-                totalEggs = batchTotal;
-                damagedEggs = batchDamaged;
-                notDamagedEggs = eligibleEggs;
+        List<EggItem> currentBatchItems = activeColOpt.isPresent()
+                ? eggItemRepository.findByFemaleChickenIdAndBatchNumber(henId, currentBatchNumber)
+                : java.util.Collections.emptyList();
+        long totalEggs = currentBatchItems.size();
+        long damagedEggs = currentBatchItems.stream()
+                .filter(i -> i.getEggQuality() == EggQuality.BROKEN || i.getEggQuality() == EggQuality.DAMAGED || i.getEggQuality() == EggQuality.CRACKED)
+                .count();
+        long eligibleEggs = Math.max(0, totalEggs - damagedEggs);
+
+        if (totalEggs == 0 && activeColOpt.isPresent() && activeColOpt.get().getTotalEggCount() != null) {
+            totalEggs = activeColOpt.get().getTotalEggCount();
+            damagedEggs = 0;
+            eligibleEggs = totalEggs;
+        }
+
+        if (totalEggs == 0 && activeColOpt.isPresent()) {
+            Optional<EggBatch> eggBatchOpt = eggBatchRepository.findBySourceHenIdAndBatchNumber(henId, currentBatchNumber);
+            if (eggBatchOpt.isPresent()) {
+                EggBatch b = eggBatchOpt.get();
+                totalEggs = b.getTotalEggs() != null ? b.getTotalEggs() : 0;
+                damagedEggs = (b.getDamagedEggs() != null ? b.getDamagedEggs() : 0) + (b.getBrokenEggs() != null ? b.getBrokenEggs() : 0) + (b.getCrackedEggs() != null ? b.getCrackedEggs() : 0);
+                eligibleEggs = b.getGoodEggs() != null ? b.getGoodEggs() : Math.max(0, totalEggs - damagedEggs);
             }
         }
 
-        // Fallback to EggItem if totalEggs is 0
         if (totalEggs == 0) {
-            List<EggItem> eggItems = eggItemRepository.findByFemaleChickenId(henId);
-            if (!eggItems.isEmpty()) {
-                long itemTotal = eggItems.size();
-                long itemDamaged = eggItems.stream().filter(i -> i.getEggQuality() == EggQuality.BROKEN || i.getEggQuality() == EggQuality.DAMAGED || i.getEggQuality() == EggQuality.CRACKED).count();
-                long itemGood = Math.max(0, itemTotal - itemDamaged);
-                eligibleEggs = itemGood;
-                totalEggs = itemTotal;
-                damagedEggs = itemDamaged;
-                notDamagedEggs = eligibleEggs;
+            LocalDate latestBatchStartDate = incubatorBatchRepository.findAll().stream()
+                    .filter(b -> (b.getBroodyHen() != null && b.getBroodyHen().getId().equals(henId)) ||
+                                 (b.getSourceHen() != null && b.getSourceHen().getId().equals(henId)))
+                    .map(b -> b.getCompletedDate() != null ? b.getCompletedDate() :
+                              (b.getActualHatchDate() != null ? b.getActualHatchDate() : b.getStartDate()))
+                    .filter(java.util.Objects::nonNull)
+                    .max(LocalDate::compareTo)
+                    .orElse(null);
+
+            List<EggRecord> records = eggRecordRepository.findAll().stream()
+                    .filter(r -> r.getHen() != null && (r.getHen().getId().equals(henId) || (hen.getChickenCode() != null && hen.getChickenCode().equals(r.getHen().getChickenCode()))))
+                    .filter(r -> latestBatchStartDate == null || (r.getRecordDate() != null && r.getRecordDate().isAfter(latestBatchStartDate)))
+                    .toList();
+            if (!records.isEmpty()) {
+                totalEggs = records.stream().mapToLong(r -> r.getNumberOfEggs() != null ? r.getNumberOfEggs() : 0).sum();
+                damagedEggs = records.stream().mapToLong(r -> r.getDamagedEggs() != null ? r.getDamagedEggs() : 0).sum();
+                eligibleEggs = Math.max(0, totalEggs - damagedEggs);
             }
         }
 
-        // Fallback to EggCollection if totalEggs is 0
-        if (totalEggs == 0) {
-            List<EggCollection> collections = eggCollectionRepository.findAll((root, query, cb) -> cb.equal(root.get("femaleChicken").get("id"), henId));
-            for (EggCollection col : collections) {
-                if (col.getTotalEggCount() != null && col.getTotalEggCount() > 0) {
-                    totalEggs = col.getTotalEggCount();
-                    notDamagedEggs = totalEggs;
-                    eligibleEggs = notDamagedEggs;
-                }
-            }
-        }
-
-        // Latest egg collection date
-        LocalDate latestCollectionDate = eggRecordRepository.findAll().stream()
-                .filter(r -> r.getHen() != null && r.getHen().getId().equals(henId))
-                .map(EggRecord::getRecordDate)
+        LocalDate latestCollectionDate = currentBatchItems.stream()
+                .map(EggItem::getCollectionDate)
                 .filter(java.util.Objects::nonNull)
                 .max(LocalDate::compareTo)
                 .orElse(null);
@@ -895,6 +1000,7 @@ public class HatchingServiceImpl implements HatchingService {
 
         LocalDate todayIST = LocalDate.now(IST_ZONE);
 
+        int detailIncubationDays = farmLifecycleRulesService.getEggIncubationDays(hen.getFarmId());
         return NaturalHatchingDTOs.EligibleHenHatchingResponse.builder()
                 .henId(hen.getId())
                 .henCode(hen.getChickenCode())
@@ -908,7 +1014,7 @@ public class HatchingServiceImpl implements HatchingService {
                 .pairingStatus(activePair != null ? (activePair.getStatus() != null ? activePair.getStatus().name() : "ACTIVE") : "UNPAIRED")
                 .totalEggsCollected((int) totalEggs)
                 .damagedEggs((int) damagedEggs)
-                .notDamagedEggs((int) notDamagedEggs)
+                .notDamagedEggs((int) eligibleEggs)
                 .eligibleEggsAvailable((int) eligibleEggs)
                 .eggsNotKept(0)
                 .latestEggCollectionDate(latestCollectionDate)
@@ -916,7 +1022,7 @@ public class HatchingServiceImpl implements HatchingService {
                 .activeHatchingBatchId(activeBatchId)
                 .activeHatchingBatchCode(activeBatchCode)
                 .suggestedStartDate(todayIST)
-                .suggestedExpectedHatchDate(todayIST.plusDays(21))
+                .suggestedExpectedHatchDate(todayIST.plusDays(detailIncubationDays))
                 .build();
     }
 
@@ -938,70 +1044,83 @@ public class HatchingServiceImpl implements HatchingService {
                 .toList();
 
         if (!activeBatches.isEmpty()) {
-            throw new ValidationException("This hen already has an active natural hatching batch.");
+            throw new DuplicateRecordException("This hen already has an active natural hatching batch.");
         }
 
-        // Authoritative egg calculations from database
-        long totalEggs = eggRecordRepository.sumTotalEggsByHenId(hen.getId());
-        long damagedEggs = eggRecordRepository.sumDamagedEggsByHenId(hen.getId());
-        long notDamagedEggs = Math.max(0, totalEggs - damagedEggs);
-        long eligibleEggs = notDamagedEggs;
-
-        // Fallback to EggBatch if totalEggs is 0
-        if (totalEggs == 0) {
-            List<EggBatch> batches = eggBatchRepository.findBySourceHenId(hen.getId());
-            long batchTotal = batches.stream().mapToLong(b -> b.getTotalEggs() != null ? b.getTotalEggs() : 0).sum();
-            long batchDamaged = batches.stream().mapToLong(b -> (b.getDamagedEggs() != null ? b.getDamagedEggs() : 0) + (b.getBrokenEggs() != null ? b.getBrokenEggs() : 0) + (b.getCrackedEggs() != null ? b.getCrackedEggs() : 0)).sum();
-            long batchGood = batches.stream().mapToLong(b -> b.getGoodEggs() != null ? b.getGoodEggs() : 0).sum();
-            if (batchGood == 0 && batchTotal > 0) {
-                batchGood = Math.max(0, batchTotal - batchDamaged);
-            }
-            if (batchTotal > 0) {
-                eligibleEggs = batchGood;
-                totalEggs = batchTotal;
-                damagedEggs = batchDamaged;
-                notDamagedEggs = eligibleEggs;
-            }
+        // Strictly enforce lifecycle stage: Only hens in EGG_COLLECTION can start Natural Hatching
+        HenLifecycleStage currentStage = poultryLifecycleService.deriveLifecycleStage(hen);
+        if (currentStage != HenLifecycleStage.EGG_COLLECTION) {
+            throw new ValidationException("Hen " + hen.getChickenCode() + " is currently in " + currentStage + " stage. Only hens in EGG_COLLECTION stage can start natural hatching.");
         }
 
-        // Fallback to EggItem if totalEggs is 0
+        // Calculate eggs strictly for the CURRENT batch
+        Optional<EggCollection> activeColOpt = eggCollectionRepository.findByFemaleChickenIdAndStatus(hen.getId(), EggCollectionStatus.ACTIVE);
+        int currentBatchNumber = activeColOpt.map(EggCollection::getCurrentBatchNumber).orElse(1);
+
+        List<EggItem> currentBatchItems = eggItemRepository.findByFemaleChickenIdAndBatchNumber(hen.getId(), currentBatchNumber);
+        long totalEggs = currentBatchItems.size();
+        long damagedEggs = currentBatchItems.stream()
+                .filter(i -> i.getEggQuality() == EggQuality.BROKEN || i.getEggQuality() == EggQuality.DAMAGED || i.getEggQuality() == EggQuality.CRACKED)
+                .count();
+        long eligibleEggs = Math.max(0, totalEggs - damagedEggs);
+
+        if (totalEggs == 0 && activeColOpt.isPresent() && activeColOpt.get().getTotalEggCount() != null) {
+            totalEggs = activeColOpt.get().getTotalEggCount();
+            damagedEggs = 0;
+            eligibleEggs = totalEggs;
+        }
+
         if (totalEggs == 0) {
-            List<EggItem> eggItems = eggItemRepository.findByFemaleChickenId(hen.getId());
-            if (!eggItems.isEmpty()) {
-                long itemTotal = eggItems.size();
-                long itemDamaged = eggItems.stream().filter(i -> i.getEggQuality() == EggQuality.BROKEN || i.getEggQuality() == EggQuality.DAMAGED || i.getEggQuality() == EggQuality.CRACKED).count();
-                long itemGood = Math.max(0, itemTotal - itemDamaged);
-                eligibleEggs = itemGood;
-                totalEggs = itemTotal;
-                damagedEggs = itemDamaged;
-                notDamagedEggs = eligibleEggs;
+            Optional<EggBatch> eggBatchOpt = eggBatchRepository.findBySourceHenIdAndBatchNumber(hen.getId(), currentBatchNumber);
+            if (eggBatchOpt.isPresent()) {
+                EggBatch b = eggBatchOpt.get();
+                totalEggs = b.getTotalEggs() != null ? b.getTotalEggs() : 0;
+                damagedEggs = (b.getDamagedEggs() != null ? b.getDamagedEggs() : 0) + (b.getBrokenEggs() != null ? b.getBrokenEggs() : 0) + (b.getCrackedEggs() != null ? b.getCrackedEggs() : 0);
+                eligibleEggs = b.getGoodEggs() != null ? b.getGoodEggs() : Math.max(0, totalEggs - damagedEggs);
             }
         }
 
-        // Fallback to EggCollection if totalEggs is 0
         if (totalEggs == 0) {
-            List<EggCollection> collections = eggCollectionRepository.findAll((root, query, cb) -> cb.equal(root.get("femaleChicken").get("id"), hen.getId()));
-            for (EggCollection col : collections) {
-                if (col.getTotalEggCount() != null && col.getTotalEggCount() > 0) {
-                    totalEggs = col.getTotalEggCount();
-                    notDamagedEggs = totalEggs;
-                    eligibleEggs = notDamagedEggs;
-                }
+            LocalDate latestBatchStartDate = incubatorBatchRepository.findAll().stream()
+                    .filter(b -> (b.getBroodyHen() != null && b.getBroodyHen().getId().equals(hen.getId())) ||
+                                 (b.getSourceHen() != null && b.getSourceHen().getId().equals(hen.getId())))
+                    .map(b -> b.getCompletedDate() != null ? b.getCompletedDate() :
+                              (b.getActualHatchDate() != null ? b.getActualHatchDate() : b.getStartDate()))
+                    .filter(java.util.Objects::nonNull)
+                    .max(LocalDate::compareTo)
+                    .orElse(null);
+
+            List<EggRecord> records = eggRecordRepository.findAll().stream()
+                    .filter(r -> r.getHen() != null && (r.getHen().getId().equals(hen.getId()) || (hen.getChickenCode() != null && hen.getChickenCode().equals(r.getHen().getChickenCode()))))
+                    .filter(r -> latestBatchStartDate == null || (r.getRecordDate() != null && r.getRecordDate().isAfter(latestBatchStartDate)))
+                    .toList();
+            if (!records.isEmpty()) {
+                totalEggs = records.stream().mapToLong(r -> r.getNumberOfEggs() != null ? r.getNumberOfEggs() : 0).sum();
+                damagedEggs = records.stream().mapToLong(r -> r.getDamagedEggs() != null ? r.getDamagedEggs() : 0).sum();
+                eligibleEggs = Math.max(0, totalEggs - damagedEggs);
             }
+        }
+
+        Long henFarmId = hen.getFarmId();
+        int threshold = farmLifecycleRulesService.getNaturalHatchingEggThreshold(henFarmId);
+        int incubationDays = farmLifecycleRulesService.getEggIncubationDays(henFarmId);
+
+        if (eligibleEggs < threshold) {
+            throw new ValidationException("A minimum of " + threshold + " undamaged eggs from the current batch is required to start natural hatching. Current eligible eggs: " + eligibleEggs);
         }
 
         int eggsKept = request.getEggsKeptForHatching() != null ? request.getEggsKeptForHatching() : 0;
-        if (eggsKept <= 0) {
-            throw new ValidationException("Eggs kept for hatching must be greater than zero.");
+        if (eggsKept < threshold) {
+            throw new ValidationException("At least " + threshold + " eggs must be kept for natural hatching.");
         }
         if (eggsKept > eligibleEggs) {
-            throw new ValidationException("Eggs kept for hatching cannot exceed the available eligible eggs (" + eligibleEggs + ").");
+            throw new ValidationException("Eggs kept for hatching (" + eggsKept + ") cannot exceed the available eligible eggs (" + eligibleEggs + ").");
         }
 
         int remainingEggs = (int) (eligibleEggs - eggsKept);
 
         LocalDate startDate = LocalDate.now(IST_ZONE);
-        LocalDate expectedHatchDate = startDate.plusDays(21);
+        LocalDate expectedHatchDate = startDate.plusDays(incubationDays);
 
         // Retrieve paired rooster if any
         List<BreedingPair> activePairs = breedingPairRepository.findByFemaleChickenIdAndStatusIn(
@@ -1058,7 +1177,7 @@ public class HatchingServiceImpl implements HatchingService {
                 .notes(request.getNotes() != null ? request.getNotes() : "Natural brooding started.")
                 .totalEggsCollected((int) totalEggs)
                 .damagedEggs((int) damagedEggs)
-                .notDamagedEggs((int) notDamagedEggs)
+                .notDamagedEggs((int) eligibleEggs)
                 .eligibleEggs((int) eligibleEggs)
                 .eggsKeptForHatching(eggsKept)
                 .remainingEggs(remainingEggs)
@@ -1066,6 +1185,25 @@ public class HatchingServiceImpl implements HatchingService {
                 .build();
 
         IncubatorBatch savedBatch = incubatorBatchRepository.save(batch);
+
+        // Update Mother Hen status to BROODER, stage to HATCHING and mark active egg collection as TRANSFERRED
+        hen.setStatus(ChickenStatus.BROODER);
+        hen.setLifecycleStage(HenLifecycleStage.HATCHING);
+        chickenRepository.save(hen);
+        poultryLifecycleService.syncHenLifecycleStage(hen.getId());
+
+        eggCollectionRepository.findByFemaleChickenIdAndStatus(hen.getId(), EggCollectionStatus.ACTIVE)
+                .ifPresent(col -> {
+                    col.setStatus(EggCollectionStatus.TRANSFERRED);
+                    eggCollectionRepository.save(col);
+                });
+
+        // Immediately purge hen from today's egg collection queue and notifications
+        LocalDate todayIST = LocalDate.now(IST_ZONE);
+        eggCollectionQueueRepository.findFirstByQueueDateAndChickenId(todayIST, hen.getId())
+                .ifPresent(eggCollectionQueueRepository::delete);
+        eggCollectionNotificationRepository.findFirstByChickenIdAndNotificationDate(hen.getId(), todayIST)
+                .ifPresent(eggCollectionNotificationRepository::delete);
 
         // Create Timeline / Audit Event on the Hen
         ChickenTimelineEvent event = ChickenTimelineEvent.builder()
@@ -1082,5 +1220,70 @@ public class HatchingServiceImpl implements HatchingService {
                 savedBatch.getBatchCode(), hen.getChickenCode(), eggsKept, remainingEggs);
 
         return buildNaturalHatchingResponse(savedBatch);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ChickenSummaryResponse> getChicksForBatch(Long batchId) {
+        IncubatorBatch batch = incubatorBatchRepository.findById(batchId)
+                .orElseThrow(() -> new NotFoundException("Batch not found with ID: " + batchId));
+        
+        List<ChickenSummaryResponse> chicks = new ArrayList<>();
+        
+        Chicken mother = batch.getSourceHen() != null ? batch.getSourceHen() : (batch.getEggBatch() != null ? batch.getEggBatch().getSourceHen() : null);
+
+        List<Chicken> chickenEntities;
+        
+        if (mother != null) {
+            String motherIdStr = ChickRegistrationServiceImpl.extractMotherHenId(mother);
+            List<IncubatorBatch> motherBatches = incubatorBatchRepository.findAll().stream()
+                    .filter(b -> (b.getSourceHen() != null && b.getSourceHen().getId().equals(mother.getId())) ||
+                                 (b.getEggBatch() != null && b.getEggBatch().getSourceHen() != null && b.getEggBatch().getSourceHen().getId().equals(mother.getId())))
+                    .sorted(java.util.Comparator.comparing(IncubatorBatch::getId))
+                    .toList();
+
+            int batchSeq = 1;
+            for (int i = 0; i < motherBatches.size(); i++) {
+                if (motherBatches.get(i).getId().equals(batch.getId())) {
+                    batchSeq = i + 1;
+                    break;
+                }
+            }
+
+            int yearShort = batch.getStartDate() != null ? batch.getStartDate().getYear() % 100 : LocalDate.now(IST_ZONE).getYear() % 100;
+            String batchPrefix = String.format("%s-%02d-%02d-", motherIdStr, batchSeq, yearShort);
+
+            chickenEntities = chickenRepository.findAll().stream()
+                    .filter(c -> c.getCategory() == ChickenCategory.CHICK)
+                    .filter(c -> (c.getChickenCode() != null && c.getChickenCode().startsWith(batchPrefix)) ||
+                                 (batch.getEggBatch() != null && c.getEggBatchId() != null && c.getEggBatchId().equals(batch.getEggBatch().getId())))
+                    .toList();
+        } else {
+            chickenEntities = chickenRepository.findAll().stream()
+                    .filter(c -> c.getCategory() == ChickenCategory.CHICK)
+                    .filter(c -> (batch.getEggBatch() != null && c.getEggBatchId() != null && c.getEggBatchId().equals(batch.getEggBatch().getId())))
+                    .toList();
+        }
+        
+        java.util.Optional<HatchResult> hatchResultOpt = hatchResultRepository.findByIncubatorBatchId(batchId);
+        if (hatchResultOpt.isPresent()) {
+            List<Chicken> hrChicks = chickenRepository.findByHatchResultId(hatchResultOpt.get().getId());
+            for (Chicken c : hrChicks) {
+                if (chickenEntities.stream().noneMatch(existing -> existing.getId().equals(c.getId()))) {
+                    chicks.add(chickenMapper.toSummaryResponse(c));
+                }
+            }
+        } else {
+            for (Chicken c : chickenEntities) {
+                chicks.add(chickenMapper.toSummaryResponse(c));
+            }
+            return chicks;
+        }
+        
+        for (Chicken c : chickenEntities) {
+            chicks.add(chickenMapper.toSummaryResponse(c));
+        }
+        
+        return chicks;
     }
 }

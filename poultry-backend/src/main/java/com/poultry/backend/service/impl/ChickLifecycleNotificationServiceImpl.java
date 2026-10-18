@@ -31,6 +31,7 @@ public class ChickLifecycleNotificationServiceImpl implements ChickLifecycleNoti
     private final ChickLifecycleNotificationRepository notificationRepository;
     private final ChickenRepository chickenRepository;
     private final IncubatorBatchRepository incubatorBatchRepository;
+    private final com.poultry.backend.service.FarmLifecycleRulesService farmLifecycleRulesService;
 
     @Override
     @Transactional
@@ -52,7 +53,9 @@ public class ChickLifecycleNotificationServiceImpl implements ChickLifecycleNoti
 
         for (IncubatorBatch batch : naturalBatches) {
             long daysElapsed = ChronoUnit.DAYS.between(batch.getStartDate(), today) + 1;
-            boolean isCompletedDay = daysElapsed >= 25 || (batch.getActualHatchDate() != null && !batch.getActualHatchDate().isAfter(today));
+            Long farmId = batch.getBroodyHen() != null ? batch.getBroodyHen().getFarmId() : (batch.getSourceHen() != null ? batch.getSourceHen().getFarmId() : null);
+            int autoCompDays = farmLifecycleRulesService.getHatchingAutoCompletionDays(farmId);
+            boolean isCompletedDay = daysElapsed >= autoCompDays || (batch.getActualHatchDate() != null && !batch.getActualHatchDate().isAfter(today));
 
             if (isCompletedDay) {
                 Long henId = (batch.getBroodyHen() != null) ? batch.getBroodyHen().getId() : (batch.getSourceHen() != null ? batch.getSourceHen().getId() : null);
@@ -77,12 +80,12 @@ public class ChickLifecycleNotificationServiceImpl implements ChickLifecycleNoti
                             .henId(henId)
                             .hatchBatchId(batch.getId())
                             .title("🐣 Hatching Period Completed")
-                            .message(String.format("The 25-day natural hatching period has completed for Hen %s (%s). Chicks recorded: %d. Please review the hatching record.", henName, henCode, recordedCount))
+                            .message(String.format("The %d-day natural hatching period has completed for Hen %s (%s). Chicks recorded: %d. Please review the hatching record.", autoCompDays, henName, henCode, recordedCount))
                             .createdAt(now)
                             .build();
 
                     notificationRepository.save(notification);
-                    log.info("Created Day 25 Hatching Completion notification for batch ID: {}", batch.getId());
+                    log.info("Created Day {} Hatching Completion notification for batch ID: {}", autoCompDays, batch.getId());
                 }
             }
         }
@@ -99,7 +102,8 @@ public class ChickLifecycleNotificationServiceImpl implements ChickLifecycleNoti
 
         for (Chicken chick : allChicks) {
             long ageInDays = ChronoUnit.DAYS.between(chick.getDateOfBirth(), today);
-            if (ageInDays >= 35 && chick.getMotherId() != null) {
+            int sepDays = farmLifecycleRulesService.getChickSeparationDays(chick.getFarmId());
+            if (ageInDays >= sepDays && chick.getMotherId() != null) {
                 readyByMother.computeIfAbsent(chick.getMotherId(), k -> new ArrayList<>()).add(chick);
             }
         }

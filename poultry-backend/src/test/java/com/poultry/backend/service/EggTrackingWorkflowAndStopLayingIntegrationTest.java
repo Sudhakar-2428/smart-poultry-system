@@ -206,6 +206,45 @@ public class EggTrackingWorkflowAndStopLayingIntegrationTest {
     }
 
     @Test
+    @DisplayName("Continuous Collection: Reaching 8 eggs does NOT stop egg collection (9th and 10th eggs can be recorded)")
+    void testReaching8EggsDoesNotStopEggCollection() {
+        // Record 8 eggs on day 1
+        eggCollectionService.recordDailyEggs(DailyEggRecordRequest.builder()
+                .eggCollectionId(testCollection1.getId())
+                .numberOfEggs(8)
+                .damagedEggs(0)
+                .collectionDate(LocalDate.now(IST).minusDays(2))
+                .build());
+
+        // Hen reaches 8 eggs -> eligible for natural hatching recommendation
+        List<EligibleHenHatchingResponse> eligible1 = hatchingService.getEligibleHensForNaturalHatching();
+        assertThat(eligible1).anyMatch(h -> h.getHenId().equals(testHen1.getId()) && h.getEligibleEggsAvailable() == 8);
+
+        // Record 9th egg on day 2 (egg collection continues!)
+        eggCollectionService.recordDailyEggs(DailyEggRecordRequest.builder()
+                .eggCollectionId(testCollection1.getId())
+                .numberOfEggs(1)
+                .damagedEggs(0)
+                .collectionDate(LocalDate.now(IST).minusDays(1))
+                .build());
+
+        // Record 10th egg on day 3 (egg collection continues!)
+        eggCollectionService.recordDailyEggs(DailyEggRecordRequest.builder()
+                .eggCollectionId(testCollection1.getId())
+                .numberOfEggs(1)
+                .damagedEggs(0)
+                .collectionDate(LocalDate.now(IST))
+                .build());
+
+        // Total undamaged eggs is now 10, collection still ACTIVE, queue item present
+        List<EligibleHenHatchingResponse> eligible2 = hatchingService.getEligibleHensForNaturalHatching();
+        assertThat(eligible2).anyMatch(h -> h.getHenId().equals(testHen1.getId()) && h.getEligibleEggsAvailable() == 10);
+
+        EggCollection refreshedCol = eggCollectionRepository.findById(testCollection1.getId()).orElseThrow();
+        assertThat(refreshedCol.getStatus()).isEqualTo(EggCollectionStatus.ACTIVE);
+    }
+
+    @Test
     @DisplayName("Hatching Eligibility: 10 total / 3 damaged => 7 undamaged => NOT ELIGIBLE (< 8)")
     void testHatchingEligibility_10Total_3Damaged_NotEligible() {
         eggCollectionService.recordDailyEggs(DailyEggRecordRequest.builder()
@@ -222,7 +261,30 @@ public class EggTrackingWorkflowAndStopLayingIntegrationTest {
     }
 
     @Test
-    @DisplayName("Stop Egg Laying: Hen with 1 or 3 eggs can stop laying without reaching 8 eggs")
+    @DisplayName("Stop Egg Laying: Hen with 1 egg cannot stop laying (requires >= 2 eggs)")
+    void testStopEggLaying_1Egg_ThrowsValidationException() {
+        // Record only 1 egg
+        eggRecordRepository.save(EggRecord.builder()
+                .hen(testHen1)
+                .recordDate(LocalDate.now(IST))
+                .numberOfEggs(1)
+                .damagedEggs(0)
+                .remarks("1 egg recorded")
+                .build());
+
+        // Attempt stop laying when total eggs = 1 and no active collection
+        eggCollectionRepository.deleteAll();
+
+        assertThatThrownBy(() -> eggCollectionService.stopEggLaying(
+                testHen1.getId(),
+                StopEggLayingRequest.builder().reason("Attempting stop at 1 egg").build(),
+                "farm_manager@test.com"
+        )).isInstanceOf(ValidationException.class)
+          .hasMessageContaining("Stop Egg Laying is only available after a hen has collected at least 2 eggs.");
+    }
+
+    @Test
+    @DisplayName("Stop Egg Laying: Hen with 2 or 3 eggs can stop laying without reaching 8 eggs")
     void testStopEggLaying_PartialEggs_Success() {
         eggCollectionService.recordDailyEggs(DailyEggRecordRequest.builder()
                 .eggCollectionId(testCollection1.getId())
@@ -308,6 +370,12 @@ public class EggTrackingWorkflowAndStopLayingIntegrationTest {
     @Test
     @DisplayName("Stop Egg Laying: Stopped hen is excluded from subsequent daily queue generation and other hens remain active")
     void testStopEggLaying_ExcludedFromFutureQueueGeneration() {
+        eggCollectionService.recordDailyEggs(DailyEggRecordRequest.builder()
+                .eggCollectionId(testCollection1.getId())
+                .numberOfEggs(2)
+                .collectionDate(LocalDate.now(IST))
+                .build());
+
         eggCollectionService.stopEggLaying(
                 testHen1.getId(),
                 StopEggLayingRequest.builder().reason("Hen retired").build(),
@@ -322,6 +390,12 @@ public class EggTrackingWorkflowAndStopLayingIntegrationTest {
     @Test
     @DisplayName("Stop Egg Laying: Idempotent repeat request returns safely without duplicate actions")
     void testStopEggLaying_Idempotent_RepeatRequest() {
+        eggCollectionService.recordDailyEggs(DailyEggRecordRequest.builder()
+                .eggCollectionId(testCollection1.getId())
+                .numberOfEggs(2)
+                .collectionDate(LocalDate.now(IST))
+                .build());
+
         EggCollectionResponse firstResponse = eggCollectionService.stopEggLaying(
                 testHen1.getId(),
                 StopEggLayingRequest.builder().reason("First request").build(),
@@ -341,5 +415,95 @@ public class EggTrackingWorkflowAndStopLayingIntegrationTest {
         List<ChickenTimelineEvent> events = chickenTimelineRepository.findByChickenIdOrderByTimestampDesc(testHen1.getId());
         long stopEventsCount = events.stream().filter(e -> "EGG_LAYING_STOPPED".equals(e.getEventType())).count();
         assertThat(stopEventsCount).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Egg Batch Management: Excludes zero-egg placeholders, orphan batches, and brooding/hatching batches")
+    void testEggBatchManagement_FiltersOrphanZeroEggAndBroodingBatches() {
+        // 1. Valid batch
+        EggBatch validBatch = eggBatchRepository.save(EggBatch.builder()
+                .batchCode("EB-TEST-VALID-01")
+                .sourceHen(testHen1)
+                .batchDate(LocalDate.now(IST))
+                .totalEggs(10)
+                .goodEggs(10)
+                .damagedEggs(0)
+                .brokenEggs(0)
+                .crackedEggs(0)
+                .doubleYolkEggs(0)
+                .selectedForHatching(0)
+                .selectedForSale(0)
+                .selectedForHomeUse(0)
+                .status(EggBatchStatus.ACTIVE)
+                .purpose(EggPurpose.MARKET)
+                .build());
+
+        // 2. Zero-egg placeholder batch
+        eggBatchRepository.save(EggBatch.builder()
+                .batchCode("EB-TEST-ZERO-01")
+                .sourceHen(testHen1)
+                .batchDate(LocalDate.now(IST))
+                .totalEggs(0)
+                .goodEggs(0)
+                .damagedEggs(0)
+                .brokenEggs(0)
+                .crackedEggs(0)
+                .doubleYolkEggs(0)
+                .selectedForHatching(0)
+                .selectedForSale(0)
+                .selectedForHomeUse(0)
+                .status(EggBatchStatus.CREATED)
+                .purpose(EggPurpose.HATCHING)
+                .build());
+
+        // 3. Orphan batch (null hen)
+        eggBatchRepository.save(EggBatch.builder()
+                .batchCode("EB-TEST-ORPHAN-01")
+                .sourceHen(null)
+                .batchDate(LocalDate.now(IST))
+                .totalEggs(5)
+                .goodEggs(5)
+                .damagedEggs(0)
+                .brokenEggs(0)
+                .crackedEggs(0)
+                .doubleYolkEggs(0)
+                .selectedForHatching(0)
+                .selectedForSale(0)
+                .selectedForHomeUse(0)
+                .status(EggBatchStatus.ACTIVE)
+                .purpose(EggPurpose.MARKET)
+                .build());
+
+        // 4. Brooding / Hatching batch
+        eggBatchRepository.save(EggBatch.builder()
+                .batchCode("EB-NAT-BROODING-01")
+                .sourceHen(testHen1)
+                .batchDate(LocalDate.now(IST))
+                .totalEggs(8)
+                .goodEggs(8)
+                .damagedEggs(0)
+                .brokenEggs(0)
+                .crackedEggs(0)
+                .doubleYolkEggs(0)
+                .selectedForHatching(8)
+                .selectedForSale(0)
+                .selectedForHomeUse(0)
+                .status(EggBatchStatus.BROODING)
+                .purpose(EggPurpose.HATCHING)
+                .build());
+
+        org.springframework.data.domain.Page<BatchSummaryResponse> page = eggCollectionService.getEggBatches(org.springframework.data.domain.PageRequest.of(0, 50));
+        List<BatchSummaryResponse> batches = page.getContent();
+
+        assertThat(batches).anyMatch(b -> b.getBatchCode().equals("EB-TEST-VALID-01"));
+        assertThat(batches).noneMatch(b -> b.getBatchCode().equals("EB-TEST-ZERO-01"));
+        assertThat(batches).noneMatch(b -> b.getBatchCode().equals("EB-TEST-ORPHAN-01"));
+        assertThat(batches).noneMatch(b -> b.getBatchCode().equals("EB-NAT-BROODING-01"));
+
+        BatchSummaryResponse validResponse = batches.stream().filter(b -> b.getBatchCode().equals("EB-TEST-VALID-01")).findFirst().orElse(null);
+        assertThat(validResponse).isNotNull();
+        assertThat(validResponse.getSourceHenId()).isEqualTo(testHen1.getId());
+        assertThat(validResponse.getSourceHenCode()).isEqualTo(testHen1.getChickenCode());
+        assertThat(validResponse.getSourceHenName()).isEqualTo(testHen1.getName());
     }
 }

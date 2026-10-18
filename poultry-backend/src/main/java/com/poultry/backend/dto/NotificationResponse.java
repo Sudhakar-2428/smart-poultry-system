@@ -60,4 +60,10 @@ public class NotificationResponse {
 
     @Schema(description = "Notification origin creation timestamp", example = "2026-07-19T20:00:00")
     private LocalDateTime createdAt;
+
+    @Schema(description = "Farm ID of the notification", example = "1")
+    private Long farmId;
+
+    @Schema(description = "Idempotency key for deduplication", example = "EGG_REMINDER:1:2026-10-08")
+    private String idempotencyKey;
 }

@@ -2,21 +2,27 @@ import { Api } from './api.js';
 
 const BREEDS = {
   "Cobb 500": "COBB_500", "Ross 308": "ROSS_308", "Hubbard": "HUBBARD", "Arbor Acres": "ARBOR_ACRES",
-  "Peruvidai": "PERUVIDAI", "Siruvidai": "SIRUVIDAI", "Cross": "CROSS", "Desi Country": "DESI_COUNTRY",
+  "Peruvidai": "PERUVIDAI", "Siruvidai": "SIRUVIDAI", "Siruvedai": "SIRUVIDAI", "Cross": "CROSS", "Desi Country": "DESI_COUNTRY",
   "White Leghorn": "WHITE_LEGHORN", "Leghorn": "LEGHORN", "Rhode Island Red": "RHODE_ISLAND_RED", "Plymouth Rock": "PLYMOUTH_ROCK",
+  "Aseel": "ASEEL", "Kadaknath": "KADAKNATH", "Kattusevai": "KATTUSEVAI", "Giriraja": "GIRIRAJA", "Gramapriya": "GRAMAPRIYA",
   "Brahma": "BRAMA", "Brama": "BRAMA", "Sussex": "SUSSEX", "Light Sussex": "SUSSEX", "Other": "OTHER"
 };
 
 const BREEDS_REV = {
   "COBB_500": "Cobb 500", "ROSS_308": "Ross 308", "HUBBARD": "Hubbard", "ARBOR_ACRES": "Arbor Acres",
-  "PERUVIDAI": "Peruvidai", "SIRUVIDAI": "Siruvidai", "CROSS": "Cross", "DESI_COUNTRY": "Desi Country",
+  "PERUVIDAI": "Peruvidai", "SIRUVIDAI": "Siruvidai", "SIRUVEDAI": "Siruvidai", "CROSS": "Cross", "DESI_COUNTRY": "Desi Country",
   "WHITE_LEGHORN": "White Leghorn", "LEGHORN": "White Leghorn", "RHODE_ISLAND_RED": "Rhode Island Red", "PLYMOUTH_ROCK": "Plymouth Rock",
+  "ASEEL": "Aseel", "KADAKNATH": "Kadaknath", "KATTUSEVAI": "Kattusevai", "GIRIRAJA": "Giriraja", "GRAMAPRIYA": "Gramapriya",
   "BRAMA": "Brahma", "SUSSEX": "Sussex", "OTHER": "Other"
 };
 
 const BREEDS_BY_CATEGORY = {
-  "Country Chicken": ["Peruvidai", "Siruvidai", "Cross", "Desi Country"],
-  "COUNTRY_CHICKEN": ["Peruvidai", "Siruvidai", "Cross", "Desi Country"],
+  "Country Chicken": ["Peruvidai", "Siruvidai", "Cross", "Desi Country", "Aseel", "Kadaknath"],
+  "COUNTRY_CHICKEN": ["Peruvidai", "Siruvidai", "Cross", "Desi Country", "Aseel", "Kadaknath"],
+  "Chick": ["Peruvidai", "Siruvidai", "Cross", "Cobb 500", "Ross 308", "White Leghorn", "Rhode Island Red", "Plymouth Rock", "Aseel", "Kadaknath", "Other"],
+  "CHICK": ["Peruvidai", "Siruvidai", "Cross", "Cobb 500", "Ross 308", "White Leghorn", "Rhode Island Red", "Plymouth Rock", "Aseel", "Kadaknath", "Other"],
+  "Rooster": ["Peruvidai", "Siruvidai", "Cross", "Aseel", "Kadaknath", "Cobb 500", "Ross 308", "White Leghorn", "Rhode Island Red", "Other"],
+  "ROOSTER": ["Peruvidai", "Siruvidai", "Cross", "Aseel", "Kadaknath", "Cobb 500", "Ross 308", "White Leghorn", "Rhode Island Red", "Other"],
   "Broiler": ["Cobb 500", "Ross 308", "Hubbard", "Arbor Acres"],
   "BROILER": ["Cobb 500", "Ross 308", "Hubbard", "Arbor Acres"],
   "Layer": ["White Leghorn", "Rhode Island Red", "Plymouth Rock", "Sussex"],
@@ -29,6 +35,10 @@ const STATUS_REV = { "ACTIVE": "Active", "BROODER": "Young Chick", "GROWING": "Y
 
 document.addEventListener("DOMContentLoaded", () => {
   console.log("Entering flock page");
+  let storedFarmId = localStorage.getItem('poultry_active_farm_id');
+  if (!storedFarmId || String(storedFarmId).startsWith('FARM-') || storedFarmId === '3' || isNaN(parseInt(storedFarmId, 10))) {
+    localStorage.setItem('poultry_active_farm_id', '1');
+  }
   let activeAbortController = null;
   let currentOpenedChickenId = null;
   let isSelectionMode = false;
@@ -429,6 +439,8 @@ document.addEventListener("DOMContentLoaded", () => {
             dob: item.dateOfBirth, weight: item.weight || 0.0,
             health: item.healthStatus ? item.healthStatus.replace(/_/g, ' ') : "Healthy",
             status: item.status ? item.status : "ACTIVE",
+            saleEligibility: item.saleEligibility || "AVAILABLE_FOR_SALE",
+            saleEligibilityReason: item.saleEligibilityReason || "",
             source: origin, band: item.legBandNumber || "None", wingTag: item.wingTagNumber || "None",
             photoUrl: item.photoUrl, notes, ageText
           };
@@ -590,6 +602,19 @@ document.addEventListener("DOMContentLoaded", () => {
       let healthVal = b.health.toLowerCase().includes("healthy") ? "healthy" : "treatment";
       let statusVal = b.status.toLowerCase();
 
+      let saleActionItemHtml = '';
+      if (b.saleEligibility === 'RESERVED') {
+        saleActionItemHtml = `<a href="sales.html?itemCode=${encodeURIComponent(b.id)}" class="action-item" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #059669; font-weight: 700; text-decoration: none;"><i class="fa-solid fa-cart-shopping" style="width:16px;"></i> Proceed to Sale</a>`;
+      } else if (b.saleEligibility === 'APPROVAL_REQUIRED') {
+        if (b.saleEligibilityReason && b.saleEligibilityReason.toLowerCase().includes('pending')) {
+          saleActionItemHtml = `<span class="action-item" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #B45309; font-weight: 700; cursor: not-allowed; opacity: 0.85;" title="${b.saleEligibilityReason}"><i class="fa-solid fa-clock-rotate-left" style="width:16px;"></i> Approval Pending</span>`;
+        } else {
+          saleActionItemHtml = `<a href="#" class="action-item btn-action-request-approval" data-dbid="${b.dbId}" data-code="${b.id}" data-category="${b.category}" data-gender="${b.gender}" data-reason="${b.saleEligibilityReason || 'Active brood lifecycle protection'}" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #D97706; font-weight: 700; text-decoration: none;"><i class="fa-solid fa-shield-halved" style="width:16px;"></i> Request Sale Approval</a>`;
+        }
+      } else {
+        saleActionItemHtml = `<a href="sales.html?itemCode=${encodeURIComponent(b.id)}" class="action-item" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #334155; text-decoration: none;"><i class="fa-solid fa-dollar-sign" style="width:16px;"></i> Sell Chicken</a>`;
+      }
+
       card.innerHTML = `
         <div class="flock-card-select-overlay">
           <input type="checkbox" id="chk-bird-${b.dbId}" class="circular-checkbox-input chk-select-item" data-dbid="${b.dbId}" ${isChecked ? 'checked' : ''}>
@@ -606,11 +631,12 @@ document.addEventListener("DOMContentLoaded", () => {
             <button class="btn-three-dot" style="background: rgba(255,255,255,0.85); border: 1px solid #CBD5E1; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #1E293B;">
               <i class="fa-solid fa-ellipsis-vertical"></i>
             </button>
-            <div class="dropdown-menu-list" style="display: none; position: absolute; right: 0; top: 36px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 160px; z-index: 10; padding: 6px 0;">
+            <div class="dropdown-menu-list" style="display: none; position: absolute; right: 0; top: 36px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 175px; z-index: 10; padding: 6px 0;">
               <a href="#" class="action-item btn-view-bio" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #334155; text-decoration: none;"><i class="fa-solid fa-eye" style="width:16px;"></i> View Profile</a>
               <a href="#" class="action-item btn-edit-bio" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #334155; text-decoration: none;"><i class="fa-solid fa-pen-to-square" style="width:16px;"></i> Edit Profile</a>
               <a href="health-records.html?code=${b.id}" class="action-item" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #334155; text-decoration: none;"><i class="fa-solid fa-heart-pulse" style="width:16px;"></i> Health Records</a>
               <a href="egg-tracking.html?code=${b.id}" class="action-item" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #334155; text-decoration: none;"><i class="fa-solid fa-egg" style="width:16px;"></i> Egg Records</a>
+              ${saleActionItemHtml}
               <a href="#" class="action-item btn-print-card" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #334155; text-decoration: none;"><i class="fa-solid fa-print" style="width:16px;"></i> Print Card</a>
               <a href="#" class="action-item btn-archive-bird" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #D97706; text-decoration: none;"><i class="fa-solid fa-box-archive" style="width:16px;"></i> Archive</a>
               <a href="#" class="action-item btn-delete-bio" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #DC2626; text-decoration: none;"><i class="fa-solid fa-trash-can" style="width:16px;"></i> Delete</a>
@@ -629,10 +655,18 @@ document.addEventListener("DOMContentLoaded", () => {
           <span class="flock-card-subspec">Gender: ${b.gender}</span>
           <span class="flock-card-subspec">Age: ${b.ageText} | Weight: ${b.weight} kg</span>
           <span class="flock-card-subspec">Origin: ${b.source}</span>
-          <div class="flock-card-status-badges" style="margin-top: 8px;">
+          <div class="flock-card-status-badges" style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center;">
             <span class="chk-status-pill ${healthVal}">${b.health}</span>
             <span class="chk-status-pill ${statusVal}">${b.status}</span>
+            ${b.saleEligibility === 'APPROVAL_REQUIRED' ? `<span class="chk-status-pill protected" style="background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; font-weight: 700;"><i class="fa-solid fa-shield-halved" style="margin-right: 3px;"></i> PROTECTED</span>` : ''}
+            ${b.saleEligibility === 'RESERVED' ? `<span class="chk-status-pill approved" style="background: #D1FAE5; color: #065F46; border: 1px solid #6EE7B7; font-weight: 700;"><i class="fa-solid fa-circle-check" style="margin-right: 3px;"></i> APPROVED FOR SALE</span>` : ''}
           </div>
+          ${b.saleEligibility === 'APPROVAL_REQUIRED' && b.saleEligibilityReason ? `
+            <div style="margin-top: 6px; font-size: 0.72rem; color: #B45309; background: #FFFBEB; border-radius: 6px; padding: 4px 8px; border: 1px dashed #FCD34D; display: flex; align-items: center; gap: 5px;">
+              <i class="fa-solid fa-shield-halved" style="font-size: 0.7rem; color: #D97706;"></i>
+              <span style="font-weight: 600;">${b.saleEligibilityReason}</span>
+            </div>
+          ` : ''}
         </div>
       `;
 
@@ -716,6 +750,17 @@ document.addEventListener("DOMContentLoaded", () => {
           loadChickensList();
         }
       });
+      card.querySelector(".btn-action-request-approval")?.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openSaleApprovalModal({
+          dbId: b.dbId,
+          code: b.id,
+          category: b.category,
+          gender: b.gender,
+          reason: b.saleEligibilityReason
+        });
+      });
       card.querySelector(".btn-delete-bio")?.addEventListener("click", (e) => { e.preventDefault(); deleteBird(b.dbId, b.id); });
       card.querySelector(".btn-qr-trigger")?.addEventListener("click", () => {
         if (window.showChickenQrModal) window.showChickenQrModal(b);
@@ -737,6 +782,19 @@ document.addEventListener("DOMContentLoaded", () => {
       let healthVal = b.health.toLowerCase().includes("healthy") ? "healthy" : "treatment";
       let statusVal = b.status.toLowerCase();
 
+      let saleActionItemHtml = '';
+      if (b.saleEligibility === 'RESERVED') {
+        saleActionItemHtml = `<a href="sales.html?itemCode=${encodeURIComponent(b.id)}" class="action-item" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #059669; font-weight: 700; text-decoration: none;"><i class="fa-solid fa-cart-shopping" style="width:16px;"></i> Proceed to Sale</a>`;
+      } else if (b.saleEligibility === 'APPROVAL_REQUIRED') {
+        if (b.saleEligibilityReason && b.saleEligibilityReason.toLowerCase().includes('pending')) {
+          saleActionItemHtml = `<span class="action-item" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #B45309; font-weight: 700; cursor: not-allowed; opacity: 0.85;" title="${b.saleEligibilityReason}"><i class="fa-solid fa-clock-rotate-left" style="width:16px;"></i> Approval Pending</span>`;
+        } else {
+          saleActionItemHtml = `<a href="#" class="action-item btn-action-request-approval-tb" data-dbid="${b.dbId}" data-code="${b.id}" data-category="${b.category}" data-gender="${b.gender}" data-reason="${b.saleEligibilityReason || 'Active brood lifecycle protection'}" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #D97706; font-weight: 700; text-decoration: none;"><i class="fa-solid fa-shield-halved" style="width:16px;"></i> Request Sale Approval</a>`;
+        }
+      } else {
+        saleActionItemHtml = `<a href="sales.html?itemCode=${encodeURIComponent(b.id)}" class="action-item" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #334155; text-decoration: none;"><i class="fa-solid fa-dollar-sign" style="width:16px;"></i> Sell Chicken</a>`;
+      }
+
       tr.innerHTML = `
         <td class="col-checkbox" style="text-align: center;"><input type="checkbox" class="chk-select-item" data-dbid="${b.dbId}" ${isChecked ? 'checked' : ''} style="width: 18px; height: 18px; accent-color: #10B981; cursor: pointer;"></td>
         <td><span class="table-emoji-avatar">${b.photoUrl ? `<img src="${b.photoUrl}" style="width:36px; height:36px; object-fit:cover; border-radius:50%;">` : emoji}</span></td>
@@ -747,7 +805,11 @@ document.addEventListener("DOMContentLoaded", () => {
         <td>${b.ageText}</td>
         <td>${b.weight} kg</td>
         <td><span class="chk-status-pill ${healthVal}">${b.health}</span></td>
-        <td><span class="chk-status-pill ${statusVal}">${b.status}</span></td>
+        <td>
+          <span class="chk-status-pill ${statusVal}">${b.status}</span>
+          ${b.saleEligibility === 'APPROVAL_REQUIRED' ? `<span class="chk-status-pill protected" style="background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; font-weight: 700; margin-left: 4px;"><i class="fa-solid fa-shield-halved"></i> PROTECTED</span>` : ''}
+          ${b.saleEligibility === 'RESERVED' ? `<span class="chk-status-pill approved" style="background: #D1FAE5; color: #065F46; border: 1px solid #6EE7B7; font-weight: 700; margin-left: 4px;"><i class="fa-solid fa-circle-check"></i> APPROVED</span>` : ''}
+        </td>
         <td>${b.source}</td>
         <td style="text-align: right;">
           <div style="display: flex; gap: 6px; justify-content: flex-end; align-items: center;">
@@ -758,11 +820,12 @@ document.addEventListener("DOMContentLoaded", () => {
               <button class="btn-three-dot-tb" style="background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 50%; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #1E293B;">
                 <i class="fa-solid fa-ellipsis-vertical" style="font-size: 0.75rem;"></i>
               </button>
-              <div class="dropdown-menu-list-tb" style="display: none; position: absolute; right: 0; top: 34px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 160px; z-index: 10; padding: 6px 0; text-align: left;">
+              <div class="dropdown-menu-list-tb" style="display: none; position: absolute; right: 0; top: 34px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 175px; z-index: 10; padding: 6px 0; text-align: left;">
                 <a href="#" class="action-item btn-view-bio-tb" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #334155; text-decoration: none;"><i class="fa-solid fa-eye" style="width:16px;"></i> View Profile</a>
                 <a href="#" class="action-item btn-edit-bio-tb" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #334155; text-decoration: none;"><i class="fa-solid fa-pen-to-square" style="width:16px;"></i> Edit Profile</a>
                 <a href="health-records.html?code=${b.id}" class="action-item" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #334155; text-decoration: none;"><i class="fa-solid fa-heart-pulse" style="width:16px;"></i> Health Records</a>
                 <a href="egg-tracking.html?code=${b.id}" class="action-item" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #334155; text-decoration: none;"><i class="fa-solid fa-egg" style="width:16px;"></i> Egg Records</a>
+                ${saleActionItemHtml}
                 <a href="#" class="action-item btn-print-card-tb" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #334155; text-decoration: none;"><i class="fa-solid fa-print" style="width:16px;"></i> Print Card</a>
                 <a href="#" class="action-item btn-archive-bird-tb" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #D97706; text-decoration: none;"><i class="fa-solid fa-box-archive" style="width:16px;"></i> Archive</a>
                 <a href="#" class="action-item btn-delete-bio-tb" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.8rem; color: #DC2626; text-decoration: none;"><i class="fa-solid fa-trash-can" style="width:16px;"></i> Delete</a>
@@ -809,6 +872,17 @@ document.addEventListener("DOMContentLoaded", () => {
       tr.querySelector(".text-green")?.addEventListener("click", () => openDetailWorkspace(b));
       tr.querySelector(".btn-view-bio-tb")?.addEventListener("click", (e) => { e.preventDefault(); openDetailWorkspace(b); });
       tr.querySelector(".btn-edit-bio-tb")?.addEventListener("click", (e) => { e.preventDefault(); openFormWorkspace(b); });
+      tr.querySelector(".btn-action-request-approval-tb")?.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openSaleApprovalModal({
+          dbId: b.dbId,
+          code: b.id,
+          category: b.category,
+          gender: b.gender,
+          reason: b.saleEligibilityReason
+        });
+      });
       tr.querySelector(".btn-print-card-tb")?.addEventListener("click", (e) => { e.preventDefault(); if (window.triggerPrintCard) window.triggerPrintCard(b.dbId); });
       tr.querySelector(".btn-archive-bird-tb")?.addEventListener("click", async (e) => {
         e.preventDefault();
@@ -1811,10 +1885,18 @@ document.addEventListener("DOMContentLoaded", () => {
             <div style="display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; align-items: center; width: 100%;">
               <span class="badge-status badge-pill-healthy" style="padding: 4px 10px; border-radius: 16px; font-weight: 700; font-size: 0.72rem; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;"><i class="fa-solid fa-circle" style="font-size: 5px;"></i> ${healthUI.toUpperCase()}</span>
               <span class="badge-status badge-pill-sold" style="padding: 4px 10px; border-radius: 16px; font-weight: 700; font-size: 0.72rem; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;"><i class="fa-solid fa-chart-simple"></i> ${statusUI}</span>
+              ${data.saleEligibility === 'APPROVAL_REQUIRED' ? `<span class="badge-status" style="padding: 4px 10px; border-radius: 16px; font-weight: 700; font-size: 0.72rem; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D;"><i class="fa-solid fa-shield-halved"></i> PROTECTED</span>` : ''}
+              ${data.saleEligibility === 'RESERVED' ? `<span class="badge-status" style="padding: 4px 10px; border-radius: 16px; font-weight: 700; font-size: 0.72rem; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; background: #D1FAE5; color: #065F46; border: 1px solid #6EE7B7;"><i class="fa-solid fa-circle-check"></i> APPROVED FOR SALE</span>` : ''}
               <span class="badge-status badge-pill-layer" style="padding: 4px 10px; border-radius: 16px; font-weight: 700; font-size: 0.72rem; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;"><i class="fa-solid fa-layer-group"></i> ${categoryUI.toUpperCase()}</span>
               <span class="badge-status badge-pill-breed" style="padding: 4px 10px; border-radius: 16px; font-weight: 700; font-size: 0.72rem; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;"><i class="fa-solid fa-hourglass-half"></i> ${breedUI.toUpperCase()}</span>
               <span class="badge-status badge-pill-origin" style="padding: 4px 10px; border-radius: 16px; font-weight: 700; font-size: 0.72rem; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;"><i class="fa-solid fa-house"></i> ${origin.toUpperCase()}</span>
             </div>
+            ${data.saleEligibility === 'APPROVAL_REQUIRED' && data.saleEligibilityReason ? `
+              <div style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 8px; padding: 6px 12px; font-size: 0.78rem; color: #92400E; display: flex; align-items: center; gap: 8px; margin-top: 4px; width: 100%; box-sizing: border-box;">
+                <i class="fa-solid fa-shield-halved" style="color: #D97706;"></i>
+                <span><strong>Lifecycle Protection:</strong> ${data.saleEligibilityReason}</span>
+              </div>
+            ` : ''}
 
             <!-- Row 3 & 4: 2x2 Metadata Grid with Divider Line -->
             <div class="hero-meta-2x2-grid" style="padding-top: 6px; margin-top: 2px;">
@@ -3877,6 +3959,75 @@ document.addEventListener("DOMContentLoaded", () => {
 
   bindModalClose("btn-close-hatch-result-modal", "modal-quick-hatch-result");
   bindModalClose("btn-cancel-hatch-result-modal", "modal-quick-hatch-result");
+
+  let activeSaleApprovalTarget = null;
+  function openSaleApprovalModal(itemData) {
+    activeSaleApprovalTarget = itemData;
+    const modal = document.getElementById("modal-sale-approval");
+    if (!modal) return;
+    const codeEl = document.getElementById("modal-approval-item-code");
+    const typeEl = document.getElementById("modal-approval-item-type");
+    const motherEl = document.getElementById("modal-approval-mother-code");
+    const reasonEl = document.getElementById("modal-approval-reason");
+    const notesEl = document.getElementById("modal-approval-notes");
+
+    if (codeEl) codeEl.textContent = itemData.code || "-";
+    if (typeEl) typeEl.textContent = itemData.gender === "Hen" ? "Mother Hen / Layer" : (itemData.category || "Chicken");
+    if (motherEl) motherEl.textContent = itemData.gender === "Hen" ? itemData.code : (itemData.motherCode || "--");
+    if (reasonEl) reasonEl.textContent = itemData.reason || "Linked to active poultry brood/lifecycle";
+    if (notesEl) notesEl.value = "";
+    modal.style.display = "flex";
+  }
+
+  function closeSaleApprovalModal() {
+    const modal = document.getElementById("modal-sale-approval");
+    if (modal) modal.style.display = "none";
+    activeSaleApprovalTarget = null;
+  }
+
+  bindModalClose("btn-close-sale-approval-modal", "modal-sale-approval");
+  bindModalClose("btn-cancel-sale-approval", "modal-sale-approval");
+
+  const btnSubmitApproval = document.getElementById("btn-submit-sale-approval");
+  if (btnSubmitApproval) {
+    btnSubmitApproval.onclick = async () => {
+      if (!activeSaleApprovalTarget) return;
+      try {
+        btnSubmitApproval.disabled = true;
+        btnSubmitApproval.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting...';
+        const notes = document.getElementById("modal-approval-notes")?.value || "";
+        const payload = {
+          itemType: activeSaleApprovalTarget.category === "Chick" ? "CHICK" : "CHICKEN",
+          itemCode: activeSaleApprovalTarget.code,
+          itemId: activeSaleApprovalTarget.dbId,
+          quantity: 1,
+          motherHenCode: activeSaleApprovalTarget.gender === "Hen" ? activeSaleApprovalTarget.code : null,
+          motherHenId: activeSaleApprovalTarget.gender === "Hen" ? activeSaleApprovalTarget.dbId : null,
+          reason: activeSaleApprovalTarget.reason || "Active brood lifecycle protection",
+          notes: notes
+        };
+        await Api.post("sales/approval-requests", payload);
+        if (window.showSuccessToast) {
+          window.showSuccessToast("Sale approval request sent.");
+        } else {
+          alert("Sale approval request sent.");
+        }
+        closeSaleApprovalModal();
+        loadChickensList();
+      } catch (err) {
+        console.error("Failed to submit sale approval request:", err);
+        const errMsg = err?.message || err?.error || "Failed to submit request";
+        if (window.showErrorToast) {
+          window.showErrorToast(errMsg);
+        } else {
+          alert(errMsg);
+        }
+      } finally {
+        btnSubmitApproval.disabled = false;
+        btnSubmitApproval.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Request Sale Approval';
+      }
+    };
+  }
 
   bindModalClose("btn-close-brooding-modal", "modal-quick-move-brooding");
   bindModalClose("btn-cancel-brooding-modal", "modal-quick-move-brooding");

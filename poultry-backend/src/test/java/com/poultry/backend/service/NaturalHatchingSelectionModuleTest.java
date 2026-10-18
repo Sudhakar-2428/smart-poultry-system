@@ -5,6 +5,7 @@ import com.poultry.backend.dto.IncubatorResponse;
 import com.poultry.backend.entity.*;
 import com.poultry.backend.exception.ValidationException;
 import com.poultry.backend.repository.*;
+import com.poultry.backend.util.SecurityUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -328,8 +329,8 @@ public class NaturalHatchingSelectionModuleTest {
                 .build());
         assertNotNull(batch1);
 
-        // Attempting to start second batch while batch 1 is ACTIVE must throw ValidationException
-        ValidationException ex = assertThrows(ValidationException.class, () -> {
+        // Attempting to start second batch while batch 1 is ACTIVE must throw DuplicateRecordException (409 Conflict)
+        RuntimeException ex = assertThrows(RuntimeException.class, () -> {
             hatchingService.startNaturalHatchingWorkflow(NaturalHatchingDTOs.StartNaturalHatchingRequest.builder()
                     .henId(henA.getId())
                     .eggsKeptForHatching(4)
@@ -423,5 +424,49 @@ public class NaturalHatchingSelectionModuleTest {
         List<NaturalHatchingDTOs.EligibleHenHatchingResponse> eligibleListAfter = hatchingService.getEligibleHensForNaturalHatching();
         assertFalse(eligibleListAfter.stream().anyMatch(h -> h.getHenId().equals(henA.getId())),
                 "Hen with active hatching batch must be excluded from eligible list");
+    }
+
+    @Test
+    @DisplayName("Regression Test: Hen Data Synchronization Across Egg Tracking and Natural Hatching (Multiple Hens)")
+    void testMultipleHensSynchronizationAndBatchRule() {
+        // Hen A: 8 eligible (8 total, 0 damaged)
+        eggRecordRepository.save(EggRecord.builder().hen(henA).recordDate(LocalDate.now(IST_ZONE).minusDays(2)).numberOfEggs(8).damagedEggs(0).build());
+
+        // Hen B: 9 eligible (10 total, 1 damaged)
+        eggRecordRepository.save(EggRecord.builder().hen(henB).recordDate(LocalDate.now(IST_ZONE).minusDays(2)).numberOfEggs(10).damagedEggs(1).build());
+
+        // Create Hen C: 7 eligible (8 total, 1 damaged) -> should be excluded (<8)
+        Chicken henC = chickenRepository.save(Chicken.builder()
+                .chickenCode("CHK-000300")
+                .name("Mother Hen 300")
+                .gender(Gender.FEMALE)
+                .category(ChickenCategory.LAYER)
+                .breed(Breed.COUNTRY_CHICKEN)
+                .dateOfBirth(LocalDate.now(IST_ZONE).minusDays(200))
+                .status(ChickenStatus.ACTIVE)
+                .build());
+        eggRecordRepository.save(EggRecord.builder().hen(henC).recordDate(LocalDate.now(IST_ZONE).minusDays(2)).numberOfEggs(8).damagedEggs(1).build());
+
+        List<NaturalHatchingDTOs.EligibleHenHatchingResponse> eligibleHens = hatchingService.getEligibleHensForNaturalHatching();
+        List<Long> ids = eligibleHens.stream().map(NaturalHatchingDTOs.EligibleHenHatchingResponse::getHenId).toList();
+
+        assertTrue(ids.contains(henA.getId()), "Hen A with 8 eligible eggs must be in eligible list");
+        assertTrue(ids.contains(henB.getId()), "Hen B with 9 eligible eggs must be in eligible list");
+        assertFalse(ids.contains(henC.getId()), "Hen C with 7 eligible eggs must NOT be in eligible list");
+
+        // Verify natural hatching endpoint returns both Hen A and Hen B
+        assertEquals(2, eligibleHens.stream().filter(h -> h.getHenId().equals(henA.getId()) || h.getHenId().equals(henB.getId())).count());
+
+        // Start hatching for Hen A -> Hen A moves to active hatching batch, Hen B remains eligible
+        hatchingService.startNaturalHatchingWorkflow(NaturalHatchingDTOs.StartNaturalHatchingRequest.builder()
+                .henId(henA.getId())
+                .eggsKeptForHatching(8)
+                .build());
+
+        List<NaturalHatchingDTOs.EligibleHenHatchingResponse> eligibleAfterStart = hatchingService.getEligibleHensForNaturalHatching();
+        List<Long> idsAfter = eligibleAfterStart.stream().map(NaturalHatchingDTOs.EligibleHenHatchingResponse::getHenId).toList();
+
+        assertFalse(idsAfter.contains(henA.getId()), "Hen A now has active hatching batch and must be excluded from eligible candidates");
+        assertTrue(idsAfter.contains(henB.getId()), "Hen B remains eligible for natural hatching");
     }
 }

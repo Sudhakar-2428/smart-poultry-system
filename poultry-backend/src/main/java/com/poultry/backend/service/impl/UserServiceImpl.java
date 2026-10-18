@@ -10,6 +10,7 @@ import com.poultry.backend.exception.UnauthorizedException;
 import com.poultry.backend.mapper.UserMapper;
 import com.poultry.backend.repository.UserRepository;
 import com.poultry.backend.service.UserService;
+import com.poultry.backend.util.PhoneValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -47,8 +48,15 @@ public class UserServiceImpl implements UserService {
                     .filter(m -> m.getStatus() == MembershipStatus.APPROVED)
                     .findFirst()
                     .orElse(memberships.get(0));
-            if (activeMember != null && activeMember.getRole() != null) {
-                dto.setCurrentFarmRole(activeMember.getRole().name());
+            if (activeMember != null) {
+                if (activeMember.getRole() != null) {
+                    dto.setCurrentFarmRole(activeMember.getRole().name());
+                }
+                if (activeMember.getFarm() != null) {
+                    dto.setFarmId(activeMember.getFarm().getId());
+                    dto.setFarmUniqueId(activeMember.getFarm().getFarmUniqueId());
+                    dto.setFarmName(activeMember.getFarm().getName());
+                }
             }
         }
         return dto;
@@ -107,12 +115,13 @@ public class UserServiceImpl implements UserService {
             user.setEmail(request.getEmail());
         }
 
-        // Validate phone uniqueness if phone has changed
+        // Validate phone format and uniqueness if phone has changed
+        PhoneValidator.validate(request.getPhoneNumber(), true);
         if (!user.getPhoneNumber().equalsIgnoreCase(request.getPhoneNumber())) {
             if (userRepository.existsByPhoneNumber(request.getPhoneNumber())) {
                 throw new DuplicateRecordException("Phone number '" + request.getPhoneNumber() + "' is already registered.");
             }
-            user.setPhoneNumber(request.getPhoneNumber());
+            user.setPhoneNumber(request.getPhoneNumber().trim());
         }
 
         user.setFullName(request.getFullName());

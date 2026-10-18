@@ -30,6 +30,8 @@ public class SalesOrderRequest {
     @NotNull(message = "Customer ID is required")
     private Long customerId;
 
+    private Long farmId;
+
     @NotNull(message = "Order date is required")
     private LocalDate orderDate;
 
@@ -59,7 +61,8 @@ public class SalesOrderRequest {
 
     private String remarks;
 
-    @NotEmpty(message = "Sales order must contain at least one item")
+    private List<Long> chickenIds;
+
     @Valid
     private List<SalesOrderItemRequest> items;
 }

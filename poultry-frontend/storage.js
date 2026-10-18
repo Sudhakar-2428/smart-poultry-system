@@ -29,6 +29,24 @@ export const Storage = {
       localStorage.removeItem('poultry_user_info');
     }
   },
+
+  getActiveFarm() {
+    const farm = localStorage.getItem('poultry_active_farm');
+    if (!farm) return null;
+    try {
+      return JSON.parse(farm);
+    } catch (e) {
+      return { name: farm };
+    }
+  },
+
+  setActiveFarm(farm) {
+    if (farm) {
+      localStorage.setItem('poultry_active_farm', typeof farm === 'string' ? farm : JSON.stringify(farm));
+    } else {
+      localStorage.removeItem('poultry_active_farm');
+    }
+  },
   
   clearSession() {
     localStorage.removeItem('poultry_jwt_token');

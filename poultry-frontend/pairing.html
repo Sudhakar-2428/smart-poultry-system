@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
   <link rel="stylesheet" href="style.css">
+  <script src="theme-manager.js"></script>
+  <script src="i18n.js"></script>
   <style>
     /* Premium Styling Extension for Pairing Management Page */
     .pairing-table-card {
@@ -466,24 +468,42 @@
   <header class="dashboard-top-nav">
     <div class="top-nav-left">
       <a href="index.html" class="logo">
-        <div class="logo-icon" style="width:36px; height:36px;">
+        <div class="logo-icon" style="width: 36px; height: 36px;">
           <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect cx="30" cy="50" width="20" height="20" rx="10" fill="#E91E63"/>
-            <rect cx="70" cy="50" width="20" height="20" rx="10" fill="#2196F3"/>
-            <path d="M40 50 Q50 35 60 50" stroke="#424242" stroke-width="2" fill="none"/>
+            <path d="M50 15C50 15 53 23 57 23C61 23 65 18 65 18C65 18 64 26 69 29C74 32 79 31 79 31C79 31 73 37 73 43C73 49 76 56 70 63C64 70 52 72 45 72C35 72 25 65 22 55C19 45 22 35 29 27C36 19 45 15 50 15Z" fill="url(#poultryGradientPair)"/>
+            <path d="M52 10C52 10 50 5 47 7C44 9 45 14 45 14L41 12C39 13.5 40 18 40 18L35 17C34 19 36 22 38 23L50 20V10Z" fill="#E65100"/>
+            <circle cx="42" cy="35" r="3.5" fill="#1B5E20"/>
+            <defs>
+              <linearGradient id="poultryGradientPair" x1="20" y1="20" x2="80" y2="80" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FBC02D"/>
+                <stop offset="100%" stop-color="#E65100"/>
+              </linearGradient>
+            </defs>
           </svg>
         </div>
-        <span class="logo-text" style="font-size:1.2rem;">Smart<span class="highlight">Poultry</span></span>
+        <span class="logo-text" style="font-size: 1.2rem;">Smart<span class="highlight">Poultry</span></span>
       </a>
-      <div class="farm-badge-pill"><i class="fa-solid fa-tractor"></i><span>Greenfield Hatchery</span></div>
+
+      <!-- Active Farm Badge -->
+      <div class="farm-badge-pill">
+        <i class="fa-solid fa-tractor"></i>
+        <span id="active-farm-display-name">Greenfield Hatchery</span>
+      </div>
+
       <div class="weather-date-pill">
         <span id="nav-weather-info"><i class="fa-solid fa-cloud-sun"></i> 24°C Sunny</span>
         <span>•</span>
-        <span id="nav-date-info">August 5, 2026</span>
+        <span id="nav-date-info">July 16, 2026</span>
       </div>
     </div>
+
+    <!-- User Profile Header preview -->
     <div class="top-nav-right">
-      <button class="nav-action-btn" title="Notifications" onclick="window.location.href='notifications.html'"><i class="fa-regular fa-bell"></i></button>
+      <button class="nav-action-btn" aria-label="Notifications" onclick="window.location.href='notifications.html';">
+        <i class="fa-regular fa-bell"></i>
+        <span class="btn-badge"></span>
+      </button>
+      
       <div class="profile-avatar-wrapper">
         <span class="fm-meta-details-text" style="text-align: right; margin-right: 2px;">
           <strong style="font-size: 0.88rem; display: block; color: var(--neutral-dark);">Sudhakar</strong>
@@ -494,24 +514,13 @@
     </div>
   </header>
 
-  <!-- Navigation Bar Links -->
-  <div style="background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(12px); border-bottom: 1px solid #E2E8F0; padding: 10px 32px;">
-    <div style="max-width: 1440px; margin: 0 auto; display: flex; align-items: center; gap: 20px;">
-      <a href="index.html" style="text-decoration:none; color:#64748B; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-chart-line"></i> Dashboard</a>
-      <a href="flock.html" style="text-decoration:none; color:#64748B; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-feather"></i> Flock Management</a>
-      <a href="pairing.html" style="text-decoration:none; color:#2563EB; font-weight:700; font-size:0.9rem; border-bottom: 2px solid #2563EB; padding-bottom:4px;"><i class="fa-solid fa-heart"></i> Breeding & Pairing</a>
-      <a href="egg-laying.html" style="text-decoration:none; color:#64748B; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-egg"></i> Egg Laying Monitor</a>
-      <a href="egg-tracking.html?collectionQueue=true" style="text-decoration:none; color:#64748B; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-basket-shopping"></i> Egg Collection Queue</a>
-      <a href="hatching.html" style="text-decoration:none; color:#64748B; font-weight:600; font-size:0.9rem;"><i class="fa-solid fa-kiwi-bird"></i> Hatching & Incubator</a>
-    </div>
-  </div>
-
   <div class="dashboard-layout">
+    <!-- Expanded Left Sidebar -->
     <aside class="sidebar-container" id="pair-sidebar">
       <ul class="sidebar-menu">
         <li><a href="dashboard.html"><i class="fa-solid fa-chart-line"></i> <span class="sidebar-label">Dashboard</span></a></li>
         <li><a href="flock.html"><i class="fa-solid fa-feather-pointed"></i> <span class="sidebar-label">Chicken Management</span></a></li>
-        <li><a href="egg-tracking.html"><i class="fa-solid fa-egg"></i> <span class="sidebar-label">Egg Collection</span></a></li>
+        <li><a href="egg-tracking.html"><i class="fa-solid fa-egg"></i> <span class="sidebar-label">Egg Tracking</span></a></li>
         <li><a href="hatching.html"><i class="fa-solid fa-circle-notch"></i> <span class="sidebar-label">Hatching</span></a></li>
         <li><a href="chick-growth.html"><i class="fa-solid fa-baby-carriage"></i> <span class="sidebar-label">Chick Growth</span></a></li>
         <li class="active"><a href="pairing.html"><i class="fa-solid fa-venus-mars"></i> <span class="sidebar-label">Pairing</span></a></li>
@@ -521,6 +530,18 @@
         <li><a href="finance.html"><i class="fa-solid fa-coins"></i> <span class="sidebar-label">Finance Ledgers</span></a></li>
         <li><a href="reports.html"><i class="fa-solid fa-file-invoice"></i> <span class="sidebar-label">Reports & Analytics</span></a></li>
         <li><a href="settings.html"><i class="fa-solid fa-gears"></i> <span class="sidebar-label">Farm Settings</span></a></li>
+      </ul>
+
+      <!-- Collapse link switcher -->
+      <div class="sidebar-toggle-btn">
+        <a class="sidebar-toggle-link" id="sidebar-collapse-toggle">
+          <i class="fa-solid fa-chevron-left" id="sidebar-toggle-icon"></i>
+          <span class="sidebar-label">Collapse Menu</span>
+        </a>
+      </div>
+
+      <ul class="sidebar-menu" style="margin-top: 10px; border-top: 1px solid rgba(0,0,0,0.06); padding-top: 10px;">
+        <li><a href="login.html" id="sidebar-logout-link"><i class="fa-solid fa-right-from-bracket color-red"></i> <span class="sidebar-label" style="color: #D32F2F;">Logout</span></a></li>
       </ul>
     </aside>
 
@@ -619,8 +640,10 @@
             <select id="filter-breed-select" class="native-select filter-control" disabled style="width: 100%; height: 42px; margin: 0; opacity: 0.6; cursor: not-allowed;">
               <option value="ALL">All Breeds</option>
               <option value="COUNTRY_CHICKEN">Country Chicken</option>
-              <option value="SIRUVEDAI">Siruvedai</option>
               <option value="PERUVIDAI">Peruvidai</option>
+              <option value="SIRUVIDAI">Siruvidai</option>
+              <option value="SIRUVEDAI">Siruvedai</option>
+              <option value="CROSS">Cross</option>
               <option value="KATTUSEVAI">Kattusevai</option>
               <option value="ASEEL">Aseel</option>
               <option value="KADAKNATH">Kadaknath</option>
@@ -649,7 +672,7 @@
           <h2 style="font-size: 1.25rem; font-weight: 700; color: #0F172A; margin: 0;">
             <i class="fa-solid fa-venus-mars" style="color: #10B981;"></i> Active Pairings Catalog
           </h2>
-          <span style="font-size: 0.82rem; color: #64748B;">* Egg Laying button activates automatically after 3 days waiting.</span>
+          <span id="pairing-info-waiting-label" style="font-size: 0.82rem; color: #64748B;">* Egg Laying button activates automatically after 3 days waiting.</span>
         </div>
 
         <div class="pairing-table-wrapper">
@@ -823,6 +846,7 @@
   <script type="module">
 import { Api } from './api.js';
 import { AuthService } from './authService.js';
+import { LifecycleService } from './lifecycleService.js';
 
 document.addEventListener("DOMContentLoaded", () => {
   let chickensData = [];
@@ -885,6 +909,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function loadData() {
     try {
+      await LifecycleService.fetchRules().catch(() => {});
+      const waitingDays = LifecycleService.getPairingToEggLayingDays();
+      const waitingNotice = document.getElementById("pairing-info-waiting-label");
+      if (waitingNotice) {
+        waitingNotice.textContent = `* Egg Laying button activates automatically after ${waitingDays} days waiting.`;
+      }
+
       const [chickRes, pairRes, histRes] = await Promise.all([
         Api.get('chickens?size=2000').catch(() => null),
         Api.get('pairs?size=2000').catch(() => null),
@@ -932,6 +963,7 @@ document.addEventListener("DOMContentLoaded", () => {
       lblToggleView.textContent = "View Pairing History";
 
       const filtered = activePairsData.filter(pair => {
+        if (pair.status === "TRANSFERRED" || pair.status === "COMPLETED" || pair.status === "ARCHIVED" || pair.status === "CANCELLED") return false;
         if (stFilter !== "ALL" && pair.status !== stFilter) return false;
         if (catFilter !== "ALL") {
           const femaleCat = (pair.femaleChickenCategory || "").toUpperCase();
@@ -961,14 +993,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
       emptyActive.style.display = "none";
       tbodyActive.innerHTML = filtered.map(pair => {
+        const waitingDays = LifecycleService.getPairingToEggLayingDays();
         const daysPaired = pair.daysSincePairing !== undefined ? pair.daysSincePairing : Math.max(0, Math.floor((new Date() - new Date(pair.startDate)) / (1000*60*60*24)));
-        const expectedEggDate = pair.expectedEggLayingDate || (pair.startDate ? new Date(new Date(pair.startDate).getTime() + 3*24*60*60*1000).toISOString().split('T')[0] : 'N/A');
+        const expectedEggDate = pair.expectedEggLayingDate || (pair.startDate ? new Date(new Date(pair.startDate).getTime() + waitingDays*24*60*60*1000).toISOString().split('T')[0] : 'N/A');
         
         const isTransferred = pair.status === "TRANSFERRED" || pair.eggLayingStartedAt != null;
-        const isReady = !isTransferred && (pair.status === "READY_FOR_EGG_LAYING" || (daysPaired >= 3 && pair.status !== "ARCHIVED" && pair.status !== "COMPLETED" && pair.status !== "CANCELLED"));
+        const isReady = !isTransferred && (pair.status === "READY_FOR_EGG_LAYING" || (daysPaired >= waitingDays && pair.status !== "ARCHIVED" && pair.status !== "COMPLETED" && pair.status !== "CANCELLED"));
         
-        let badgeHtml = `<span class="status-badge-pill badge-waiting"><i class="fa-solid fa-hourglass-start"></i> Waiting (${daysPaired}/3 Days)</span>`;
-        let actionBtnHtml = `<button class="btn-egg-laying-action" disabled style="padding:6px 12px; font-size:0.78rem; border-radius:10px; opacity:0.6; cursor:not-allowed;"><i class="fa-solid fa-hourglass-start"></i> Waiting (${daysPaired}/3 Days)</button>`;
+        let badgeHtml = `<span class="status-badge-pill badge-waiting"><i class="fa-solid fa-hourglass-start"></i> Waiting (${daysPaired}/${waitingDays} Days)</span>`;
+        let actionBtnHtml = `<button class="btn-egg-laying-action" disabled style="padding:6px 12px; font-size:0.78rem; border-radius:10px; opacity:0.6; cursor:not-allowed;"><i class="fa-solid fa-hourglass-start"></i> Waiting (${daysPaired}/${waitingDays} Days)</button>`;
 
         if (isTransferred) {
           badgeHtml = `<span class="status-badge-pill badge-transferred"><i class="fa-solid fa-circle-check"></i> Egg Laying Active</span>`;
@@ -1031,6 +1064,9 @@ document.addEventListener("DOMContentLoaded", () => {
             const res = await Api.post(`pairs/${id}/egg-laying`, {});
             if (res?.success) {
               showToast("✓ Hen activated for egg collection. Moved to Egg Tracking.");
+              activePairsData = activePairsData.filter(p => String(p.id) !== String(id));
+              renderTables();
+              updateStats();
               await loadData();
             } else {
               btn.disabled = false;
@@ -1124,60 +1160,73 @@ document.addEventListener("DOMContentLoaded", () => {
     selectHen.innerHTML = '<option value="" disabled selected>-- Select Mother Hen --</option>';
     selectRooster.innerHTML = '<option value="" disabled selected>-- Select Father Rooster --</option>';
 
-    // Fetch fresh chicken data from backend if available
+    let eligibleHens = [];
+    let eligibleRoosters = [];
+
+    // Fetch authoritative eligible hens from backend
     try {
-      const chickRes = await Api.get('chickens?size=2000').catch(() => null);
-      if (chickRes?.success && chickRes?.data?.content && chickRes.data.content.length > 0) {
+      const [eligibleHensRes, chickRes] = await Promise.all([
+        Api.get('pairs/eligible-hens').catch(() => null),
+        Api.get('chickens?size=2000').catch(() => null)
+      ]);
+
+      if (chickRes?.success && chickRes?.data?.content) {
         chickensData = chickRes.data.content;
       }
+
+      const minAge = LifecycleService.getMinimumPairingAgeDays();
+      if (eligibleHensRes?.success && Array.isArray(eligibleHensRes.data)) {
+        eligibleHens = eligibleHensRes.data;
+      } else {
+        // Fallback filter only chickens in AVAILABLE_FOR_PAIRING with age >= minAge
+        eligibleHens = chickensData.filter(c => {
+          const g = (c.gender || "").toUpperCase();
+          const s = (c.status || "").toUpperCase();
+          const stage = (c.lifecycleStage || "").toUpperCase();
+          let ageOk = true;
+          if (c.dateOfBirth) {
+            const ageDays = Math.floor((new Date() - new Date(c.dateOfBirth)) / (1000 * 60 * 60 * 24));
+            if (ageDays < minAge) ageOk = false;
+          }
+          return (g === "FEMALE" || g === "HEN") && (s === "ACTIVE" || s === "HEALTHY") &&
+                 (stage === "AVAILABLE_FOR_PAIRING" || !stage) && ageOk;
+        });
+      }
+
+      eligibleRoosters = chickensData.filter(c => {
+        const g = (c.gender || "").toUpperCase();
+        const s = (c.status || "").toUpperCase();
+        let ageOk = true;
+        if (c.dateOfBirth) {
+          const ageDays = Math.floor((new Date() - new Date(c.dateOfBirth)) / (1000 * 60 * 60 * 24));
+          if (ageDays < minAge) ageOk = false;
+        }
+        return (g === "MALE" || g === "ROOSTER") && (s === "ACTIVE" || s === "HEALTHY" || s === "") && ageOk;
+      });
     } catch(err) {
       console.error("Error fetching chickens for pairing modal:", err);
     }
 
     const activeHenIds = new Set(activePairsData.filter(p => p.status !== "ARCHIVED" && p.status !== "COMPLETED" && p.status !== "CANCELLED").map(p => p.femaleChickenId));
 
-    let eligibleHens = chickensData.filter(c => {
-      const g = (c.gender || "").toUpperCase();
-      const s = (c.status || "").toUpperCase();
-      return (g === "FEMALE" || g === "HEN") && (s === "ACTIVE" || s === "HEALTHY" || s === "");
-    });
+    const selectableHens = eligibleHens.filter(h => !activeHenIds.has(h.id));
 
-    let eligibleRoosters = chickensData.filter(c => {
-      const g = (c.gender || "").toUpperCase();
-      const s = (c.status || "").toUpperCase();
-      return (g === "MALE" || g === "ROOSTER") && (s === "ACTIVE" || s === "HEALTHY" || s === "");
-    });
-
-    // Fallback Mother Hens if database is currently empty
-    if (eligibleHens.length === 0) {
-      eligibleHens = [
-        { id: 101, chickenCode: "HEN-001", name: "Lakshmi", breed: "Country Chicken" },
-        { id: 102, chickenCode: "HEN-002", name: "Parvati", breed: "Peruvidai" },
-        { id: 103, chickenCode: "HEN-003", name: "Saraswati", breed: "Aseel" },
-        { id: 104, chickenCode: "HEN-004", name: "Radha", breed: "Kattusevai" }
-      ];
-    }
-
-    // Fallback Father Roosters if database is currently empty
-    if (eligibleRoosters.length === 0) {
-      eligibleRoosters = [
-        { id: 201, chickenCode: "RT-001", name: "Raja", breed: "Country Chicken" },
-        { id: 202, chickenCode: "RT-002", name: "Bhairav", breed: "Aseel" },
-        { id: 203, chickenCode: "RT-003", name: "Sultan", breed: "Peruvidai" },
-        { id: 204, chickenCode: "RT-004", name: "Veera", breed: "Kattusevai" }
-      ];
-    }
-
-    eligibleHens.forEach(h => {
-      const isPaired = activeHenIds.has(h.id);
-      if (!isPaired) {
+    if (selectableHens.length === 0) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.disabled = true;
+      opt.selected = true;
+      opt.textContent = "-- No hens available for pairing (hens are in Egg Laying, Hatching, or Chick Growth) --";
+      selectHen.appendChild(opt);
+    } else {
+      selectableHens.forEach(h => {
         const opt = document.createElement("option");
         opt.value = h.id;
         const henNameStr = h.name ? ` (${h.name})` : '';
         opt.textContent = `🐔 Mother Hen: ${h.chickenCode}${henNameStr} - ${h.breed || 'Country Chicken'}`;
         selectHen.appendChild(opt);
-      }
-    });
+      });
+    }
 
     eligibleRoosters.forEach(r => {
       const opt = document.createElement("option");
@@ -1336,6 +1385,11 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   loadData();
+
+  // Live Sync with Lifecycle Rule Updates
+  window.addEventListener('farm-lifecycle-rules-updated', () => {
+    loadData();
+  });
 });
   </script>
 </body>

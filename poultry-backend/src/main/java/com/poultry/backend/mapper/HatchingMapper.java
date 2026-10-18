@@ -51,9 +51,12 @@ public class HatchingMapper {
         double progressPct = 0.0;
         if (batch.getStartDate() != null) {
             LocalDate todayInAsiaKolkata = LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
-            long daysPassed = ChronoUnit.DAYS.between(batch.getStartDate(), todayInAsiaKolkata) + 1;
-            currentDay = (int) Math.max(1, daysPassed);
-            progressPct = Math.min(100.0, Math.max(0.0, (daysPassed / 21.0) * 100.0));
+            long daysPassed = ChronoUnit.DAYS.between(batch.getStartDate(), todayInAsiaKolkata);
+            currentDay = Math.max(1, (int) daysPassed + 1);
+            long duration = (batch.getExpectedHatchDate() != null && batch.getStartDate() != null)
+                    ? Math.max(1, ChronoUnit.DAYS.between(batch.getStartDate(), batch.getExpectedHatchDate()))
+                    : 21L;
+            progressPct = Math.min(100.0, Math.max(0.0, (daysPassed / (double) duration) * 100.0));
         }
 
         int totalEggs = batch.getEggBatch() != null ? batch.getEggBatch().getTotalEggs() : 0;

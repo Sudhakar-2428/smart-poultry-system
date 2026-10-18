@@ -27,8 +27,29 @@ public class FarmProfileResponse {
     private String pinCode;
     private Double latitude;
     private Double longitude;
+    private Double locationAccuracyMeters;
+    private String locationSource;
+    private LocalDateTime locationLastUpdated;
+    private String authProvider;
+    private String farmStatus;
     private long totalWorkers;
     private long totalChickens;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    public String getOwnerEmail() {
+        return email;
+    }
+
+    public String getOwnerPhone() {
+        return phone;
+    }
+
+    public String getAddress() {
+        return farmAddress;
+    }
+
+    public LocalDateTime getCreatedDate() {
+        return createdAt;
+    }
 }

@@ -26,7 +26,7 @@ public class ChickenLifecycleController {
     private final ChickGrowthService growthService;
 
     @PatchMapping("/{id}/gender")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SUPER_ADMIN')")
     @Operation(summary = "Identify or update chicken gender", 
                description = "Allows ADMIN or MANAGER roles to update chicken gender. Gender cannot be changed after the bird reaches ADULT status unless performed by an ADMIN.")
     public ResponseEntity<ApiResponse<ChickenResponse>> updateChickenGender(
@@ -38,7 +38,7 @@ public class ChickenLifecycleController {
     }
 
     @PatchMapping("/{id}/adult-transition")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SUPER_ADMIN')")
     @Operation(summary = "Complete adult transition for a chicken", 
                description = "Transition a chick to an adult bird. Changes Category from CHICK to BROILER/LAYER/BREEDER and Status from GROWING to ACTIVE. Requires ADMIN or MANAGER.")
     public ResponseEntity<ApiResponse<ChickenResponse>> completeAdultTransition(

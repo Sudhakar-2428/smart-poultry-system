@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
   <link rel="stylesheet" href="style.css">
+  <script src="theme-manager.js"></script>
+  <script src="i18n.js"></script>
   
   <style>
     :root {
@@ -146,8 +148,8 @@
       transition: all var(--anim-card-dur) cubic-bezier(0.16, 1, 0.3, 1) !important;
       display: flex !important;
       flex-direction: column !important;
-      padding: 20px !important;
-      gap: 16px !important;
+      padding: 16px !important;
+      gap: 12px !important;
       position: relative !important;
     }
     .flock-card:hover {
@@ -305,13 +307,13 @@
       <a href="index.html" class="logo">
         <div class="logo-icon" style="width:36px; height:36px;">
           <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="50" cy="50" r="38" fill="url(#chickGrad)"/>
-            <path d="M45 42 Q50 32 55 42" stroke="#424242" stroke-width="2"/>
-            <polygon points="50,45 46,50 54,50" fill="#E65100"/>
+            <path d="M50 15C50 15 53 23 57 23C61 23 65 18 65 18C65 18 64 26 69 29C74 32 79 31 79 31C79 31 73 37 73 43C73 49 76 56 70 63C64 70 52 72 45 72C35 72 25 65 22 55C19 45 22 35 29 27C36 19 45 15 50 15Z" fill="url(#poultryGradientChick)"/>
+            <path d="M52 10C52 10 50 5 47 7C44 9 45 14 45 14L41 12C39 13.5 40 18 40 18L35 17C34 19 36 22 38 23L50 20V10Z" fill="#E65100"/>
+            <circle cx="42" cy="35" r="3.5" fill="#1B5E20"/>
             <defs>
-              <linearGradient id="chickGrad" x1="20" y1="20" x2="80" y2="80" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#FFF59D"/>
-                <stop offset="100%" stop-color="#FFF010"/>
+              <linearGradient id="poultryGradientChick" x1="20" y1="20" x2="80" y2="80" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FBC02D"/>
+                <stop offset="100%" stop-color="#E65100"/>
               </linearGradient>
             </defs>
           </svg>
@@ -320,7 +322,7 @@
       </a>
       <div class="farm-badge-pill">
         <i class="fa-solid fa-tractor"></i>
-        <span>Greenfield Hatchery</span>
+        <span id="active-farm-display-name">Greenfield Hatchery</span>
       </div>
       <div class="weather-date-pill">
         <span id="nav-weather-info"><i class="fa-solid fa-cloud-sun"></i> 24°C Sunny</span>
@@ -329,10 +331,11 @@
       </div>
     </div>
     <div class="top-nav-right">
-      <button class="nav-action-btn" aria-label="Notifications" onclick="alert('All sensors nominal.');">
+      <button class="nav-action-btn" aria-label="Notifications" onclick="window.location.href='notifications.html';">
         <i class="fa-regular fa-bell"></i>
+        <span class="btn-badge"></span>
       </button>
-      <div class="profile-avatar-wrapper" onclick="alert('Profile Config');">
+      <div class="profile-avatar-wrapper">
         <span class="fm-meta-details-text" style="text-align: right; margin-right: 2px;">
           <strong style="font-size: 0.88rem; display: block; color: var(--neutral-dark);">Sudhakar</strong>
           <span style="font-size: 0.72rem; color: var(--neutral-gray);">Owner</span>
@@ -358,6 +361,17 @@
         <li><a href="reports.html"><i class="fa-solid fa-file-invoice"></i> <span class="sidebar-label">Reports & Analytics</span></a></li>
         <li><a href="settings.html"><i class="fa-solid fa-gears"></i> <span class="sidebar-label">Farm Settings</span></a></li>
       </ul>
+
+      <div class="sidebar-toggle-btn">
+        <a class="sidebar-toggle-link" id="sidebar-collapse-toggle">
+          <i class="fa-solid fa-chevron-left" id="sidebar-toggle-icon"></i>
+          <span class="sidebar-label">Collapse Menu</span>
+        </a>
+      </div>
+
+      <ul class="sidebar-menu" style="margin-top: 10px; border-top: 1px solid rgba(0,0,0,0.06); padding-top: 10px;">
+        <li><a href="login.html" id="sidebar-logout-link"><i class="fa-solid fa-right-from-bracket color-red"></i> <span class="sidebar-label" style="color: #D32F2F;">Logout</span></a></li>
+      </ul>
     </aside>
 
     <main class="dashboard-main-content">
@@ -367,7 +381,7 @@
         <div class="dashboard-welcome-box" style="margin-bottom: 24px;">
           <div class="welcome-text">
             <h1 style="font-size: 2rem;"><i class="fa-solid fa-baby-carriage" style="color: var(--primary-green);"></i> Chick Growth Management</h1>
-            <p>Track growing chick progress cohorts, milestones, and gender check indicators after the 10-day brooder stage.</p>
+            <p id="chick-growth-welcome-subtitle">Track growing chick progress cohorts, milestones, and gender check indicators after the configured brooder stage.</p>
           </div>
         </div>
 
@@ -479,10 +493,31 @@
 
         <!-- Action / Filter pills -->
         <div class="flock-action-bar-card" style="margin-bottom: 20px;">
-          <div class="action-bar-top-row">
-            <div class="search-box-wrapper" style="max-width: 480px; flex: 1;">
+          <div class="action-bar-top-row" style="display: flex; gap: 16px; align-items: center; flex-wrap: wrap;">
+            <div class="search-box-wrapper" style="max-width: 440px; flex: 1;">
               <i class="fa-solid fa-magnifying-glass"></i>
               <input type="text" id="chick-search" placeholder="Search by Chick ID, Mother Hen, Breed, Gender, Foster Hen...">
+            </div>
+            <div class="filter-cell" style="min-width: 220px; display: flex; align-items: center; gap: 8px;">
+              <label for="growth-filter-breed" style="font-size: 0.82rem; font-weight: 700; color: #475569; white-space: nowrap;"><i class="fa-solid fa-dna" style="color: var(--primary-green);"></i> Breed:</label>
+              <select id="growth-filter-breed" class="filter-input-field native-select" style="height: 42px; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 0 14px; font-size: 0.86rem; font-weight: 600; color: #1E293B; background: #FFFFFF; cursor: pointer; outline: none; flex: 1;">
+                <option value="">Any Breed</option>
+                <optgroup label="Country Chicken Varieties">
+                  <option value="Peruvidai">Peruvidai</option>
+                  <option value="Siruvidai">Siruvidai</option>
+                  <option value="Cross">Cross</option>
+                  <option value="Country Chicken">Country Chicken</option>
+                  <option value="Aseel">Aseel</option>
+                  <option value="Kadaknath">Kadaknath</option>
+                </optgroup>
+                <optgroup label="Other Breeds">
+                  <option value="Cobb 500">Cobb 500</option>
+                  <option value="Ross 308">Ross 308</option>
+                  <option value="Leghorn">Leghorn</option>
+                  <option value="Rhode Island Red">Rhode Island Red</option>
+                  <option value="Plymouth Rock">Plymouth Rock</option>
+                </optgroup>
+              </select>
             </div>
           </div>
         </div>
@@ -496,7 +531,7 @@
         </div>
 
         <!-- Growth Grid -->
-        <div class="flock-grid-view" id="chick-growth-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 24px;">
+        <div class="flock-grid-view" id="chick-growth-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px;">
           <!-- Populated dynamically via JS -->
         </div>
 
@@ -599,6 +634,60 @@
         </button>
       </div>
     </form>
+  <!-- Explicit Chick Separation Confirmation Modal -->
+  <div id="modal-confirm-separate-chick" class="custom-modal-overlay" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); z-index: 9999; justify-content: center; align-items: center; padding: 20px;">
+    <div class="custom-modal-card" style="width: 100%; max-width: 480px; background: #FFFFFF; border-radius: 16px; padding: 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04);">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #F1F5F9; padding-bottom: 12px;">
+        <h3 style="color: #0F172A; font-size: 1.15rem; margin: 0; display: flex; align-items: center; gap: 8px;">
+          <i class="fa-solid fa-scissors" style="color: #059669;"></i> Confirm Chick Separation
+        </h3>
+        <button type="button" id="btn-close-separate-modal" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #64748B; line-height: 1;">&times;</button>
+      </div>
+
+      <div style="padding-top: 16px;">
+        <p style="font-size: 0.88rem; color: #475569; margin-top: 0; margin-bottom: 14px; line-height: 1.5;">
+          Are you sure you want to separate this chick from its mother hen? This action is user-driven and permanent.
+        </p>
+
+        <div style="background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 12px; padding: 14px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 0.85rem;">
+          <div style="display: flex; justify-content: space-between;">
+            <span style="color: #64748B;">Chick ID:</span>
+            <strong id="sep-modal-chick-code" style="color: #0F172A; font-family: monospace;">-</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between;">
+            <span style="color: #64748B;">Mother Hen:</span>
+            <strong id="sep-modal-mother-code" style="color: #0F172A; font-family: monospace;">-</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between;">
+            <span style="color: #64748B;">Age:</span>
+            <strong id="sep-modal-age" style="color: #059669;">-</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between;">
+            <span style="color: #64748B;">Hatch Batch:</span>
+            <strong id="sep-modal-batch" style="color: #0F172A;">-</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between;">
+            <span style="color: #64748B;">Separation Eligibility:</span>
+            <span id="sep-modal-eligibility-badge" style="background: #ECFDF5; color: #065F46; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 0.75rem;">✓ Separation Eligible</span>
+          </div>
+        </div>
+
+        <div style="background: #FEF3C7; border: 1px solid #FDE68A; border-radius: 8px; padding: 10px 12px; font-size: 0.78rem; color: #92400E; display: flex; gap: 8px; align-items: flex-start; margin-bottom: 18px;">
+          <i class="fa-solid fa-circle-info" style="margin-top: 2px; color: #D97706;"></i>
+          <span><strong>Lifecycle Rule:</strong> Separated chicks move to the growing flock. The mother hen stays in <em>Chick Growth</em> as long as any unseparated chicks remain in her brood.</span>
+        </div>
+
+        <input type="hidden" id="sep-modal-mother-id">
+        <input type="hidden" id="sep-modal-chick-id">
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" class="btn btn-outline" id="btn-cancel-separate" style="border-radius: 10px; height: 38px; padding: 0 16px; font-size: 0.85rem;">Cancel</button>
+          <button type="button" class="btn btn-primary" id="btn-confirm-separate" style="background: #059669; border-color: #059669; border-radius: 10px; height: 38px; padding: 0 20px; font-weight: 700; font-size: 0.85rem; color: white;">
+            <i class="fa-solid fa-scissors" style="margin-right: 6px;"></i> Confirm Separation
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="app.js"></script>
@@ -606,6 +695,7 @@
   <script type="module">
 import { Api } from './api.js';
 import { AuthService } from './authService.js';
+import { LifecycleService } from './lifecycleService.js';
 
 document.addEventListener("DOMContentLoaded", () => {
   let overviewData = null;
@@ -615,6 +705,24 @@ document.addEventListener("DOMContentLoaded", () => {
   let activeMetricFilter = "all"; // all, with-hen, growing, 0-30, 30-60, 60-90, 90-120, ready-gender
   let pillFilter = "all"; // all, milestones, ready, healthy, observation
   let searchFilter = "";
+  let breedFilter = "";
+
+  function formatBreedName(b) {
+    if (!b) return "Country Chicken";
+    const norm = b.toUpperCase().replace(/\s+/g, '_');
+    if (norm === 'PERUVIDAI' || norm === 'PERUVEDAI') return 'Peruvidai';
+    if (norm === 'SIRUVIDAI' || norm === 'SIRUVEDAI') return 'Siruvidai';
+    if (norm === 'CROSS' || norm === 'CROSS_COUNTRY' || norm === 'CROSS_BREED') return 'Cross';
+    if (norm === 'COUNTRY_CHICKEN') return 'Country Chicken';
+    if (norm === 'COBB_500') return 'Cobb 500';
+    if (norm === 'ROSS_308') return 'Ross 308';
+    if (norm === 'WHITE_LEGHORN' || norm === 'LEGHORN') return 'Leghorn';
+    if (norm === 'RHODE_ISLAND_RED') return 'Rhode Island Red';
+    if (norm === 'PLYMOUTH_ROCK') return 'Plymouth Rock';
+    if (norm === 'ASEEL') return 'Aseel';
+    if (norm === 'KADAKNATH') return 'Kadaknath';
+    return b;
+  }
 
   const grid = document.getElementById("chick-growth-grid");
   const emptyBlock = document.getElementById("growth-empty-block");
@@ -638,6 +746,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function loadOverview() {
     try {
+      await LifecycleService.fetchRules().catch(() => {});
+      const brooderDays = LifecycleService.getBrooderDays();
+      const subtitleEl = document.getElementById("chick-growth-welcome-subtitle");
+      if (subtitleEl) {
+        subtitleEl.textContent = `Track growing chick progress cohorts, milestones, and gender check indicators after the ${brooderDays}-day brooder stage.`;
+      }
+
       const res = await Api.get('chick-growth/overview');
       if (res?.success && res?.data) {
         overviewData = res.data;
@@ -698,7 +813,7 @@ document.addEventListener("DOMContentLoaded", () => {
       card.innerHTML = `
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
           <strong style="color: ${isSelected ? '#6B21A8' : '#0F172A'}; font-size: 0.92rem; font-family: monospace;">${m.henCode}</strong>
-          <span style="font-size: 0.72rem; color: #64748B; background: #F1F5F9; padding: 2px 6px; border-radius: 4px;">${m.breed}</span>
+          <span style="font-size: 0.72rem; color: #64748B; background: #F1F5F9; padding: 2px 6px; border-radius: 4px;">${formatBreedName(m.breed)}</span>
         </div>
         <div style="font-size: 0.82rem; font-weight: 600; color: #334155; margin-bottom: 10px;">${m.henName || 'Mother Hen'}</div>
         <div style="display: flex; gap: 6px; flex-wrap: wrap; font-size: 0.75rem;">
@@ -751,6 +866,17 @@ document.addEventListener("DOMContentLoaded", () => {
         return false;
       }
 
+      // Breed Filter (Requirement 4)
+      if (breedFilter) {
+        const bfNorm = breedFilter.toUpperCase().replace(/\s+/g, '_');
+        const cBreed = (chick.breed || '').toUpperCase().replace(/\s+/g, '_');
+        const isMatch = (cBreed === bfNorm) ||
+          ((bfNorm === 'SIRUVIDAI' || bfNorm === 'SIRUVEDAI') && (cBreed === 'SIRUVIDAI' || cBreed === 'SIRUVEDAI')) ||
+          ((bfNorm === 'PERUVIDAI' || bfNorm === 'PERUVEDAI') && (cBreed === 'PERUVIDAI' || cBreed === 'PERUVEDAI')) ||
+          ((bfNorm === 'CROSS' || bfNorm === 'CROSS_COUNTRY' || bfNorm === 'CROSS_BREED') && (cBreed === 'CROSS' || cBreed === 'CROSS_COUNTRY' || cBreed === 'CROSS_BREED'));
+        if (!isMatch) return false;
+      }
+
       const age = chick.ageInDays;
 
       // Metric Filter Cards
@@ -763,18 +889,26 @@ document.addEventListener("DOMContentLoaded", () => {
       if (activeMetricFilter === "ready-gender" && (!chick.isReadyForGenderId && chick.genderStatus !== "PENDING")) return false;
 
       // Pill Filters (Requirement 14)
-      if (pillFilter === "milestones" && age < 35) return false;
+      const sepDaysFilter = LifecycleService.getChickSeparationDays();
+      if (pillFilter === "milestones" && age < sepDaysFilter) return false;
       if (pillFilter === "ready" && chick.genderStatus !== "PENDING") return false;
       if (pillFilter === "healthy" && chick.healthStatus !== "HEALTHY") return false;
       if (pillFilter === "observation" && chick.healthStatus === "HEALTHY") return false;
 
-      // Search Query (Requirement 13)
+      // Search Query (Requirement 7 & 13)
       if (searchFilter) {
         const q = searchFilter.toLowerCase();
         const mCode = chick.chickenCode?.toLowerCase().includes(q);
         const mMotherCode = chick.motherCode?.toLowerCase().includes(q);
         const mMotherName = chick.motherName?.toLowerCase().includes(q);
-        const mBreed = chick.breed?.toLowerCase().includes(q);
+        const chickBreedLower = (chick.breed || '').toLowerCase();
+        let mBreed = chickBreedLower.includes(q);
+        if (!mBreed && (q.includes("siruvidai") || q.includes("siruvedai"))) {
+          mBreed = chickBreedLower.includes("siruvidai") || chickBreedLower.includes("siruvedai");
+        }
+        if (!mBreed && (q.includes("peruvidai") || q.includes("peruvedai"))) {
+          mBreed = chickBreedLower.includes("peruvidai") || chickBreedLower.includes("peruvedai");
+        }
         const mGender = chick.gender?.toLowerCase().includes(q);
         const mFoster = chick.currentFosterHenCode?.toLowerCase().includes(q);
         return mCode || mMotherCode || mMotherName || mBreed || mGender || mFoster;
@@ -803,22 +937,27 @@ document.addEventListener("DOMContentLoaded", () => {
       let cohortBorder = "#CBD5E1";
       let cohortLabel = "🌱 0–30 Days Brooding Cohort";
 
+      const sepDays = LifecycleService.getChickSeparationDays();
+      const genderDays = LifecycleService.getGenderIdentificationDays();
+      const chickGrowthDays = LifecycleService.getChickGrowthDays();
+      const adultTransitionDays = LifecycleService.getAdultTransitionDays();
+
       if (chick.hasMaturityIndication) {
         // 70–90 Days Indication (Requirement 11)
         cohortBg = "linear-gradient(135deg, #FAF5FF, #F3E8FF)";
         cohortText = "#6B21A8";
         cohortBorder = "#D8B4FE";
         cohortLabel = "🌟 Advanced Growing / Maturity Preparation";
-      } else if (age >= 120) {
+      } else if (age >= adultTransitionDays) {
         cohortBg = "linear-gradient(135deg, #ECFDF5, #D1FAE5)";
         cohortText = "#065F46";
         cohortBorder = "#A7F3D0";
-        cohortLabel = "🟢 Mature Flock Cohort (120+ Days)";
+        cohortLabel = `🟢 Mature Flock Cohort (${adultTransitionDays}+ Days)`;
       } else if (age > 90) {
         cohortBg = "linear-gradient(135deg, #FFFBEB, #FEF3C7)";
         cohortText = "#92400E";
         cohortBorder = "#FDE68A";
-        cohortLabel = "🟡 90–120 Days Growing Cohort";
+        cohortLabel = `🟡 90–${chickGrowthDays} Days Growing Cohort`;
       } else if (age > 60) {
         cohortBg = "linear-gradient(135deg, #FAF5FF, #F3E8FF)";
         cohortText = "#6B21A8";
@@ -844,20 +983,43 @@ document.addEventListener("DOMContentLoaded", () => {
       // Brooding / Separation Badge (Requirement 8)
       let broodBadgeHTML = "";
       if (chick.chickStatus === "WITH_MOTHER") {
-        if (age < 35) {
-          broodBadgeHTML = `<span style="background:#ECFDF5; color:#065F46; border:1px solid #A7F3D0; padding:3px 8px; border-radius:6px; font-size:0.72rem; font-weight:600;">🐥 WITH MOTHER (Separation available from Day 35)</span>`;
+        if (age < sepDays - 1) {
+          broodBadgeHTML = `
+            <div style="background:#ECFDF5; color:#065F46; border:1px solid #A7F3D0; padding:6px 10px; border-radius:8px; font-size:0.75rem; font-weight:600; display:flex; justify-content:space-between; align-items:center;">
+              <span>🐥 WITH MOTHER</span>
+              <span style="color:#047857; font-size:0.72rem; font-weight:700;">Separation available from Day ${sepDays} (${sepDays - age}d left)</span>
+            </div>`;
+        } else if (age === sepDays - 1) {
+          broodBadgeHTML = `
+            <div style="background:#FFFBEB; color:#92400E; border:1px solid #FDE68A; padding:6px 10px; border-radius:8px; font-size:0.75rem; font-weight:600; display:flex; justify-content:space-between; align-items:center;">
+              <span>🐥 WITH MOTHER</span>
+              <span style="color:#B45309; font-size:0.72rem; font-weight:800;">Separation available tomorrow</span>
+            </div>`;
         } else {
-          broodBadgeHTML = `<span style="background:#FFFBEB; color:#B45309; border:1px solid #FDE68A; padding:3px 8px; border-radius:6px; font-size:0.72rem; font-weight:700;">⚡ READY FOR SEPARATION</span>`;
+          broodBadgeHTML = `
+            <div style="background:#FEF3C7; color:#B45309; border:1px solid #FCD34D; padding:6px 10px; border-radius:8px; font-size:0.75rem; font-weight:700; display:flex; justify-content:space-between; align-items:center;">
+              <span>🐥 WITH MOTHER</span>
+              <span style="background:#059669; color:white; padding:2px 8px; border-radius:6px; font-size:0.7rem; font-weight:800;">⚡ READY FOR SEPARATION</span>
+            </div>`;
         }
       } else if (chick.chickStatus === "SEPARATED") {
-        broodBadgeHTML = `<span style="background:#F1F5F9; color:#334155; border:1px solid #CBD5E1; padding:3px 8px; border-radius:6px; font-size:0.72rem; font-weight:600;">✓ SEPARATED</span>`;
+        broodBadgeHTML = `
+          <div style="background:#F1F5F9; color:#334155; border:1px solid #CBD5E1; padding:6px 10px; border-radius:8px; font-size:0.75rem; font-weight:600; display:flex; justify-content:space-between; align-items:center;">
+            <span>✓ SEPARATED</span>
+            <span style="color:#64748B; font-size:0.72rem;">Separated Date: ${chick.separationDate || 'Recorded'}</span>
+          </div>`;
       } else if (chick.chickStatus === "WITH_FOSTER_HEN") {
-        broodBadgeHTML = `<span style="background:#FAF5FF; color:#6B21A8; border:1px solid #E9D5FF; padding:3px 8px; border-radius:6px; font-size:0.72rem; font-weight:600;">🤝 WITH FOSTER HEN</span>`;
+        broodBadgeHTML = `
+          <div style="background:#FAF5FF; color:#6B21A8; border:1px solid #E9D5FF; padding:6px 10px; border-radius:8px; font-size:0.75rem; font-weight:600;">
+            🤝 WITH FOSTER HEN
+          </div>`;
       }
 
       const card = document.createElement("div");
       card.className = "flock-card reveal-on-scroll revealed animate-chick-row";
       card.style.animationDelay = `${idx * 30}ms`;
+
+      const canIdentifyGender = isPendingGender && (chick.chickStatus === 'SEPARATED' || age >= genderDays);
 
       card.innerHTML = `
         <div style="background: ${cohortBg}; color: ${cohortText}; border: 1.5px solid ${cohortBorder}; font-weight: 700; font-size: 0.8rem; text-align: center; padding: 6px 10px; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 6px;">
@@ -897,7 +1059,7 @@ document.addEventListener("DOMContentLoaded", () => {
           </div>
           <div style="display:flex; justify-content:space-between;">
             <span>Breed:</span>
-            <strong style="color:var(--neutral-dark)">${chick.breed}</strong>
+            <strong style="color:var(--neutral-dark)">${formatBreedName(chick.breed)}</strong>
           </div>
           <div style="display:flex; justify-content:space-between;">
             <span>Health &amp; Weight:</span>
@@ -917,22 +1079,48 @@ document.addEventListener("DOMContentLoaded", () => {
           ` : ''}
         </div>
 
-        <!-- Action Button (Module 4 Gender Identification) -->
-        <div style="margin-top: auto; width: 100%;">
-          ${isPendingGender ? `
-            <button class="btn btn-identify-gender btn-ripple" style="width: 100%; border-radius: 10px; height: 38px; font-weight: 700; font-size: 0.85rem; background: linear-gradient(135deg, #7C3AED, #6D28D9); color: white; border: none; cursor: pointer;">
-              <i class="fa-solid fa-venus-mars"></i> Identify Gender
-            </button>
-          ` : `
-            <button class="btn btn-outline" disabled style="width: 100%; border-radius: 10px; height: 38px; font-weight: 600; font-size: 0.82rem; border-color: #E2E8F0 !important; color: #64748B; cursor: default; background: transparent;">
+        <!-- Action Buttons: Separation & Gender Identification -->
+        <div style="margin-top: auto; width: 100%; display:flex; flex-direction:column; gap:6px;">
+          ${chick.chickStatus === 'WITH_MOTHER' ? (
+            age >= sepDays ? `
+              <button type="button" class="btn btn-separate-chick btn-ripple" data-chick-id="${chick.id}" style="width: 100%; border-radius: 10px; height: 38px; font-weight: 700; font-size: 0.85rem; background: #059669; color: white; border: none; cursor: pointer; display:flex; align-items:center; justify-content:center; gap:6px; box-shadow: 0 2px 6px rgba(5,150,105,0.25);">
+                <i class="fa-solid fa-scissors"></i> Separate Chick
+              </button>
+            ` : `
+              <button type="button" class="btn btn-outline" disabled style="width: 100%; border-radius: 10px; height: 36px; font-weight: 600; font-size: 0.78rem; border-color: #E2E8F0 !important; color: #94A3B8; cursor: not-allowed; background: #F8FAFC; display:flex; align-items:center; justify-content:center; gap:6px;">
+                <i class="fa-solid fa-lock"></i> Separation Available Day ${sepDays}
+              </button>
+            `
+          ) : ''}
+
+          ${isPendingGender ? (
+            canIdentifyGender ? `
+              <button type="button" class="btn btn-identify-gender btn-ripple" style="width: 100%; border-radius: 10px; height: 36px; font-weight: 700; font-size: 0.82rem; background: linear-gradient(135deg, #7C3AED, #6D28D9); color: white; border: none; cursor: pointer;">
+                <i class="fa-solid fa-venus-mars"></i> Identify Gender
+              </button>
+            ` : `
+              <button type="button" class="btn btn-outline" disabled style="width: 100%; border-radius: 10px; height: 36px; font-weight: 600; font-size: 0.78rem; border-color: #E2E8F0 !important; color: #94A3B8; cursor: not-allowed; background: #F8FAFC; display:flex; align-items:center; justify-content:center; gap:6px;">
+                <i class="fa-solid fa-lock"></i> Gender ID Available Day ${genderDays}
+              </button>
+            `
+          ) : `
+            <button type="button" class="btn btn-outline" disabled style="width: 100%; border-radius: 10px; height: 36px; font-weight: 600; font-size: 0.8rem; border-color: #E2E8F0 !important; color: #64748B; cursor: default; background: transparent;">
               <i class="fa-solid fa-check"></i> Gender Identified (${chick.gender})
             </button>
           `}
         </div>
       `;
 
-      if (isPendingGender) {
-        card.querySelector(".btn-identify-gender")?.addEventListener("click", () => {
+      if (chick.chickStatus === 'WITH_MOTHER' && age >= sepDays) {
+        card.querySelector(".btn-separate-chick")?.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openSeparateChickModal(chick);
+        });
+      }
+
+      if (isPendingGender && canIdentifyGender) {
+        card.querySelector(".btn-identify-gender")?.addEventListener("click", (e) => {
+          e.stopPropagation();
           openGenderDrawer(chick);
         });
       }
@@ -949,7 +1137,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("gd-chick-id").value = chick.id;
     document.getElementById("gd-chick-id-label").textContent = `ID: ${chick.chickenCode}`;
     document.getElementById("gd-mother-id").textContent = chick.motherCode ? `${chick.motherCode} ${chick.motherName ? '(' + chick.motherName + ')' : ''}` : 'N/A';
-    document.getElementById("gd-breed").textContent = chick.breed || 'N/A';
+    document.getElementById("gd-breed").textContent = formatBreedName(chick.breed);
     document.getElementById("gd-batch-id").textContent = chick.hatchBatchCode || 'N/A';
     document.getElementById("gd-age").textContent = `${chick.ageInDays} Days (${chick.dateOfBirth || ''})`;
     document.getElementById("gd-health").textContent = chick.healthStatus || 'HEALTHY';
@@ -1086,7 +1274,77 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // Breed Filter Listener (Requirement 4)
+  const growthBreedSelect = document.getElementById("growth-filter-breed");
+  if (growthBreedSelect) {
+    growthBreedSelect.addEventListener("change", (e) => {
+      breedFilter = e.target.value.trim();
+      renderChicksGrid();
+    });
+  }
+
+  // Explicit Chick Separation Modal Logic
+  function openSeparateChickModal(chick) {
+    const modal = document.getElementById("modal-confirm-separate-chick");
+    if (!modal) return;
+    const sepDays = LifecycleService.getChickSeparationDays();
+    const elBadge = document.getElementById("sep-modal-eligibility-badge");
+    if (elBadge) {
+      elBadge.textContent = `✓ Day ${sepDays}+ Eligible`;
+    }
+    document.getElementById("sep-modal-chick-id").value = chick.id;
+    document.getElementById("sep-modal-mother-id").value = chick.motherId;
+    document.getElementById("sep-modal-chick-code").textContent = chick.chickenCode;
+    document.getElementById("sep-modal-mother-code").textContent = chick.motherCode || ('CHK-' + chick.motherId);
+    document.getElementById("sep-modal-age").textContent = `${chick.ageInDays} Days (${chick.dateOfBirth || ''})`;
+    document.getElementById("sep-modal-batch").textContent = chick.hatchBatchCode || 'NAT-BROOD';
+
+    modal.style.display = "flex";
+  }
+
+  function closeSeparateChickModal() {
+    const modal = document.getElementById("modal-confirm-separate-chick");
+    if (modal) modal.style.display = "none";
+  }
+
+  document.getElementById("btn-close-separate-modal")?.addEventListener("click", closeSeparateChickModal);
+  document.getElementById("btn-cancel-separate")?.addEventListener("click", closeSeparateChickModal);
+
+  const btnConfirmSep = document.getElementById("btn-confirm-separate");
+  if (btnConfirmSep) {
+    btnConfirmSep.addEventListener("click", async () => {
+      const chickId = document.getElementById("sep-modal-chick-id").value;
+      const motherId = document.getElementById("sep-modal-mother-id").value;
+      if (!chickId || !motherId) return;
+
+      btnConfirmSep.disabled = true;
+      btnConfirmSep.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processing...';
+
+      try {
+        const payload = {
+          motherId: parseInt(motherId, 10),
+          chickIds: [parseInt(chickId, 10)]
+        };
+        const res = await Api.post('chick-registration/separate', payload);
+        closeSeparateChickModal();
+        showSuccessToast(res?.message || 'Chick separated successfully.');
+        await loadOverview();
+      } catch (err) {
+        console.error("Separation failed:", err);
+        alert(err.message || "Failed to separate chick");
+      } finally {
+        btnConfirmSep.disabled = false;
+        btnConfirmSep.innerHTML = '<i class="fa-solid fa-scissors" style="margin-right: 6px;"></i> Confirm Separation';
+      }
+    });
+  }
+
   loadOverview();
+
+  // Live Sync with Lifecycle Rule Updates
+  window.addEventListener('farm-lifecycle-rules-updated', () => {
+    loadOverview();
+  });
 });
 </script>
 

@@ -21,12 +21,14 @@ import java.time.LocalDate;
 @RequiredArgsConstructor
 @SecurityRequirement(name = "bearerAuth")
 @Tag(name = "Reports & Analytics Module", description = "Endpoints for retrieving business summaries, flock performance, egg production, health compliance, stock usages, financial ledger audits, and profitability metrics")
-@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+@PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'WORKER', 'SUPER_ADMIN', 'ADMIN', 'MANAGER', 'USER')")
 public class ReportController {
 
-    private final ReportService reportService;
+    private final com.poultry.backend.service.ReportService reportService;
+    private final com.poultry.backend.security.FarmSecurityContext farmSecurityContext;
 
     @GetMapping("/dashboard")
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SUPER_ADMIN', 'ADMIN', 'MANAGER')")
     @Operation(summary = "Retrieve central dashboard summary overview", description = "Provides aggregated KPI metrics spanning flock sizes, egg balances, feed levels, financial revenue/expenses, and health cases. Visible only to ADMIN and MANAGER roles.")
     public ResponseEntity<ApiResponse<DashboardSummaryResponse>> getDashboardSummary() {
         log.info("REST request to get dashboard summary report");
@@ -116,9 +118,13 @@ public class ReportController {
     public ResponseEntity<ApiResponse<SalesAnalyticsResponse>> getSalesReport(
             @RequestParam(required = false, defaultValue = "last_30_days") String dateFilter,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate customStart,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate customEnd) {
         log.info("REST request to view sales orders performance reports");
-        SalesAnalyticsResponse response = reportService.getSalesReport(dateFilter, startDate, endDate);
+        LocalDate sDate = customStart != null ? customStart : startDate;
+        LocalDate eDate = customEnd != null ? customEnd : endDate;
+        SalesAnalyticsResponse response = reportService.getSalesReport(dateFilter, sDate, eDate);
         return ResponseEntity.ok(ApiResponse.success(response, "Sales execution and invoice analytics reports compiled successfully"));
     }
 
@@ -127,9 +133,13 @@ public class ReportController {
     public ResponseEntity<ApiResponse<FinanceReportResponse>> getFinanceReport(
             @RequestParam(required = false, defaultValue = "last_30_days") String dateFilter,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
-        log.info("REST request to retrieve financial ledger accounts summaries");
-        FinanceReportResponse response = reportService.getFinanceReport(dateFilter, startDate, endDate);
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(required = false) Long farmId,
+            @RequestHeader(value = "X-Farm-Id", required = false) String xFarmId) {
+        Long parsedHeaderFarmId = com.poultry.backend.security.FarmSecurityContext.parseFarmId(xFarmId);
+        log.info("REST request to retrieve financial ledger accounts summaries. farmId: {}, xFarmId: {}", farmId, xFarmId);
+        Long resolvedFarmId = farmSecurityContext.resolveAuthorizedFarmId(farmId != null ? farmId : parsedHeaderFarmId);
+        FinanceReportResponse response = reportService.getFinanceReport(dateFilter, startDate, endDate, resolvedFarmId);
         return ResponseEntity.ok(ApiResponse.success(response, "Financial account and double-entry transaction reports computed successfully"));
     }
 

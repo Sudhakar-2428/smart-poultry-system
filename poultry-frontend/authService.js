@@ -8,8 +8,12 @@ export const AuthService = {
       Storage.setToken(response.data.token);
       Storage.setUser(response.data.user);
       
-      // Auto cache the user full name as active farm name for consistency
-      localStorage.setItem('poultry_active_farm', response.data.user.fullName + "'s Farm");
+      const farmId = response.data.farmId || response.data.user?.farmId;
+      if (farmId) {
+        localStorage.setItem('poultry_active_farm_id', String(farmId));
+      }
+      const farmName = response.data.farmName || response.data.user?.farmName || (response.data.user.fullName + "'s Farm");
+      localStorage.setItem('poultry_active_farm', farmName);
       return response.data;
     }
     throw new Error(response.message || 'Login failed');

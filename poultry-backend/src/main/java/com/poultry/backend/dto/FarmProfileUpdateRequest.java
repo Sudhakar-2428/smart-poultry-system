@@ -1,6 +1,11 @@
 package com.poultry.backend.dto;
 
-import jakarta.validation.constraints.*;
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -10,33 +15,56 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class FarmProfileUpdateRequest {
 
-    @NotBlank(message = "Farm name is required")
     @Size(max = 100, message = "Farm name cannot exceed 100 characters")
     private String farmName;
 
-    @Email(message = "Email must be a valid email address")
+    @Size(max = 100, message = "Owner name cannot exceed 100 characters")
+    private String ownerName;
+
     @Size(max = 100, message = "Email cannot exceed 100 characters")
+    @JsonAlias({"email", "ownerEmail"})
     private String email;
 
-    @Pattern(regexp = "^$|^\\+?[0-9\\-\\s()]{7,20}$", message = "Phone number format is invalid")
+    @Pattern(regexp = "^$|^[0-9]{10}$", message = "Enter a valid 10-digit Indian mobile number.")
+    @JsonAlias({"phone", "ownerPhone", "phoneNumber"})
     private String phone;
 
+    @Size(max = 50, message = "Location source cannot exceed 50 characters")
+    private String locationSource;
+
+    @Size(max = 255, message = "Farm address cannot exceed 255 characters")
+    @JsonAlias({"farmAddress", "address"})
     private String farmAddress;
+
+    @Size(max = 100, message = "Village/suburb cannot exceed 100 characters")
+    @JsonAlias({"village", "suburb"})
     private String village;
+
+    @Size(max = 100, message = "District/city cannot exceed 100 characters")
+    @JsonAlias({"district", "city"})
     private String district;
+
+    @Size(max = 100, message = "State/region cannot exceed 100 characters")
+    @JsonAlias({"state", "region"})
     private String state;
+
+    @Size(max = 100, message = "Country cannot exceed 100 characters")
     private String country;
 
-    @Pattern(regexp = "^$|^[0-9]{3,10}$", message = "PIN code must contain numbers only")
+    @Pattern(regexp = "^$|^[a-zA-Z0-9\\-\\s]{3,12}$", message = "PIN/Postal code format is invalid")
+    @JsonAlias({"pinCode", "postalCode", "zipCode"})
     private String pinCode;
 
-    @Min(value = -90, message = "Latitude must be between -90 and 90")
-    @Max(value = 90, message = "Latitude must be between -90 and 90")
+    @DecimalMin(value = "-90.0", message = "Latitude must be between -90 and 90")
+    @DecimalMax(value = "90.0", message = "Latitude must be between -90 and 90")
     private Double latitude;
 
-    @Min(value = -180, message = "Longitude must be between -180 and 180")
-    @Max(value = 180, message = "Longitude must be between -180 and 180")
+    @DecimalMin(value = "-180.0", message = "Longitude must be between -180 and 180")
+    @DecimalMax(value = "180.0", message = "Longitude must be between -180 and 180")
     private Double longitude;
+
+    private Double locationAccuracyMeters;
 }

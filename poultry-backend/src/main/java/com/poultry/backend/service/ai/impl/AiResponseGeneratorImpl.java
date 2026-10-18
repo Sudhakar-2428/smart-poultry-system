@@ -552,12 +552,13 @@ public class AiResponseGeneratorImpl implements AiResponseGenerator {
 
     private String formatReadyForSeparationResponse(Map<String, Object> data, String lang) {
         long count = (long) data.getOrDefault("readyForSeparationCount", 0L);
+        int sepDays = (int) data.getOrDefault("configuredSeparationDays", 35);
         if ("TAMIL".equals(lang)) {
-            return String.format("தற்போது **%d** குஞ்சுகள் தாயிடமிருந்து பிரிக்க தகுதியான வயதை (35+ நாட்கள்) எட்டியுள்ளன.", count);
+            return String.format("தற்போது **%d** குஞ்சுகள் தாயிடமிருந்து பிரிக்க தகுதியான வயதை (%d+ நாட்கள்) எட்டியுள்ளன.", count, sepDays);
         } else if ("TANGLISH".equals(lang)) {
-            return String.format("Total-ah **%d** chicks mother kitta irunthu separate panna ready-ah (35+ days) irukku.", count);
+            return String.format("Total-ah **%d** chicks mother kitta irunthu separate panna ready-ah (%d+ days) irukku.", count, sepDays);
         } else {
-            return String.format("There are currently **%d** chicks ready for separation from mother hens (age >= 35 days).", count);
+            return String.format("There are currently **%d** chicks ready for separation from mother hens (age >= %d days).", count, sepDays);
         }
     }
 

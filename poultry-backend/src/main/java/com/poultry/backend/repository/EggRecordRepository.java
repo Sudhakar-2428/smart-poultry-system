@@ -21,6 +21,9 @@ public interface EggRecordRepository extends JpaRepository<EggRecord, Long>, Jpa
     @Query("SELECT COALESCE(SUM(r.numberOfEggs), 0) FROM EggRecord r")
     long sumTotalEggsProduced();
 
+    @Query("SELECT COALESCE(SUM(r.damagedEggs), 0) FROM EggRecord r")
+    long sumTotalDamagedEggs();
+
     @Query("SELECT COALESCE(SUM(r.numberOfEggs), 0) FROM EggRecord r WHERE r.recordDate >= :start AND r.recordDate <= :end")
     long sumTotalEggsProducedInRange(@Param("start") LocalDate start, @Param("end") LocalDate end);
 

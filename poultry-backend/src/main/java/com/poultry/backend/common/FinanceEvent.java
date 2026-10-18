@@ -18,4 +18,5 @@ public class FinanceEvent {
     private Double amount;
     private String description;
     private LocalDateTime timestamp;
+    private Long farmId;
 }

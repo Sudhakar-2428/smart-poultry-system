@@ -29,6 +29,8 @@ public class FarmController {
 
     private final FarmService farmService;
     private final FarmMemberService farmMemberService;
+    private final com.poultry.backend.service.LocationService locationService;
+    private final com.poultry.backend.security.FarmSecurityContext farmSecurityContext;
 
     @PostMapping
     @Operation(summary = "Create a new farm", description = "Initialize a new farm and assign the caller as the Primary Owner")
@@ -42,10 +44,10 @@ public class FarmController {
     }
 
     @PutMapping("/{farmId}/location")
-    @Operation(summary = "Update farm location coordinates", description = "Update farm address, latitude, and longitude (Primary Owner or Manager only)")
+    @Operation(summary = "Update farm location coordinates", description = "Update farm physical address, coordinates, and accuracy (Primary Owner only)")
     public ResponseEntity<ApiResponse<FarmResponse>> updateFarmLocation(
             @PathVariable Long farmId,
-            @Valid @RequestBody com.poultry.backend.dto.FarmLocationUpdateRequest request,
+            @Valid @RequestBody com.poultry.backend.dto.UpdateFarmLocationRequest request,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         log.info("REST request to update location for farm ID: {} by {}", farmId, userDetails.getUsername());
         FarmResponse responseData = farmService.updateFarmLocation(farmId, request, userDetails.getUsername());
@@ -64,11 +66,17 @@ public class FarmController {
     }
 
     @GetMapping("/{farmUniqueId}")
-    @Operation(summary = "Get farm by Unique ID", description = "Retrieve detailed configuration of a farm by its unique code ID")
+    @Operation(summary = "Get farm by Unique ID", description = "Retrieve detailed configuration of a farm by its unique code ID or numeric ID")
     public ResponseEntity<ApiResponse<FarmResponse>> getFarmByUniqueId(
             @PathVariable String farmUniqueId) {
-        log.info("REST request to read farm by unique ID: {}", farmUniqueId);
-        FarmResponse responseData = farmService.getFarmByUniqueId(farmUniqueId);
+        log.info("REST request to read farm by unique ID or ID: {}", farmUniqueId);
+        FarmResponse responseData;
+        try {
+            Long numericId = Long.parseLong(farmUniqueId.replaceFirst("^FARM-", ""));
+            responseData = farmService.getFarmById(numericId);
+        } catch (Exception e) {
+            responseData = farmService.getFarmByUniqueId(farmUniqueId);
+        }
         ApiResponse<FarmResponse> response = ApiResponse.success(responseData, "Farm details retrieved successfully");
         return ResponseEntity.ok(response);
     }
@@ -161,27 +169,44 @@ public class FarmController {
         return ResponseEntity.ok(response);
     }
 
-    @GetMapping("/{farmId}/profile")
+    @GetMapping({"/profile", "/{farmId}/profile"})
     @Operation(summary = "Get complete farm profile details", description = "Retrieve farm profile information including logo, owner info, workers count, chickens count, and location")
     public ResponseEntity<ApiResponse<FarmProfileResponse>> getFarmProfile(
-            @PathVariable Long farmId,
+            @PathVariable(value = "farmId", required = false) Long farmId,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        log.info("REST request to get profile for farm ID: {} by {}", farmId, userDetails.getUsername());
-        FarmProfileResponse responseData = farmService.getFarmProfile(farmId, userDetails.getUsername());
+        Long resolvedFarmId = farmSecurityContext.resolveAuthorizedFarmId(farmId);
+        log.info("REST request to get profile for farm ID: {} (resolved: {}) by {}", farmId, resolvedFarmId, userDetails.getUsername());
+        FarmProfileResponse responseData = farmService.getFarmProfile(resolvedFarmId, userDetails.getUsername());
         ApiResponse<FarmProfileResponse> response = ApiResponse.success(responseData, "Farm profile retrieved successfully");
         return ResponseEntity.ok(response);
     }
 
-    @PutMapping("/{farmId}/profile")
-    @Operation(summary = "Update farm profile details", description = "Update farm name, phone, email, address components, and coordinates (Primary Owner only)")
+    @PutMapping({"/profile", "/{farmId}/profile"})
+    @Operation(summary = "Update farm profile details", description = "Update farm physical location, coordinates, and identity details (Primary Owner only)")
     public ResponseEntity<ApiResponse<FarmProfileResponse>> updateFarmProfile(
-            @PathVariable Long farmId,
-            @Valid @RequestBody FarmProfileUpdateRequest request,
+            @PathVariable(value = "farmId", required = false) Long farmId,
+            @Valid @RequestBody com.poultry.backend.dto.FarmProfileUpdateRequest request,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        log.info("REST request to update profile for farm ID: {} by {}", farmId, userDetails.getUsername());
-        FarmProfileResponse responseData = farmService.updateFarmProfile(farmId, request, userDetails.getUsername());
+        Long resolvedFarmId = farmSecurityContext.resolveAuthorizedFarmId(farmId);
+        log.info("REST request to update profile for farm ID: {} (resolved: {}) by {}", farmId, resolvedFarmId, userDetails.getUsername());
+        FarmProfileResponse responseData = farmService.updateFarmProfile(resolvedFarmId, request, userDetails.getUsername());
         ApiResponse<FarmProfileResponse> response = ApiResponse.success(responseData, "Farm profile updated successfully");
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/reverse-geocode")
+    @Operation(summary = "Reverse geocode latitude and longitude", description = "Convert GPS coordinates into structured address fields")
+    public ResponseEntity<ApiResponse<com.poultry.backend.dto.ReverseGeocodeResponse>> reverseGeocode(
+            @RequestParam("lat") Double latitude,
+            @RequestParam("lon") Double longitude,
+            @RequestParam(value = "accuracy", required = false) Double accuracy) {
+        com.poultry.backend.dto.ReverseGeocodeRequest req = com.poultry.backend.dto.ReverseGeocodeRequest.builder()
+                .latitude(latitude)
+                .longitude(longitude)
+                .accuracy(accuracy)
+                .build();
+        com.poultry.backend.dto.ReverseGeocodeResponse responseData = locationService.reverseGeocode(req);
+        return ResponseEntity.ok(ApiResponse.success(responseData, "Address retrieved successfully"));
     }
 
     @PostMapping("/{farmId}/logo")

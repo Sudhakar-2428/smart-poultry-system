@@ -62,7 +62,7 @@ public class ChickenDashboardIntegrationTest {
         User owner = User.builder()
                 .fullName("Dashboard Owner")
                 .email("dash.owner@example.com")
-                .phoneNumber("+15559998888")
+                .phoneNumber("9555999888")
                 .password(passwordEncoder.encode("Password123!"))
                 .role(Role.USER)
                 .isActive(true)

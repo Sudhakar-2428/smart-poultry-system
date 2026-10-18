@@ -1,10 +1,12 @@
 package com.poultry.backend.service.impl;
 
-import com.poultry.backend.dto.FarmLocationUpdateRequest;
-import com.poultry.backend.dto.FarmRequest;
-import com.poultry.backend.dto.FarmResponse;
+import com.poultry.backend.dto.*;
 import com.poultry.backend.entity.*;
+import com.poultry.backend.exception.DuplicateRecordException;
 import com.poultry.backend.exception.NotFoundException;
+import com.poultry.backend.exception.ValidationException;
+import com.poultry.backend.util.PhoneValidator;
+import com.poultry.backend.repository.ChickenRepository;
 import com.poultry.backend.repository.FarmMemberRepository;
 import com.poultry.backend.repository.FarmRepository;
 import com.poultry.backend.repository.UserRepository;
@@ -12,18 +14,14 @@ import com.poultry.backend.service.FarmService;
 import com.poultry.backend.service.WeatherService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
-
-import com.poultry.backend.dto.*;
-import com.poultry.backend.repository.ChickenRepository;
-import org.springframework.web.multipart.MultipartFile;
 
 @Slf4j
 @Service
@@ -44,10 +42,12 @@ public class FarmServiceImpl implements FarmService {
         User user = userRepository.findByEmail(currentUserEmail)
                 .orElseThrow(() -> new NotFoundException("User not found with email: " + currentUserEmail));
 
-        // Create Farm with coordinates if provided
+        // Create Farm with coordinates and owner contact info if provided
         Farm farm = Farm.builder()
                 .name(request.getName())
                 .farmAddress(request.getFarmAddress())
+                .phone(user.getPhoneNumber())
+                .email(user.getEmail())
                 .latitude(request.getLatitude())
                 .longitude(request.getLongitude())
                 .locationLastUpdated(request.getLatitude() != null && request.getLongitude() != null ? LocalDateTime.now() : null)
@@ -81,49 +81,36 @@ public class FarmServiceImpl implements FarmService {
     @Override
     @Transactional(readOnly = true)
     public FarmResponse getFarmByUniqueId(String farmUniqueId) {
-        log.info("Fetching farm details for Unique ID: {}", farmUniqueId);
+        log.info("Fetching farm details for unique ID: {}", farmUniqueId);
         Farm farm = farmRepository.findByFarmUniqueId(farmUniqueId)
-                .orElseThrow(() -> new NotFoundException("Farm not found with Unique ID: " + farmUniqueId));
+                .orElseThrow(() -> new NotFoundException("Farm not found with unique ID: " + farmUniqueId));
         return mapToResponse(farm);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<FarmResponse> getMyFarms(String currentUserEmail) {
-        log.info("Fetching all active farm memberships for user email: {}", currentUserEmail);
-
+        log.info("Fetching all active farms for user: {}", currentUserEmail);
         User user = userRepository.findByEmail(currentUserEmail)
                 .orElseThrow(() -> new NotFoundException("User not found with email: " + currentUserEmail));
 
-        List<FarmMember> memberships = farmMemberRepository.findByUserId(user.getId());
+        List<FarmMember> memberships = farmMemberRepository.findByUserIdAndStatus(user.getId(), MembershipStatus.APPROVED);
 
         return memberships.stream()
-                .filter(m -> m.getStatus() == MembershipStatus.APPROVED)
-                .map(m -> mapToResponse(m.getFarm()))
+                .map(FarmMember::getFarm)
+                .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
 
     @Override
     @Transactional
     public String regenerateJoinCode(String farmUniqueId, String currentUserEmail) {
-        log.info("Attempting to regenerate join code for Farm: {} by User: {}", farmUniqueId, currentUserEmail);
-
+        log.info("Regenerating join code for farm: {} by user: {}", farmUniqueId, currentUserEmail);
         Farm farm = farmRepository.findByFarmUniqueId(farmUniqueId)
-                .orElseThrow(() -> new NotFoundException("Farm not found with Unique ID: " + farmUniqueId));
+                .orElseThrow(() -> new NotFoundException("Farm not found with unique ID: " + farmUniqueId));
 
-        User user = userRepository.findByEmail(currentUserEmail)
-                .orElseThrow(() -> new NotFoundException("User not found with email: " + currentUserEmail));
+        validatePrimaryOwnerAccess(farm.getId(), currentUserEmail);
 
-        // Security check: Only PRIMARY_OWNER can regenerate join code
-        FarmMember currentMembership = farmMemberRepository.findByFarmIdAndUserId(farm.getId(), user.getId())
-                .orElseThrow(() -> new AccessDeniedException("You are not a member of this farm"));
-
-        if (currentMembership.getRole() != FarmRole.PRIMARY_OWNER) {
-            log.warn("Access Denied: Non-owner {} tried to regenerate join code for Farm: {}", currentUserEmail, farmUniqueId);
-            throw new AccessDeniedException("Only the Primary Owner can regenerate the join code");
-        }
-
-        // Regenerate and save
         String chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
         java.security.SecureRandom random = new java.security.SecureRandom();
         StringBuilder sb = new StringBuilder(8);
@@ -141,26 +128,42 @@ public class FarmServiceImpl implements FarmService {
     @Override
     @Transactional
     public FarmResponse updateFarmLocation(Long farmId, FarmLocationUpdateRequest request, String currentUserEmail) {
+        UpdateFarmLocationRequest dedicatedReq = UpdateFarmLocationRequest.builder()
+                .farmAddress(request.getFarmAddress())
+                .village(request.getVillage())
+                .district(request.getDistrict())
+                .state(request.getState())
+                .country(request.getCountry())
+                .pinCode(request.getPinCode())
+                .latitude(request.getLatitude())
+                .longitude(request.getLongitude())
+                .locationAccuracyMeters(request.getLocationAccuracyMeters())
+                .build();
+        return updateFarmLocation(farmId, dedicatedReq, currentUserEmail);
+    }
+
+    @Override
+    @Transactional
+    public FarmResponse updateFarmLocation(Long farmId, UpdateFarmLocationRequest request, String currentUserEmail) {
         log.info("Updating location coordinates for Farm ID: {} by User: {}", farmId, currentUserEmail);
 
         Farm farm = farmRepository.findById(farmId)
                 .orElseThrow(() -> new NotFoundException("Farm not found with ID: " + farmId));
 
-        User user = userRepository.findByEmail(currentUserEmail)
-                .orElseThrow(() -> new NotFoundException("User not found with email: " + currentUserEmail));
+        // Strict Security Check: ONLY PRIMARY_OWNER can update farm location
+        validatePrimaryOwnerAccess(farm.getId(), currentUserEmail);
 
-        // Security Check: Only Primary Owner or Co-Owner (Manager) can update farm location
-        FarmMember currentMembership = farmMemberRepository.findByFarmIdAndUserId(farm.getId(), user.getId())
-                .orElseThrow(() -> new AccessDeniedException("You are not a member of this farm"));
+        validateCoordinates(request.getLatitude(), request.getLongitude());
 
-        if (currentMembership.getRole() != FarmRole.PRIMARY_OWNER && currentMembership.getRole() != FarmRole.CO_OWNER) {
-            log.warn("Access Denied: User {} with role {} tried to update location for Farm: {}", currentUserEmail, currentMembership.getRole(), farmId);
-            throw new AccessDeniedException("Only the Farm Owner or Manager can update farm location coordinates");
-        }
-
-        farm.setFarmAddress(request.getFarmAddress());
-        farm.setLatitude(request.getLatitude());
-        farm.setLongitude(request.getLongitude());
+        if (request.getFarmAddress() != null) farm.setFarmAddress(request.getFarmAddress().trim());
+        if (request.getVillage() != null) farm.setVillage(request.getVillage().trim());
+        if (request.getDistrict() != null) farm.setDistrict(request.getDistrict().trim());
+        if (request.getState() != null) farm.setState(request.getState().trim());
+        if (request.getCountry() != null) farm.setCountry(request.getCountry().trim());
+        if (request.getPinCode() != null) farm.setPinCode(request.getPinCode().trim());
+        if (request.getLatitude() != null) farm.setLatitude(request.getLatitude());
+        if (request.getLongitude() != null) farm.setLongitude(request.getLongitude());
+        if (request.getLocationAccuracyMeters() != null) farm.setLocationAccuracyMeters(request.getLocationAccuracyMeters());
         farm.setLocationLastUpdated(LocalDateTime.now());
 
         farm = farmRepository.save(farm);
@@ -173,7 +176,8 @@ public class FarmServiceImpl implements FarmService {
             log.warn("Non-blocking exception refreshing weather post location update for Farm ID {}: {}", farmId, e.getMessage());
         }
 
-        log.info("AUDIT: Farm location successfully updated for Farm ID: {}. Lat: {}, Lon: {}", farmId, farm.getLatitude(), farm.getLongitude());
+        log.info("AUDIT: Farm location successfully updated for Farm ID: {}. Lat: {}, Lon: {}, Accuracy: {}", 
+                farmId, farm.getLatitude(), farm.getLongitude(), farm.getLocationAccuracyMeters());
         return mapToResponse(farm);
     }
 
@@ -200,14 +204,54 @@ public class FarmServiceImpl implements FarmService {
                 .orElseThrow(() -> new NotFoundException("Farm not found with ID: " + farmId));
 
         List<FarmMember> members = farmMemberRepository.findByFarmId(farm.getId());
-        String ownerName = members.stream()
-                .filter(m -> m.getRole() == FarmRole.PRIMARY_OWNER)
-                .map(m -> m.getUser().getFullName())
+
+        // Validate membership: caller must be an approved member of this farm (or super admin)
+        User caller = userRepository.findByEmail(currentUserEmail).orElse(null);
+        if (caller != null) {
+            boolean isApprovedMember = members.stream().anyMatch(m ->
+                    m.getUser() != null && m.getUser().getId().equals(caller.getId()) && m.getStatus() == MembershipStatus.APPROVED);
+            boolean isSuperAdmin = caller.getRole() == Role.SUPER_ADMIN;
+            if (!isApprovedMember && !isSuperAdmin) {
+                log.warn("Access Denied: User {} is not an approved member of Farm ID {}", currentUserEmail, farmId);
+                throw new AccessDeniedException("Access denied: You are not authorized to view this farm profile.");
+            }
+        }
+
+        // Authoritative Primary Owner Resolution:
+        // 1. If the current authenticated user is an approved PRIMARY_OWNER of this farm, they are the authoritative owner
+        FarmMember ownerMember = members.stream()
+                .filter(m -> m.getRole() == FarmRole.PRIMARY_OWNER && m.getStatus() == MembershipStatus.APPROVED)
+                .filter(m -> m.getUser() != null && m.getUser().getEmail() != null && m.getUser().getEmail().equalsIgnoreCase(currentUserEmail))
                 .findFirst()
-                .orElseGet(() -> {
-                    User caller = userRepository.findByEmail(currentUserEmail).orElse(null);
-                    return caller != null ? caller.getFullName() : "Primary Owner";
-                });
+                .orElse(null);
+
+        // 2. If caller is another role (e.g., worker), resolve the approved PRIMARY_OWNER (ignoring legacy demo accounts)
+        if (ownerMember == null) {
+            ownerMember = members.stream()
+                    .filter(m -> m.getRole() == FarmRole.PRIMARY_OWNER && m.getStatus() == MembershipStatus.APPROVED)
+                    .filter(m -> m.getUser() != null && !isLegacyDemoUser(m.getUser().getEmail()))
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        // 3. Fallback to any approved PRIMARY_OWNER
+        if (ownerMember == null) {
+            ownerMember = members.stream()
+                    .filter(m -> m.getRole() == FarmRole.PRIMARY_OWNER && m.getStatus() == MembershipStatus.APPROVED)
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        User ownerUser = ownerMember != null ? ownerMember.getUser() : null;
+        String ownerName = ownerUser != null && ownerUser.getFullName() != null && !ownerUser.getFullName().isBlank()
+                ? ownerUser.getFullName()
+                : (ownerUser != null ? ownerUser.getEmail() : "Primary Owner");
+        String ownerEmail = ownerUser != null && ownerUser.getEmail() != null && !ownerUser.getEmail().isBlank()
+                ? ownerUser.getEmail()
+                : (farm.getEmail() != null && !isLegacyDemoUser(farm.getEmail()) ? farm.getEmail() : null);
+        String ownerPhone = ownerUser != null && ownerUser.getPhoneNumber() != null && !ownerUser.getPhoneNumber().isBlank()
+                ? ownerUser.getPhoneNumber()
+                : (farm.getPhone() != null && !farm.getPhone().isBlank() ? farm.getPhone() : null);
 
         long totalWorkers = members.stream()
                 .filter(m -> m.getStatus() != MembershipStatus.REMOVED && m.getRole() != FarmRole.PRIMARY_OWNER)
@@ -215,14 +259,22 @@ public class FarmServiceImpl implements FarmService {
 
         long totalChickens = chickenRepository.count();
 
+        String authProvider = ownerUser != null && ownerUser.getAuthProvider() != null
+                ? ownerUser.getAuthProvider()
+                : "LOCAL";
+
+        String locationSource = farm.getLocationSource() != null
+                ? farm.getLocationSource()
+                : (farm.getLatitude() != null ? "Device GPS" : "Not configured");
+
         return FarmProfileResponse.builder()
                 .farmId(farm.getId())
                 .farmUniqueId(farm.getFarmUniqueId())
                 .farmName(farm.getName())
                 .logoUrl(farm.getLogoUrl())
                 .ownerName(ownerName)
-                .email(farm.getEmail())
-                .phone(farm.getPhone())
+                .email(ownerEmail)
+                .phone(ownerPhone)
                 .farmAddress(farm.getFarmAddress())
                 .village(farm.getVillage())
                 .district(farm.getDistrict())
@@ -231,11 +283,22 @@ public class FarmServiceImpl implements FarmService {
                 .pinCode(farm.getPinCode())
                 .latitude(farm.getLatitude())
                 .longitude(farm.getLongitude())
+                .locationAccuracyMeters(farm.getLocationAccuracyMeters())
+                .locationSource(locationSource)
+                .locationLastUpdated(farm.getLocationLastUpdated())
+                .authProvider(authProvider)
+                .farmStatus("Active")
                 .totalWorkers(totalWorkers)
                 .totalChickens(totalChickens)
                 .createdAt(farm.getCreatedAt())
                 .updatedAt(farm.getUpdatedAt())
                 .build();
+    }
+
+    private boolean isLegacyDemoUser(String email) {
+        if (email == null) return false;
+        String lower = email.toLowerCase();
+        return lower.contains("localdev@poultry.com") || lower.contains("workerdev@poultry.com");
     }
 
     @Override
@@ -245,17 +308,92 @@ public class FarmServiceImpl implements FarmService {
         Farm farm = farmRepository.findById(farmId)
                 .orElseThrow(() -> new NotFoundException("Farm not found with ID: " + farmId));
 
+        // Strict Security Check: ONLY PRIMARY_OWNER can update farm profile/location
         validatePrimaryOwnerAccess(farm.getId(), currentUserEmail);
 
-        if (request.getFarmName() != null && !request.getFarmName().isBlank()) {
-            farm.setName(request.getFarmName().trim());
+        // 1. Update Farm Name
+        if (request.getFarmName() != null) {
+            String farmName = request.getFarmName().trim();
+            if (farmName.isBlank()) {
+                throw new ValidationException("Farm name is required and cannot be blank.");
+            }
+            farm.setName(farmName);
         }
-        if (request.getEmail() != null) {
-            farm.setEmail(request.getEmail().trim());
+
+        // 2. Identify Authoritative Primary Owner user (prioritize caller who is authenticated PRIMARY_OWNER)
+        List<FarmMember> members = farmMemberRepository.findByFarmId(farm.getId());
+        FarmMember ownerMember = members.stream()
+                .filter(m -> m.getRole() == FarmRole.PRIMARY_OWNER && m.getStatus() == MembershipStatus.APPROVED)
+                .filter(m -> m.getUser() != null && m.getUser().getEmail() != null && m.getUser().getEmail().equalsIgnoreCase(currentUserEmail))
+                .findFirst()
+                .orElse(null);
+
+        if (ownerMember == null) {
+            ownerMember = members.stream()
+                    .filter(m -> m.getRole() == FarmRole.PRIMARY_OWNER && m.getStatus() == MembershipStatus.APPROVED)
+                    .filter(m -> m.getUser() != null && !isLegacyDemoUser(m.getUser().getEmail()))
+                    .findFirst()
+                    .orElse(null);
         }
-        if (request.getPhone() != null) {
-            farm.setPhone(request.getPhone().trim());
+
+        if (ownerMember == null) {
+            ownerMember = members.stream()
+                    .filter(m -> m.getRole() == FarmRole.PRIMARY_OWNER)
+                    .findFirst()
+                    .orElse(null);
         }
+        User ownerUser = ownerMember != null ? ownerMember.getUser() : null;
+
+        // 3. Update Primary Owner Name
+        if (request.getOwnerName() != null && ownerUser != null) {
+            String ownerName = request.getOwnerName().trim();
+            if (ownerName.isBlank()) {
+                throw new ValidationException("Primary owner name is required and cannot be blank.");
+            }
+            ownerUser.setFullName(ownerName);
+        }
+
+        // 4. Update Primary Owner Phone
+        if (request.getPhone() != null && ownerUser != null) {
+            String phone = request.getPhone().trim();
+            if (!phone.isBlank()) {
+                PhoneValidator.validate(phone, true);
+                if (!phone.equals(ownerUser.getPhoneNumber())) {
+                    boolean existsOther = userRepository.findAll().stream()
+                            .anyMatch(u -> !u.getId().equals(ownerUser.getId()) && phone.equals(u.getPhoneNumber()));
+                    if (existsOther) {
+                        throw new DuplicateRecordException("Phone number '" + phone + "' is already registered by another user.");
+                    }
+                }
+                ownerUser.setPhoneNumber(phone);
+                farm.setPhone(phone);
+            }
+        }
+
+        // 5. Safe Primary Owner Email Update
+        if (request.getEmail() != null && ownerUser != null) {
+            String newEmail = request.getEmail().trim().toLowerCase();
+            if (!newEmail.isBlank() && !newEmail.equalsIgnoreCase(ownerUser.getEmail())) {
+                if (!newEmail.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
+                    throw new ValidationException("Invalid email format.");
+                }
+                java.util.Optional<User> existingUser = userRepository.findByEmail(newEmail);
+                if (existingUser.isPresent() && !existingUser.get().getId().equals(ownerUser.getId())) {
+                    throw new ValidationException("Email is already registered to another account.");
+                }
+                ownerUser.setEmail(newEmail);
+                farm.setEmail(newEmail);
+                log.info("Primary owner email safely updated to: {} for user ID: {}", newEmail, ownerUser.getId());
+            }
+        }
+
+        if (ownerUser != null) {
+            userRepository.save(ownerUser);
+        }
+
+        // 6. Validate Coordinates & Update Location
+        validateCoordinates(request.getLatitude(), request.getLongitude());
+
         if (request.getFarmAddress() != null) {
             farm.setFarmAddress(request.getFarmAddress().trim());
         }
@@ -280,12 +418,49 @@ public class FarmServiceImpl implements FarmService {
         if (request.getLongitude() != null) {
             farm.setLongitude(request.getLongitude());
         }
+        if (request.getLocationAccuracyMeters() != null) {
+            farm.setLocationAccuracyMeters(request.getLocationAccuracyMeters());
+        }
+        if (request.getLocationSource() != null && !request.getLocationSource().isBlank()) {
+            farm.setLocationSource(request.getLocationSource().trim());
+        } else if (request.getLatitude() != null && farm.getLocationSource() == null) {
+            farm.setLocationSource("Device GPS");
+        }
         farm.setLocationLastUpdated(LocalDateTime.now());
 
         farm = farmRepository.save(farm);
-        log.info("Successfully updated farm profile for farm ID: {}", farmId);
+        log.info("Successfully persisted farm profile for farm ID: {}", farmId);
+
+        // Refresh cached weather
+        try {
+            weatherService.refreshFarmWeather(farmId);
+        } catch (Exception e) {
+            log.warn("Non-blocking exception refreshing weather post profile update for Farm ID {}: {}", farmId, e.getMessage());
+        }
 
         return getFarmProfile(farmId, currentUserEmail);
+    }
+
+    @Override
+    @Transactional
+    public FarmProfileResponse updateFarmLocationProfile(Long farmId, UpdateFarmLocationRequest request, String currentUserEmail) {
+        FarmProfileUpdateRequest profileReq = FarmProfileUpdateRequest.builder()
+                .farmName(request.getFarmName())
+                .ownerName(request.getOwnerName())
+                .email(request.getEmail())
+                .phone(request.getPhone())
+                .farmAddress(request.getFarmAddress())
+                .village(request.getVillage())
+                .district(request.getDistrict())
+                .state(request.getState())
+                .country(request.getCountry())
+                .pinCode(request.getPinCode())
+                .latitude(request.getLatitude())
+                .longitude(request.getLongitude())
+                .locationAccuracyMeters(request.getLocationAccuracyMeters())
+                .locationSource(request.getLocationSource())
+                .build();
+        return updateFarmProfile(farmId, profileReq, currentUserEmail);
     }
 
     @Override
@@ -298,11 +473,11 @@ public class FarmServiceImpl implements FarmService {
         validatePrimaryOwnerAccess(farm.getId(), currentUserEmail);
 
         if (file == null || file.isEmpty()) {
-            throw new com.poultry.backend.exception.ValidationException("File cannot be empty.");
+            throw new ValidationException("File cannot be empty.");
         }
 
         if (file.getSize() > 5 * 1024 * 1024) {
-            throw new com.poultry.backend.exception.ValidationException("Logo file size cannot exceed 5 MB.");
+            throw new ValidationException("Logo file size cannot exceed 5 MB.");
         }
 
         String filename = file.getOriginalFilename() != null ? file.getOriginalFilename().toLowerCase() : "";
@@ -312,7 +487,7 @@ public class FarmServiceImpl implements FarmService {
         boolean isValidMime = contentType.contains("image/jpeg") || contentType.contains("image/jpg") || contentType.contains("image/png") || contentType.contains("image/webp");
 
         if (!isValidExt && !isValidMime) {
-            throw new com.poultry.backend.exception.ValidationException("Invalid file format. Allowed formats: JPG, JPEG, PNG, WEBP.");
+            throw new ValidationException("Invalid file format. Allowed formats: JPG, JPEG, PNG, WEBP.");
         }
 
         try {
@@ -324,7 +499,7 @@ public class FarmServiceImpl implements FarmService {
             log.info("Successfully uploaded farm logo for farm ID: {}", farmId);
         } catch (Exception e) {
             log.error("Failed to read logo file bytes", e);
-            throw new com.poultry.backend.exception.ValidationException("Could not process uploaded image file.");
+            throw new ValidationException("Could not process uploaded image file.");
         }
 
         return getFarmProfile(farmId, currentUserEmail);
@@ -346,6 +521,19 @@ public class FarmServiceImpl implements FarmService {
         return getFarmProfile(farmId, currentUserEmail);
     }
 
+    private void validateCoordinates(Double latitude, Double longitude) {
+        if (latitude != null) {
+            if (latitude < -90.0 || latitude > 90.0) {
+                throw new ValidationException("Latitude must be between -90 and 90 degrees");
+            }
+        }
+        if (longitude != null) {
+            if (longitude < -180.0 || longitude > 180.0) {
+                throw new ValidationException("Longitude must be between -180 and 180 degrees");
+            }
+        }
+    }
+
     private void validatePrimaryOwnerAccess(Long farmId, String currentUserEmail) {
         User caller = userRepository.findByEmail(currentUserEmail)
                 .orElseThrow(() -> new NotFoundException("User not found with email: " + currentUserEmail));
@@ -358,7 +546,9 @@ public class FarmServiceImpl implements FarmService {
         }
 
         if (callerMembership.getRole() != FarmRole.PRIMARY_OWNER) {
-            throw new AccessDeniedException("Only the Primary Farm Owner can edit farm profile details.");
+            log.warn("Access Denied: User {} with role {} attempted to update Farm {} profile/location",
+                    currentUserEmail, callerMembership.getRole(), farmId);
+            throw new AccessDeniedException("Only the Primary Farm Owner can edit farm profile and location information.");
         }
     }
 }

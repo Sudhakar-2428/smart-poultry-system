@@ -27,6 +27,7 @@ public class AuthController {
     private final AuthService authService;
     private final UserService userService;
     private final WorkerService workerService;
+    private final com.poultry.backend.security.GoogleOAuthConfigValidator googleOAuthConfigValidator;
 
     @PostMapping("/register")
     @Operation(summary = "Register a new user account", description = "Create a new user account profile in the system with roles (WORKER by default unless changed by ADMIN)")
@@ -120,5 +121,88 @@ public class AuthController {
         log.info("REST request to logout user session");
         ApiResponse<Void> response = ApiResponse.success(null, "Logged out successfully.");
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/forgot-password")
+    @Operation(summary = "Initiate password recovery", description = "Dispatches secure password reset link to user email if account exists")
+    public ResponseEntity<ApiResponse<Void>> forgotPassword(@Valid @RequestBody AuthSecurityDTOs.ForgotPasswordRequest request) {
+        log.info("REST request for password recovery");
+        authService.forgotPassword(request);
+        ApiResponse<Void> response = ApiResponse.success(null, "If an account exists for this email, we have sent password reset instructions.");
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/reset-password")
+    @Operation(summary = "Complete password reset", description = "Validates secure reset token and updates password")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody AuthSecurityDTOs.ResetPasswordRequest request) {
+        log.info("REST request to reset password");
+        authService.resetPassword(request);
+        ApiResponse<Void> response = ApiResponse.success(null, "Password reset successfully.");
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/worker/invitation")
+    @Operation(summary = "Validate worker invitation token", description = "Validates pending invitation token and returns pre-registered worker details")
+    public ResponseEntity<ApiResponse<AuthSecurityDTOs.WorkerLookupResponse>> getWorkerInvitation(
+            @RequestParam String token) {
+        log.info("REST request to validate worker invitation token");
+        AuthSecurityDTOs.WorkerLookupResponse resp = authService.getWorkerInvitationByToken(token);
+        return ResponseEntity.ok(ApiResponse.success(resp, resp.getMessage()));
+    }
+
+    @PostMapping("/worker/lookup")
+    @Operation(summary = "Lookup worker invitation", description = "Verifies pre-registration by token or email+phone and dispatches verification OTP")
+    public ResponseEntity<ApiResponse<AuthSecurityDTOs.WorkerLookupResponse>> lookupWorker(
+            @RequestBody AuthSecurityDTOs.WorkerLookupRequest request) {
+        log.info("REST request to lookup worker invitation");
+        AuthSecurityDTOs.WorkerLookupResponse resp = authService.lookupWorkerInvitation(request);
+        return ResponseEntity.ok(ApiResponse.success(resp, resp.getMessage()));
+    }
+
+    @PostMapping("/worker/verify-code")
+    @Operation(summary = "Verify worker email OTP", description = "Validates the 6-digit email verification code for worker registration")
+    public ResponseEntity<ApiResponse<Void>> verifyWorkerCode(
+            @Valid @RequestBody AuthSecurityDTOs.WorkerVerifyCodeRequest request) {
+        log.info("REST request to verify worker OTP code");
+        authService.verifyWorkerOtp(request);
+        return ResponseEntity.ok(ApiResponse.success(null, "Email verified successfully. You may now create your password."));
+    }
+
+    @PostMapping("/worker/complete-registration")
+    @Operation(summary = "Complete worker registration", description = "Validates passwords and activates worker account with pre-assigned role")
+    public ResponseEntity<ApiResponse<AuthResponse>> completeWorkerRegistration(
+            @Valid @RequestBody AuthSecurityDTOs.WorkerCompleteRegistrationRequest request) {
+        log.info("REST request to complete worker registration");
+        AuthResponse authResponse = authService.completeWorkerRegistration(request);
+        return ResponseEntity.ok(ApiResponse.success(authResponse, "Registration completed successfully."));
+    }
+
+    @PostMapping("/google")
+    @Operation(summary = "Google OAuth authentication (Primary Owner only)", description = "Verifies Google identity and authorizes Primary Owners")
+    public ResponseEntity<ApiResponse<AuthResponse>> googleAuth(
+            @Valid @RequestBody AuthSecurityDTOs.GoogleAuthRequest request) {
+        log.info("REST request for Google OAuth verification");
+        AuthResponse authResponse = authService.processGoogleAuth(request);
+        return ResponseEntity.ok(ApiResponse.success(authResponse, "Google authentication successful"));
+    }
+
+    @PostMapping("/google/complete-signup")
+    @Operation(summary = "Complete Google Sign-Up for new Primary Owner", description = "Captures verified Google identity with required farm name and phone number to create farm and assign Primary Owner")
+    public ResponseEntity<ApiResponse<AuthResponse>> completeGoogleSignup(
+            @Valid @RequestBody AuthSecurityDTOs.GoogleCompleteSignupRequest request) {
+        log.info("REST request to complete Google Sign-Up for owner: {}", request.getEmail());
+        AuthResponse authResponse = authService.completeGoogleSignup(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success(authResponse, "Farm successfully registered with Google. Welcome!"));
+    }
+
+    @GetMapping("/oauth2/status")
+    @Operation(summary = "Check Google OAuth configuration status", description = "Returns whether Google OAuth is actively configured with valid client credentials")
+    public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> getOAuthStatus() {
+        boolean configured = googleOAuthConfigValidator.isConfigured();
+        java.util.Map<String, Object> status = new java.util.HashMap<>();
+        status.put("googleConfigured", configured);
+        status.put("developmentMode", true);
+        return ResponseEntity.ok(ApiResponse.success(status, "OAuth configuration status retrieved"));
     }
 }

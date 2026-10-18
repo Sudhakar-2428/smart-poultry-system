@@ -60,7 +60,7 @@ public class AuthControllerIntegrationTest {
         OwnerRegisterRequest ownerRequest = OwnerRegisterRequest.builder()
                 .fullName("Owner David")
                 .email("owner.david@example.com")
-                .phoneNumber("+380997777777")
+                .phoneNumber("9877777777")
                 .password("StrongPassword123!")
                 .farmName("Golden Egg Farm")
                 .build();
@@ -114,7 +114,7 @@ public class AuthControllerIntegrationTest {
         WorkerRegisterRequest workerRequest = WorkerRegisterRequest.builder()
                 .fullName("Worker James")
                 .email("worker.james@example.com")
-                .phoneNumber("+380998888888")
+                .phoneNumber("9888888888")
                 .password("StrongPassword123!")
                 .build();
 

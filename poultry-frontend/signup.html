@@ -14,6 +14,8 @@
   
   <!-- Core Stylesheet -->
   <link rel="stylesheet" href="style.css">
+  <script src="theme-manager.js"></script>
+  <script src="i18n.js"></script>
 </head>
 <body>
 
@@ -91,8 +93,8 @@
         <!-- Left Side Copy & Welcome -->
         <div class="auth-welcome-side reveal-on-scroll revealed">
           <div class="auth-welcome-content">
-            <h1>Create Your Poultry Farm</h1>
-            <p>Join Smart Poultry and manage your poultry business digitally.</p>
+            <h1>Register Your Farm</h1>
+            <p>Create a new SmartPoultry farm and become its Primary Owner with complete administrative control.</p>
             
             <!-- Hanging/Floating Poultry Icons -->
             <div class="floating-farm-icons">
@@ -131,6 +133,34 @@
 
             <!-- Signup Form -->
             <form class="contact-form" autocomplete="off" id="signup-form">
+
+              <!-- Google sign-in option for Primary Owner (Top) -->
+              <div id="google-signup-action-wrap">
+                <button type="button" class="btn btn-google btn-block" id="btn-google-signup">
+                  <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M44.5 24.57c0-1.57-.14-3.08-.4-4.57H24v8.65h11.5c-.5 2.68-2 4.96-4.27 6.49v5.4h6.92c4.05-3.73 6.35-9.22 6.35-15.97z" fill="#4285F4"/>
+                    <path d="M24 45c5.67 0 10.43-1.88 13.9-5.1l-6.92-5.4c-1.92 1.28-4.38 2.05-6.98 2.05-5.38 0-9.93-3.64-11.56-8.54H5.48v5.57C8.94 40.06 15.94 45 24 45z" fill="#34A853"/>
+                    <path d="M12.44 28.01a12.56 12.56 0 0 1-.65-3.99c0-1.39.24-2.73.65-3.99V14.4H5.48a23.94 23.94 0 0 0 0 19.18l6.96-5.57z" fill="#FBBC05"/>
+                    <path d="M24 11.5c3.08 0 5.85 1.06 8.02 3.15l6.02-6.02C34.4 5.37 29.63 3.5 24 3.5 15.94 3.5 8.94 8.44 5.48 15.57l6.96 5.57c1.63-4.9 6.18-8.54 11.56-8.54z" fill="#EA4335"/>
+                  </svg>
+                  <span class="btn-text-label">Continue with Google</span>
+                </button>
+
+                <div class="auth-divider" style="margin: 18px 0;">or</div>
+              </div>
+
+              <!-- Google completion banner (hidden by default) -->
+              <div id="google-completion-banner" style="display: none; background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(59, 130, 246, 0.35); border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; font-size: 0.88rem; color: #93C5FD; align-items: center; gap: 10px;">
+                <i class="fa-solid fa-shield-halved" style="color: #60A5FA; font-size: 1.1rem;"></i>
+                <div>
+                  <strong>Complete Your Farm Profile</strong>
+                  <div style="font-size: 0.8rem; color: #CBD5E1; margin-top: 2px;">Your Google account is verified. Enter your phone and farm details to finish registration.</div>
+                </div>
+              </div>
+
+              <!-- Hidden Google Identity Fields -->
+              <input type="hidden" id="reg-google-sub" value="">
+              <input type="hidden" id="reg-google-token" value="">
               
               <!-- Full Name -->
               <div class="form-group">
@@ -141,67 +171,51 @@
               <!-- Email and Phone Row -->
               <div class="form-row">
                 <div class="form-group">
-                  <label for="reg-email">Email Address</label>
+                  <label for="reg-email">Email Address <span id="google-verified-pill" style="display: none; font-size: 0.75rem; color: #10B981; font-weight: 500; margin-left: 6px;"><i class="fa-solid fa-circle-check"></i> Google Verified</span></label>
                   <input type="email" id="reg-email" placeholder="john@farm.com" required autocomplete="email">
                 </div>
                 <div class="form-group">
-                  <label for="reg-phone">Phone Number</label>
-                  <input type="tel" id="reg-phone" placeholder="+1 (555) 019-2834" required autocomplete="tel">
+                  <label for="reg-phone">Phone Number <span style="color:#EF4444;">*</span></label>
+                  <input type="tel" id="reg-phone" placeholder="xxxxxxxxxx" maxlength="10" inputmode="numeric" autocomplete="tel" pattern="[0-9]{10}" title="Enter a valid 10-digit Indian mobile number" required>
+                  <div class="phone-inline-error" id="err-reg-phone" style="display: none; color: #EF4444; font-size: 0.78rem; font-weight: 500; margin-top: 4px;"></div>
+                  <small id="helper-reg-phone" style="color: #94A3B8; font-size: 0.75rem; margin-top: 2px; display: block;">Enter a valid 10-digit Indian mobile number.</small>
                 </div>
               </div>
 
               <!-- Farm Details Row -->
               <div class="form-row">
                 <div class="form-group">
-                  <label for="reg-farmname">Farm Name</label>
+                  <label for="reg-farmname">Farm Name <span style="color:#EF4444;">*</span></label>
                   <input type="text" id="reg-farmname" placeholder="Greenfield Hatchery" required>
                 </div>
                 <div class="form-group">
-                  <label for="reg-farmloc">Farm Location</label>
-                  <input type="text" id="reg-farmloc" placeholder="Valley View, CA" required>
+                  <label for="reg-farmloc">Farm Location <span style="font-size:0.78rem; color:#64748B; font-weight:normal;">(Optional)</span></label>
+                  <input type="text" id="reg-farmloc" placeholder="e.g. Valley View, CA">
                 </div>
               </div>
 
-              <!-- Professional User Role Selector -->
-              <div class="form-group role-selector-group" style="margin-bottom: 20px;">
-                <label style="display: block; color: #1F2937; font-weight: 600; font-size: 0.85rem; margin-bottom: 8px;">
-                  User Role <span class="required-star">*</span>
-                </label>
-                <input type="hidden" id="reg-role" value="owner">
-                <div class="role-cards-grid">
-                  <div class="role-card active" data-role="owner">
-                    <div class="role-card-header">
-                      <div class="role-card-icon-title">
-                        <i class="fa-solid fa-crown role-icon"></i>
-                        <span class="role-title">Farm Owner</span>
-                      </div>
-                      <i class="fa-solid fa-circle-check role-check"></i>
-                    </div>
-                    <div class="role-desc">Full Admin Controls (Manage Flocks, Finances & Staff)</div>
-                  </div>
-                  
-                  <div class="role-card" data-role="member">
-                    <div class="role-card-header">
-                      <div class="role-card-icon-title">
-                        <i class="fa-solid fa-clipboard-user role-icon"></i>
-                        <span class="role-title">Farm Member / Worker</span>
-                      </div>
-                      <i class="fa-regular fa-circle role-check"></i>
-                    </div>
-                    <div class="role-desc">Logging Only (Record Daily Yields, Eggs & Feed)</div>
-                  </div>
-                </div>
-              </div>
+              <!-- Alert Message Banner -->
+              <div id="auth-alert" style="display: none;"></div>
 
-              <!-- Password Row -->
-              <div class="form-row">
+              <!-- Password Row with Universal Eye Toggles (Hidden for Google Signup) -->
+              <div class="form-row" id="signup-password-wrap">
                 <div class="form-group">
                   <label for="reg-pass">Password</label>
-                  <input type="password" id="reg-pass" placeholder="••••••••" required autocomplete="new-password">
+                  <div class="password-input-wrap">
+                    <input type="password" id="reg-pass" placeholder="••••••••" required autocomplete="new-password">
+                    <button type="button" class="password-toggle-btn" aria-label="Show password" tabindex="0">
+                      <i class="fa-regular fa-eye"></i>
+                    </button>
+                  </div>
                 </div>
                 <div class="form-group">
                   <label for="reg-pass-confirm">Confirm Password</label>
-                  <input type="password" id="reg-pass-confirm" placeholder="••••••••" required autocomplete="new-password">
+                  <div class="password-input-wrap">
+                    <input type="password" id="reg-pass-confirm" placeholder="••••••••" required autocomplete="new-password">
+                    <button type="button" class="password-toggle-btn" aria-label="Show password" tabindex="0">
+                      <i class="fa-regular fa-eye"></i>
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -212,11 +226,14 @@
               </div>
 
               <!-- Action buttons -->
-              <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+              <button type="submit" class="btn btn-primary btn-block" id="btn-submit-signup">Register Farm & Become Owner</button>
 
-              <!-- Back to Login Link -->
-              <div class="auth-footer-link">
-                Already have a farm registered? <a href="login.html">Back to Login</a>
+              <!-- Links -->
+              <div class="auth-footer-link" style="margin-top: 18px;">
+                Already have a farm registered? <a href="login.html">Sign In</a>
+              </div>
+              <div class="auth-footer-link" style="margin-top: 6px;">
+                Invited as a farm worker? <a href="register-worker.html">Register as Worker</a>
               </div>
 
             </form>
@@ -249,6 +266,7 @@
   </footer>
 
   <!-- Joint Main Script Layout -->
+  <script type="module" src="phone-utils.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

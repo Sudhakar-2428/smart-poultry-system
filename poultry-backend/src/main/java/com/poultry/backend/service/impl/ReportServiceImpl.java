@@ -39,10 +39,18 @@ public class ReportServiceImpl implements ReportService {
     private final FinanceService financeService;
     private final HealthRecordService healthRecordService;
     private final FeedService feedService;
+    private final com.poultry.backend.service.FarmLifecycleRulesService farmLifecycleRulesService;
+    private final com.poultry.backend.security.FarmSecurityContext farmSecurityContext;
 
     // Date Range parsing helper
     private DateRange parseDateFilter(String filter, LocalDate customStart, LocalDate customEnd) {
         LocalDate today = LocalDate.now();
+        if (customStart != null && customEnd != null) {
+            if (customStart.isAfter(customEnd)) {
+                throw new com.poultry.backend.exception.ValidationException("Start date cannot be after end date.");
+            }
+            return new DateRange(customStart, customEnd);
+        }
         if (filter == null || filter.trim().isEmpty()) {
             return new DateRange(today.minusDays(30), today);
         }
@@ -51,11 +59,16 @@ public class ReportServiceImpl implements ReportService {
                 return new DateRange(today, today);
             case "yesterday":
                 return new DateRange(today.minusDays(1), today.minusDays(1));
+            case "this_week":
+            case "this week":
+                return new DateRange(today.minusDays(today.getDayOfWeek().getValue() - 1), today);
             case "last_7_days":
             case "last 7 days":
+            case "7_days":
                 return new DateRange(today.minusDays(7), today);
             case "last_30_days":
             case "last 30 days":
+            case "30_days":
                 return new DateRange(today.minusDays(30), today);
             case "this_month":
             case "this month":
@@ -65,11 +78,21 @@ public class ReportServiceImpl implements ReportService {
                 LocalDate firstOfLastMonth = today.minusMonths(1).withDayOfMonth(1);
                 LocalDate lastOfLastMonth = today.withDayOfMonth(1).minusDays(1);
                 return new DateRange(firstOfLastMonth, lastOfLastMonth);
+            case "last_3_months":
+            case "last 3 months":
+            case "3_months":
+                return new DateRange(today.minusMonths(3), today);
+            case "this_year":
+            case "this year":
+                return new DateRange(today.withDayOfYear(1), today);
             case "custom":
             case "custom_date_range":
             case "custom date range":
                 LocalDate start = customStart != null ? customStart : today.minusDays(30);
                 LocalDate end = customEnd != null ? customEnd : today;
+                if (start.isAfter(end)) {
+                    throw new com.poultry.backend.exception.ValidationException("Start date cannot be after end date.");
+                }
                 return new DateRange(start, end);
             default:
                 return new DateRange(today.minusDays(30), today);
@@ -311,11 +334,13 @@ public class ReportServiceImpl implements ReportService {
                 .filter(h -> h.getRecordedDate() != null && !h.getRecordedDate().isBefore(start) && !h.getRecordedDate().isAfter(end))
                 .toList();
 
+        Long farmId = farmSecurityContext.resolveAuthorizedFarmId((Long) null);
+        double defaultIncubation = (double) farmLifecycleRulesService.getEggIncubationDays(farmId);
         double avgIncubationVal = results.stream()
                 .filter(h -> h.getIncubatorBatch() != null && h.getIncubatorBatch().getStartDate() != null)
                 .mapToLong(h -> ChronoUnit.DAYS.between(h.getIncubatorBatch().getStartDate(), h.getRecordedDate()))
                 .average()
-                .orElse(21.0); // 21 days standard gestation if average calculations find empty source rows
+                .orElse(defaultIncubation);
 
         long activeCount = incubatorBatchRepository.countActiveBatches();
         long completedCount = incubatorBatchRepository.countCompletedBatches();
@@ -509,9 +534,12 @@ public class ReportServiceImpl implements ReportService {
     }
 
     @Override
-    @Cacheable(value = "reports", key = "'sales_' + #dateFilter")
+    @Cacheable(value = "reports", key = "'sales_' + #dateFilter", condition = "#customStart == null && #customEnd == null")
     public SalesAnalyticsResponse getSalesReport(String dateFilter, LocalDate customStart, LocalDate customEnd) {
         log.info("AUDIT: Sales Report Viewed");
+        if ("custom".equalsIgnoreCase(dateFilter) && customStart != null && customEnd != null && customStart.plusMonths(1).isBefore(customEnd)) {
+            throw new com.poultry.backend.exception.ValidationException("Report date range cannot exceed 1 month.");
+        }
         DateRange range = parseDateFilter(dateFilter, customStart, customEnd);
         LocalDate start = range.getStart();
         LocalDate end = range.getEnd();
@@ -556,8 +584,31 @@ public class ReportServiceImpl implements ReportService {
                         Collectors.summingDouble(SalesOrder::getTotalAmount)
                 ));
 
+        long totalCustomers = ordersList.stream()
+                .filter(o -> o.getStatus() == SalesOrderStatus.COMPLETED && o.getCustomer() != null)
+                .map(o -> o.getCustomer().getId())
+                .distinct()
+                .count();
+
+        long completedOrdersCount = ordersList.stream()
+                .filter(o -> o.getStatus() == SalesOrderStatus.COMPLETED)
+                .count();
+
+        Map<String, Double> productBreakdown = new LinkedHashMap<>();
+        if (chickenSales > 0) productBreakdown.put("Chicken Sales", chickenSales);
+        if (eggSales > 0) productBreakdown.put("Egg Sales", eggSales);
+
+        Map<String, Long> payCounts = new LinkedHashMap<>();
+        payCounts.put("COMPLETED", completedOrdersCount);
+
         return SalesAnalyticsResponse.builder()
                 .totalRevenue(totalRevenue)
+                .chickenRevenue(chickenSales)
+                .eggRevenue(eggSales)
+                .chickRevenue(0.0)
+                .totalCustomers(totalCustomers)
+                .productRevenueBreakdown(productBreakdown)
+                .paymentStatusCounts(payCounts)
                 .todaySales(todaySales)
                 .pendingPayments(pendingPayments)
                 .salesByChicken(chickenSales)
@@ -568,14 +619,20 @@ public class ReportServiceImpl implements ReportService {
     }
 
     @Override
-    @Cacheable(value = "reports", key = "'finance_' + #dateFilter")
     public FinanceReportResponse getFinanceReport(String dateFilter, LocalDate customStart, LocalDate customEnd) {
-        log.info("AUDIT: Finance Report Viewed");
+        return getFinanceReport(dateFilter, customStart, customEnd, null);
+    }
+
+    @Override
+    @Cacheable(value = "reports", key = "'finance_' + (#farmId != null ? #farmId : 'all') + '_' + #dateFilter")
+    public FinanceReportResponse getFinanceReport(String dateFilter, LocalDate customStart, LocalDate customEnd, Long farmId) {
+        log.info("AUDIT: Finance Report Viewed for farmId: {}", farmId);
         DateRange range = parseDateFilter(dateFilter, customStart, customEnd);
         LocalDate start = range.getStart();
         LocalDate end = range.getEnd();
 
         List<LedgerTransaction> txs = transactionRepository.findAll().stream()
+                .filter(t -> (farmId == null || (t.getFarmId() != null && t.getFarmId().equals(farmId))))
                 .filter(t -> t.getTransactionDate() != null && !t.getTransactionDate().isBefore(start) && !t.getTransactionDate().isAfter(end))
                 .toList();
 
@@ -583,9 +640,9 @@ public class ReportServiceImpl implements ReportService {
         double expense = txs.stream().filter(t -> t.getTransactionType() == TransactionType.EXPENSE).mapToDouble(LedgerTransaction::getAmount).sum();
         double netVal = income - expense;
 
-        Map<String, Double> accountBalances = financeService.getAccountBalances();
-        Map<String, Double> expenseByCategory = financeService.getExpenseByCategory();
-        Map<String, Double> incomeByCategory = financeService.getIncomeByCategory();
+        Map<String, Double> accountBalances = financeService.getAccountBalances(farmId);
+        Map<String, Double> expenseByCategory = financeService.getExpenseByCategory(farmId);
+        Map<String, Double> incomeByCategory = financeService.getIncomeByCategory(farmId);
 
         Map<String, Double> monthlyIncome = txs.stream()
                 .filter(t -> t.getTransactionType() == TransactionType.INCOME)
@@ -601,10 +658,44 @@ public class ReportServiceImpl implements ReportService {
                         Collectors.summingDouble(LedgerTransaction::getAmount)
                 ));
 
+        LocalDate today = LocalDate.now();
+        int curYear = today.getYear();
+        int curMonth = today.getMonthValue();
+
+        double todayInc = txs.stream()
+                .filter(t -> t.getTransactionType() == TransactionType.INCOME && today.equals(t.getTransactionDate()))
+                .mapToDouble(LedgerTransaction::getAmount).sum();
+        double todayExp = txs.stream()
+                .filter(t -> t.getTransactionType() == TransactionType.EXPENSE && today.equals(t.getTransactionDate()))
+                .mapToDouble(LedgerTransaction::getAmount).sum();
+
+        double monthInc = txs.stream()
+                .filter(t -> t.getTransactionType() == TransactionType.INCOME && t.getTransactionDate() != null 
+                        && t.getTransactionDate().getYear() == curYear && t.getTransactionDate().getMonthValue() == curMonth)
+                .mapToDouble(LedgerTransaction::getAmount).sum();
+        double monthExp = txs.stream()
+                .filter(t -> t.getTransactionType() == TransactionType.EXPENSE && t.getTransactionDate() != null 
+                        && t.getTransactionDate().getYear() == curYear && t.getTransactionDate().getMonthValue() == curMonth)
+                .mapToDouble(LedgerTransaction::getAmount).sum();
+
+        double cashBal = accountBalances.values().stream().mapToDouble(Double::doubleValue).sum();
+
+        double receivables = salesOrderRepository.sumPendingPayments(farmId);
+        double payables = feedPurchaseRepository.findAll().stream()
+                .filter(p -> p.getPaymentStatus() != com.poultry.backend.entity.PaymentStatus.PAID)
+                .mapToDouble(com.poultry.backend.entity.FeedPurchase::getTotalAmount).sum();
+
         return FinanceReportResponse.builder()
                 .totalIncome(income)
                 .totalExpense(expense)
                 .netProfit(netVal)
+                .todayIncome(todayInc)
+                .todayExpense(todayExp)
+                .monthlyIncome(monthInc)
+                .monthlyExpense(monthExp)
+                .cashBalance(cashBal)
+                .outstandingReceivables(receivables)
+                .outstandingPayables(payables)
                 .accountBalances(accountBalances)
                 .expenseByCategory(expenseByCategory)
                 .incomeByCategory(incomeByCategory)

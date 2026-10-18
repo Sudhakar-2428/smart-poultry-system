@@ -74,6 +74,43 @@ public class IncubatorController {
         return ResponseEntity.ok(ApiResponse.success(response, "Incubator status successfully updated"));
     }
 
+    @PostMapping({"/{id}/hen-left", "/{id}/hen-left-nest"})
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'WORKER', 'SUPER_ADMIN', 'ADMIN', 'MANAGER')")
+    @Operation(summary = "Mark hen left nest", description = "Record that the hen left the nest without terminating the active hatch lifecycle.")
+    public ResponseEntity<ApiResponse<IncubatorResponse>> markHenLeft(
+            @PathVariable Long id,
+            @RequestBody(required = false) com.poultry.backend.dto.NaturalHatchingDTOs.MarkHenLeftRequest request,
+            java.security.Principal principal) {
+        String username = principal != null ? principal.getName() : "System";
+        log.info("REST request by {} to mark hen left for incubator ID: {}", username, id);
+        IncubatorResponse response = hatchingService.markHenLeft(id, request, username);
+        return ResponseEntity.ok(ApiResponse.success(response, "Hen left nest event recorded successfully"));
+    }
+
+    @PostMapping("/{id}/complete")
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'WORKER', 'SUPER_ADMIN', 'ADMIN', 'MANAGER')")
+    @Operation(summary = "Complete hatching batch", description = "Mark natural hatching batch as completed.")
+    public ResponseEntity<ApiResponse<IncubatorResponse>> completeHatching(
+            @PathVariable Long id,
+            @RequestBody(required = false) com.poultry.backend.dto.NaturalHatchingDTOs.CompleteHatchingRequest request,
+            java.security.Principal principal) {
+        String username = principal != null ? principal.getName() : "System";
+        log.info("REST request by {} to complete incubator ID: {}", username, id);
+        IncubatorResponse response = hatchingService.completeHatching(id, request, username);
+        return ResponseEntity.ok(ApiResponse.success(response, "Hatching batch completed successfully"));
+    }
+
+    @PostMapping("/{id}/record-chicks")
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'WORKER', 'SUPER_ADMIN', 'ADMIN', 'MANAGER')")
+    @Operation(summary = "Record chicks born", description = "Record N chicks born for an active hatch batch using Module 1 Registration ID generator.")
+    public ResponseEntity<ApiResponse<com.poultry.backend.dto.ChickRegistrationDTOs.ChickRegistrationSummaryResponse>> recordChicksBorn(
+            @PathVariable Long id,
+            @Valid @RequestBody com.poultry.backend.dto.NaturalHatchingDTOs.RecordChicksBornRequest request) {
+        log.info("REST request to record {} chicks born for incubator ID: {}", request != null ? request.getCount() : 0, id);
+        com.poultry.backend.dto.ChickRegistrationDTOs.ChickRegistrationSummaryResponse summary = hatchingService.recordChicksBorn(id, request);
+        return ResponseEntity.ok(ApiResponse.success(summary, "Chicks recorded successfully"));
+    }
+
     @GetMapping("/stats")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get Hatching Dashboard stats", description = "Retrieve KPI metrics for Hatching dashboard.")

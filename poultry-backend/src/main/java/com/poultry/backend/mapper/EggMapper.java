@@ -106,6 +106,8 @@ public class EggMapper {
                 .daysRemaining(daysRemaining)
                 .batchAge(batchAge)
                 .hatchPercentage(hatchPercentage)
+                .saleEligibility(batch.getSaleEligibility())
+                .saleEligibilityReason(batch.getSaleEligibilityReason())
                 .remarks(batch.getRemarks())
                 .createdAt(batch.getCreatedAt())
                 .updatedAt(batch.getUpdatedAt())
@@ -139,6 +141,9 @@ public class EggMapper {
         return EggBatchSummaryResponse.builder()
                 .id(batch.getId())
                 .batchCode(batch.getBatchCode())
+                .sourceHenId(batch.getSourceHen() != null ? batch.getSourceHen().getId() : null)
+                .sourceHenCode(batch.getSourceHen() != null ? batch.getSourceHen().getChickenCode() : null)
+                .sourceHenName(batch.getSourceHen() != null ? batch.getSourceHen().getName() : null)
                 .batchDate(batchDate)
                 .totalEggs(batch.getTotalEggs())
                 .goodEggs(batch.getGoodEggs())
@@ -148,6 +153,8 @@ public class EggMapper {
                 .expectedHatchDate(expected)
                 .daysRemaining(daysRemaining)
                 .batchAge(batchAge)
+                .saleEligibility(batch.getSaleEligibility())
+                .saleEligibilityReason(batch.getSaleEligibilityReason())
                 .build();
     }
 

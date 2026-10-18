@@ -30,6 +30,9 @@ public class ChickRegistrationServiceImpl implements ChickRegistrationService {
     private final ChickenRepository chickenRepository;
     private final ChickenTimelineRepository chickenTimelineRepository;
     private final BreedingPairRepository breedingPairRepository;
+    private final com.poultry.backend.service.PoultryLifecycleService poultryLifecycleService;
+    private final com.poultry.backend.service.FarmLifecycleRulesService farmLifecycleRulesService;
+    private final com.poultry.backend.security.FarmSecurityContext farmSecurityContext;
 
     private final Object registrationLock = new Object();
 
@@ -185,7 +188,12 @@ public class ChickRegistrationServiceImpl implements ChickRegistrationService {
 
         String remarks = request.getRemarks() != null ? request.getRemarks() : "Registered chick";
 
-        return processChickRegistrationInternal(mother, father, pair, eggBatch, batch, null, request.getCount(), birthDate, remarks);
+        HatchResult hatchResult = null;
+        if (batch != null) {
+            hatchResult = hatchResultRepository.findByIncubatorBatchId(batch.getId()).orElse(null);
+        }
+
+        return processChickRegistrationInternal(mother, father, pair, eggBatch, batch, hatchResult, request.getCount(), birthDate, remarks);
     }
 
     private ChickRegistrationDTOs.ChickRegistrationSummaryResponse processChickRegistrationInternal(
@@ -227,6 +235,8 @@ public class ChickRegistrationServiceImpl implements ChickRegistrationService {
                         .dateOfBirth(birthDate)
                         .healthStatus(HealthStatus.HEALTHY)
                         .status(ChickenStatus.ACTIVE)
+                        .saleEligibility(mother != null ? mother.getSaleEligibility() : (eggBatch != null ? eggBatch.getSaleEligibility() : SaleEligibility.AVAILABLE_FOR_SALE))
+                        .saleEligibilityReason(mother != null ? mother.getSaleEligibilityReason() : (eggBatch != null ? eggBatch.getSaleEligibilityReason() : null))
                         .remarks(remarks)
                         .build();
 
@@ -402,7 +412,8 @@ public class ChickRegistrationServiceImpl implements ChickRegistrationService {
 
         List<ChickRegistrationDTOs.RegisteredChickDTO> chickDTOs = chicksWithMother.stream().map(c -> {
             long ageInDays = c.getDateOfBirth() != null ? java.time.temporal.ChronoUnit.DAYS.between(c.getDateOfBirth(), todayInIst) : 0;
-            boolean eligible = ageInDays >= 35;
+            int sepDays = farmLifecycleRulesService.getChickSeparationDays(mother.getFarmId());
+            boolean eligible = ageInDays >= sepDays;
             String statusLabel = eligible ? "READY_FOR_SEPARATION" : "WITH_MOTHER";
 
             return ChickRegistrationDTOs.RegisteredChickDTO.builder()
@@ -469,14 +480,33 @@ public class ChickRegistrationServiceImpl implements ChickRegistrationService {
             }
 
             // Duplicate separation protection
-            if ("SEPARATED".equalsIgnoreCase(chick.getChickStatus())) {
+            if ("SEPARATED".equalsIgnoreCase(chick.getChickStatus()) || chick.getSeparationDate() != null) {
                 throw new ValidationException("Chick " + chick.getChickenCode() + " has already been separated from its mother");
             }
 
-            // Calculate age and enforce Day 35 threshold
-            long ageInDays = chick.getDateOfBirth() != null ? java.time.temporal.ChronoUnit.DAYS.between(chick.getDateOfBirth(), todayInIst) : 0;
-            if (ageInDays < 35) {
-                throw new ValidationException("These chicks have been with the mother for only " + ageInDays + " days. Separation becomes available from Day 35.");
+            if (chick.getStatus() == ChickenStatus.DEAD || chick.getStatus() == ChickenStatus.SOLD) {
+                throw new ValidationException("Cannot separate chick " + chick.getChickenCode() + " because it is " + chick.getStatus());
+            }
+
+            if (chick.getDateOfBirth() == null) {
+                throw new ValidationException("Chick " + chick.getChickenCode() + " has no birth date recorded");
+            }
+
+            // Calculate age and enforce farm-specific separation threshold (strictly server-side, no bypass)
+            int sepDays = farmLifecycleRulesService.getChickSeparationDays(mother.getFarmId());
+            long ageInDays = java.time.temporal.ChronoUnit.DAYS.between(chick.getDateOfBirth(), todayInIst);
+            if (ageInDays < sepDays) {
+                throw new ValidationException("These chicks have been with the mother for only " + ageInDays + " days. Separation becomes available from Day " + sepDays + ".");
+            }
+
+            if (request.getSeparationDate() != null) {
+                if (request.getSeparationDate().isAfter(todayInIst)) {
+                    throw new ValidationException("Separation date cannot be in the future");
+                }
+                long sepAge = java.time.temporal.ChronoUnit.DAYS.between(chick.getDateOfBirth(), request.getSeparationDate());
+                if (sepAge < sepDays) {
+                    throw new ValidationException("Separation date cannot be before Day " + sepDays);
+                }
             }
 
             // Update chick status to SEPARATED
@@ -523,7 +553,8 @@ public class ChickRegistrationServiceImpl implements ChickRegistrationService {
         long remainingCount = chickenRepository.findAll().stream()
                 .filter(c -> c.getMotherId() != null && c.getMotherId().equals(mother.getId()))
                 .filter(c -> c.getCategory() == ChickenCategory.CHICK)
-                .filter(c -> "WITH_MOTHER".equalsIgnoreCase(c.getChickStatus()) || c.getChickStatus() == null)
+                .filter(c -> c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD)
+                .filter(c -> !"SEPARATED".equalsIgnoreCase(c.getChickStatus()) && c.getSeparationDate() == null)
                 .count();
 
         // Timeline Event for Mother Hen
@@ -535,6 +566,30 @@ public class ChickRegistrationServiceImpl implements ChickRegistrationService {
                 .createdBy(currentUser != null ? currentUser : "System")
                 .build();
         chickenTimelineRepository.save(motherEvent);
+
+        if (remainingCount == 0) {
+            mother.setLifecycleStage(HenLifecycleStage.AVAILABLE_FOR_PAIRING);
+            mother.setStatus(ChickenStatus.ACTIVE);
+            chickenRepository.save(mother);
+
+            ChickenTimelineEvent readyEvent = ChickenTimelineEvent.builder()
+                    .chicken(mother)
+                    .title("Hen Ready for Pairing")
+                    .description("All chicks from active brood have been separated. Hen " + mother.getChickenCode() + " is now ready and available for pairing again.")
+                    .eventType("HEN_READY_FOR_PAIRING")
+                    .createdBy(currentUser != null ? currentUser : "System")
+                    .build();
+            chickenTimelineRepository.save(readyEvent);
+
+            poultryLifecycleService.syncHenLifecycleStage(mother.getId());
+            log.info("Mother hen {} has 0 remaining chicks. Transitioned to AVAILABLE_FOR_PAIRING.", mother.getChickenCode());
+        } else {
+            // Partial separation: Mother remains in CHICK_GROWTH
+            mother.setLifecycleStage(HenLifecycleStage.CHICK_GROWTH);
+            chickenRepository.save(mother);
+            poultryLifecycleService.syncHenLifecycleStage(mother.getId());
+            log.info("Mother hen {} has {} remaining chicks. Remains in CHICK_GROWTH.", mother.getChickenCode(), remainingCount);
+        }
 
         return ChickRegistrationDTOs.SeparateChicksResponse.builder()
                 .motherId(mother.getId())
@@ -557,7 +612,9 @@ public class ChickRegistrationServiceImpl implements ChickRegistrationService {
 
         List<ChickRegistrationDTOs.RegisteredChickDTO> dtos = allChicksWithHen.stream().map(c -> {
             long ageInDays = c.getDateOfBirth() != null ? java.time.temporal.ChronoUnit.DAYS.between(c.getDateOfBirth(), todayInIst) : 0;
-            boolean eligible = ageInDays >= 35;
+            Long cFarmId = c.getFarmId() != null ? c.getFarmId() : farmSecurityContext.resolveAuthorizedFarmId(null);
+            int sepDays = farmLifecycleRulesService.getChickSeparationDays(cFarmId);
+            boolean eligible = ageInDays >= sepDays;
 
             return ChickRegistrationDTOs.RegisteredChickDTO.builder()
                     .id(c.getId())

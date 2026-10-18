@@ -23,6 +23,8 @@ public class WorkerInviteResponse {
     private String email;
     private String phoneNumber;
     private String temporaryPassword;
+    private String invitationToken;
+    private String invitationLink;
     private FarmRole role;
     private MembershipStatus status;
     private LocalDateTime createdAt;

@@ -19,6 +19,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -41,6 +42,8 @@ public class EggNotificationServiceImpl implements EggNotificationService {
     private final SmsService smsService;
     private final EggRecordRepository eggRecordRepository;
     private final BreedingPairRepository breedingPairRepository;
+    private final IncubatorBatchRepository incubatorBatchRepository;
+    private final com.poultry.backend.service.FarmLifecycleRulesService farmLifecycleRulesService;
 
     @Override
     @Transactional
@@ -70,17 +73,25 @@ public class EggNotificationServiceImpl implements EggNotificationService {
                     || pair.getStatus() == PairStatus.ARCHIVED || pair.getStatus() == PairStatus.INACTIVE) {
                 continue;
             }
+            Chicken female = pair.getFemaleChicken();
+            if (female == null || female.getStatus() != ChickenStatus.ACTIVE || female.getGender() != Gender.FEMALE
+                    || female.getCategory() == ChickenCategory.CHICK || female.getCategory() == ChickenCategory.ROOSTER) {
+                continue;
+            }
+
             if (pair.getStatus() == PairStatus.ACTIVE) {
-                boolean isAfterWaiting = pair.getStartDate() != null && !pair.getStartDate().plusDays(3).isAfter(today);
+                int waitingDays = female.getFarmId() != null
+                        ? farmLifecycleRulesService.getPairingToEggLayingDays(female.getFarmId())
+                        : 3;
+                LocalDate expectedDate = pair.getExpectedEggLayingDate() != null
+                        ? pair.getExpectedEggLayingDate()
+                        : (pair.getStartDate() != null ? pair.getStartDate().plusDays(waitingDays) : today);
+                boolean isAfterWaiting = !expectedDate.isAfter(today);
                 if (!isAfterWaiting && pair.getEggLayingStartedAt() == null) {
                     continue;
                 }
             }
-            Chicken female = pair.getFemaleChicken();
-            if (female != null && female.getStatus() == ChickenStatus.ACTIVE && female.getGender() == Gender.FEMALE
-                    && female.getCategory() != ChickenCategory.CHICK && female.getCategory() != ChickenCategory.ROOSTER) {
-                eligibleMap.put(female.getId(), female);
-            }
+            eligibleMap.put(female.getId(), female);
         }
 
         if (eligibleMap.isEmpty() && activeCollections.isEmpty() && activePairs.isEmpty()) {
@@ -94,6 +105,19 @@ public class EggNotificationServiceImpl implements EggNotificationService {
                 eligibleMap.put(h.getId(), h);
             }
         }
+
+        List<IncubatorBatch> activeIncubators = incubatorBatchRepository.findAll().stream()
+                .filter(b -> b.getStatus() == IncubatorStatus.ACTIVE)
+                .toList();
+
+        eligibleMap.values().removeIf(hen ->
+                hen.getStatus() == ChickenStatus.BROODER ||
+                activeIncubators.stream().anyMatch(b ->
+                        (b.getBroodyHen() != null && b.getBroodyHen().getId().equals(hen.getId())) ||
+                        (b.getSourceHen() != null && b.getSourceHen().getId().equals(hen.getId())) ||
+                        (b.getEggBatch() != null && b.getEggBatch().getSourceHen() != null && b.getEggBatch().getSourceHen().getId().equals(hen.getId()))
+                )
+        );
 
         List<Chicken> hens = new ArrayList<>(eligibleMap.values());
 

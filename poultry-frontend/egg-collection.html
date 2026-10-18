@@ -14,6 +14,8 @@
   
   <!-- Core Stylesheet -->
   <link rel="stylesheet" href="style.css">
+  <script src="theme-manager.js"></script>
+  <script src="i18n.js"></script>
 
   <style>
     .kpi-cards-grid {
@@ -241,33 +243,13 @@
       </div>
     </div>
 
-    <!-- Hub Central Search -->
-    <div class="top-nav-center">
-      <div class="global-search-container">
-        <input type="text" id="dashboard-search-input" placeholder="Search Chicken ID, member, egg record...">
-        <i class="fa-solid fa-magnifying-glass"></i>
-      </div>
-    </div>
-
-    <!-- User Profile Header preview -->
     <div class="top-nav-right">
-      <button class="nav-action-btn" aria-label="Messages" onclick="alert('Inbox details are up to date.');">
-        <i class="fa-solid fa-envelope"></i>
+      <button class="nav-action-btn" aria-label="Notifications" onclick="window.location.href='notifications.html';">
+        <i class="fa-regular fa-bell"></i>
         <span class="btn-badge"></span>
       </button>
-      <button class="nav-action-btn" aria-label="Notifications" onclick="alert('All warning thresholds are healthy.');">
-        <i class="fa-solid fa-bell"></i>
-        <span class="btn-badge"></span>
-      </button>
-      <button class="nav-action-btn" id="theme-toggle-btn" aria-label="Toggle Theme"
-        onclick="document.body.classList.toggle('dark-mode'); alert('Premium Dark Mode interface toggled.');">
-        <i class="fa-solid fa-moon"></i>
-      </button>
-      <button class="nav-action-btn" aria-label="Language" onclick="alert('Default dialect: English (US)');">
-        <i class="fa-solid fa-globe"></i>
-      </button>
-
-      <div class="profile-avatar-wrapper" onclick="alert('Profile Configuration settings panel');">
+      
+      <div class="profile-avatar-wrapper">
         <span class="fm-meta-details-text" style="text-align: right; margin-right: 2px;">
           <strong style="font-size: 0.88rem; display: block; color: var(--neutral-dark);">Sudhakar</strong>
           <span style="font-size: 0.72rem; color: var(--neutral-gray);">Owner</span>
@@ -450,8 +432,10 @@
           <select id="filter-breed" class="native-select filter-control" style="width:160px; height:42px;">
             <option value="ALL">All Breeds</option>
             <option value="COUNTRY_CHICKEN">Country Chicken</option>
-            <option value="SIRUVEDAI">Siruvedai</option>
             <option value="PERUVIDAI">Peruvidai</option>
+            <option value="SIRUVIDAI">Siruvidai</option>
+            <option value="SIRUVEDAI">Siruvedai</option>
+            <option value="CROSS">Cross</option>
             <option value="KATTUSEVAI">Kattusevai</option>
             <option value="ASEEL">Aseel</option>
             <option value="LEGHORN">Leghorn</option>
@@ -1108,35 +1092,39 @@
       try {
         const res = await Api.get('egg-collections?size=100').catch(() => null);
         if (res?.success && res?.data?.content && res.data.content.length > 0) {
-          layingHensData = res.data.content;
+          layingHensData = res.data.content.filter(h => 
+            h.status === "ACTIVE" && h.femaleChickenStatus !== "BROODER" && h.lifecycleState !== "HATCHING_ACTIVE"
+          );
           populateLayingHensTable(layingHensData);
           populateSelectLayingHensDropdown(layingHensData);
         } else {
           const eligRes = await Api.get('egg-collections/eligible-hens').catch(() => null);
           if (eligRes?.success && Array.isArray(eligRes.data) && eligRes.data.length > 0) {
-            layingHensData = eligRes.data.map(h => ({
-              id: h.collectionId || h.henId,
-              femaleChickenId: h.henId,
-              femaleChickenCode: h.henCode,
-              femaleChickenName: h.henName,
-              femaleChickenBreed: h.breed,
-              femaleChickenPhotoUrl: h.photoUrl,
-              maleChickenId: h.roosterId,
-              maleChickenCode: h.roosterCode,
-              maleChickenName: h.roosterName,
-              maleChickenBreed: h.roosterBreed,
-              maleChickenPhotoUrl: h.roosterPhotoUrl,
-              breedingPairId: h.pairingId,
-              pairCode: h.pairCode,
-              pairingDate: h.pairingDate,
-              daysSincePairing: h.daysSincePairing,
-              eggLayingStartedDate: h.eggLayingStartedDate,
-              currentBatchNumber: h.currentBatchNumber || 1,
-              batchCode: h.batchCode,
-              todayEggCount: h.todayEggCount || 0,
-              totalEggCount: h.totalEggCount || 0,
-              status: "ACTIVE"
-            }));
+            layingHensData = eligRes.data
+              .filter(h => h.status !== "BROODER" && h.lifecycleState !== "HATCHING_STARTED" && h.lifecycleState !== "HATCHING_ACTIVE")
+              .map(h => ({
+                id: h.collectionId || h.henId,
+                femaleChickenId: h.henId,
+                femaleChickenCode: h.henCode,
+                femaleChickenName: h.henName,
+                femaleChickenBreed: h.breed,
+                femaleChickenPhotoUrl: h.photoUrl,
+                maleChickenId: h.roosterId,
+                maleChickenCode: h.roosterCode,
+                maleChickenName: h.roosterName,
+                maleChickenBreed: h.roosterBreed,
+                maleChickenPhotoUrl: h.roosterPhotoUrl,
+                breedingPairId: h.pairingId,
+                pairCode: h.pairCode,
+                pairingDate: h.pairingDate,
+                daysSincePairing: h.daysSincePairing,
+                eggLayingStartedDate: h.eggLayingStartedDate,
+                currentBatchNumber: h.currentBatchNumber || 1,
+                batchCode: h.batchCode,
+                todayEggCount: h.todayEggCount || 0,
+                totalEggCount: h.totalEggCount || 0,
+                status: "ACTIVE"
+              }));
             populateLayingHensTable(layingHensData);
             populateSelectLayingHensDropdown(layingHensData);
           } else {
@@ -1712,9 +1700,7 @@
     const tabBtnWorkerView = document.getElementById("tab-btn-worker-view");
     const tabBtnHistory = document.getElementById("tab-btn-history");
     const tabBtnReports = document.getElementById("tab-btn-reports");
-    const tabBtnHens = document.getElementById("tab-btn-hens");
-    const tabBtnEggs = document.getElementById("tab-btn-eggs");
-    const tabBtnBatches = document.getElementById("tab-btn-batches");
+    // tabBtnHens, tabBtnEggs, tabBtnBatches already declared above
 
     const wsQueue = document.getElementById("workspace-queue");
     const wsEscalation = document.getElementById("workspace-escalation");
@@ -2083,5 +2069,6 @@
     loadEggItems();
     loadEggBatches();
   </script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

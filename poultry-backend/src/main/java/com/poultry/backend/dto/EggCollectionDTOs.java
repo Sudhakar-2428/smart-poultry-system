@@ -148,6 +148,9 @@ public class EggCollectionDTOs {
     @AllArgsConstructor
     public static class BatchSummaryResponse {
         private String batchCode;
+        private Long sourceHenId;
+        private String sourceHenCode;
+        private String sourceHenName;
         private Integer batchNumber;
         private LocalDate startDate;
         private LocalDate endDate;
@@ -161,6 +164,7 @@ public class EggCollectionDTOs {
         private Integer selectedForSale;
         private Integer selectedForHomeUse;
         private String batchStatus;
+        private EggPurpose purpose;
     }
 
     @Data
@@ -259,6 +263,16 @@ public class EggCollectionDTOs {
         private Long collectionId;
         private Long queueItemId;
         private String assignedWorkerEmail;
+
+        private String lifecycleState; // ACTIVE_EGG_COLLECTION, HATCHING_STARTED, REMOVED_FROM_ACTIVE_EGG_COLLECTION
+        private Boolean naturalHatchingRecommended;
+        private Boolean naturalHatchingEligible;
+        private Integer undamagedEggCount;
+        private Integer damagedEggCount;
+        private LocalDate hatchingStartedDate;
+        private Integer hatchingEggsKept;
+        private String hatchingBatchCode;
+        private Long daysSinceHatchingStart;
     }
 
     @Data

@@ -36,6 +36,7 @@ public class ChickenMapper {
 
         return ChickenResponse.builder()
                 .id(chicken.getId())
+                .farmId(chicken.getFarmId())
                 .chickenCode(chicken.getChickenCode())
                 .name(chicken.getName())
                 .breed(chicken.getBreed())
@@ -75,8 +76,11 @@ public class ChickenMapper {
                 .hatchResultId(chicken.getHatchResultId())
                 .saleDate(chicken.getSaleDate())
                 .deathDate(chicken.getDeathDate())
+                .saleEligibility(chicken.getSaleEligibility())
+                .saleEligibilityReason(chicken.getSaleEligibilityReason())
                 .photoUrl(chicken.getPhotoUrl())
                 .remarks(chicken.getRemarks())
+                .lifecycleStage(chicken.getLifecycleStage())
                 .createdAt(chicken.getCreatedAt())
                 .updatedAt(chicken.getUpdatedAt())
                 .build();
@@ -108,6 +112,7 @@ public class ChickenMapper {
 
         return ChickenSummaryResponse.builder()
                 .id(chicken.getId())
+                .farmId(chicken.getFarmId())
                 .chickenCode(chicken.getChickenCode())
                 .name(chicken.getName())
                 .breed(chicken.getBreed())
@@ -122,10 +127,13 @@ public class ChickenMapper {
                 .origin(chicken.getOrigin() != null ? chicken.getOrigin() : ChickenOrigin.FARM_BORN)
                 .saleDate(chicken.getSaleDate())
                 .deathDate(chicken.getDeathDate())
+                .saleEligibility(chicken.getSaleEligibility())
+                .saleEligibilityReason(chicken.getSaleEligibilityReason())
                 .photoUrl(chicken.getPhotoUrl())
                 .legBandNumber(chicken.getLegBandNumber())
                 .wingTagNumber(chicken.getWingTagNumber())
                 .remarks(chicken.getRemarks())
+                .lifecycleStage(chicken.getLifecycleStage())
                 .build();
     }
 
@@ -171,6 +179,8 @@ public class ChickenMapper {
                 .pairId(request.getPairId())
                 .photoUrl(request.getPhotoUrl())
                 .remarks(request.getRemarks())
+                .saleEligibility(request.getSaleEligibility() != null ? request.getSaleEligibility() : com.poultry.backend.entity.SaleEligibility.AVAILABLE_FOR_SALE)
+                .saleEligibilityReason(request.getSaleEligibilityReason())
                 .build();
     }
 
@@ -220,5 +230,7 @@ public class ChickenMapper {
         chicken.setPairId(request.getPairId());
         if (request.getPhotoUrl() != null) chicken.setPhotoUrl(request.getPhotoUrl());
         chicken.setRemarks(request.getRemarks());
+        if (request.getSaleEligibility() != null) chicken.setSaleEligibility(request.getSaleEligibility());
+        if (request.getSaleEligibilityReason() != null) chicken.setSaleEligibilityReason(request.getSaleEligibilityReason());
     }
 }

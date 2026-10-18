@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Complete your SmartPoultry worker registration using your authorized farm administrator invitation.">
+  <title>Worker Registration | Smart Poultry Management System</title>
+  
+  <!-- Typography & Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Core Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+  <script src="theme-manager.js"></script>
+  <script src="i18n.js"></script>
+</head>
+<body>
+
+  <!-- Background Environment Effects -->
+  <div class="env-background">
+    <div class="sky-gradient"></div>
+    <div class="sun-rays"></div>
+    <div class="clouds-container">
+      <div class="cloud cloud-1"></div>
+      <div class="cloud cloud-2"></div>
+      <div class="cloud cloud-3"></div>
+    </div>
+    <div class="birds-container"></div>
+    <div class="leaves-container" id="leaves-container"></div>
+    <div class="fields-overlay"></div>
+  </div>
+
+  <!-- Header Navigation -->
+  <header class="main-header">
+    <div class="header-container">
+      <a href="index.html" class="logo">
+        <div class="logo-icon">
+          <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M50 15C50 15 53 23 57 23C61 23 65 18 65 18C65 18 64 26 69 29C74 32 79 31 79 31C79 31 73 37 73 43C73 49 76 56 70 63C64 70 52 72 45 72C35 72 25 65 22 55C19 45 22 35 29 27C36 19 45 15 50 15Z" fill="url(#poultryGradientWorker)"/>
+            <path d="M52 10C52 10 50 5 47 7C44 9 45 14 45 14L41 12C39 13.5 40 18 40 18L35 17C34 19 36 22 38 23L50 20V10Z" fill="#E65100"/>
+            <path d="M68 33L74 35L69 39L68 33Z" fill="#FF8F00"/>
+            <path d="M48 65C48 65 52 75 51 83M43 65C43 65 41 77 36 83" stroke="#8D6E63" stroke-width="4" stroke-linecap="round"/>
+            <path d="M51 83L55 86M51 83L49 87M36 83L40 86M36 83L32 86" stroke="#8D6E63" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="42" cy="35" r="3.5" fill="#1B5E20"/>
+            <circle cx="43" cy="34" r="1" fill="#FFFFFF"/>
+            <defs>
+              <linearGradient id="poultryGradientWorker" x1="20" y1="20" x2="80" y2="80" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FBC02D"/>
+                <stop offset="60%" stop-color="#FFB300"/>
+                <stop offset="100%" stop-color="#E65100"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <span class="logo-text">Smart<span class="highlight">Poultry</span></span>
+      </a>
+
+      <!-- CTA Buttons -->
+      <div class="header-ctas">
+        <a href="login.html" class="btn btn-text color-green">Login</a>
+        <a href="register.html" class="btn btn-primary">Get Started</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="auth-page-container">
+      <div class="auth-split-grid">
+        
+        <!-- Left Side Copy & Welcome -->
+        <div class="auth-welcome-side reveal-on-scroll revealed">
+          <div class="auth-welcome-content">
+            <h1>Register as Worker</h1>
+            <p>Activate your farm worker account using your pre-authorized invitation from your farm owner or manager.</p>
+            
+            <div class="floating-farm-icons">
+              <div class="float-icon fi-1" title="Worker"><i class="fa-solid fa-id-badge"></i></div>
+              <div class="float-icon fi-2" title="Shield"><i class="fa-solid fa-shield-halved"></i></div>
+              <div class="float-icon fi-3" title="Egg"><i class="fa-solid fa-egg"></i></div>
+              <div class="float-icon fi-4" title="Check"><i class="fa-solid fa-circle-check"></i></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Side Card -->
+        <div class="auth-form-side reveal-on-scroll revealed">
+          <div class="glass-auth-card" style="max-width: 500px; padding: 36px;">
+            
+            <!-- Branding Header -->
+            <div class="auth-card-header">
+              <div class="logo-icon">
+                <i class="fa-solid fa-id-card-clip" style="font-size: 2.2rem; color: #16A34A;"></i>
+              </div>
+              <h2>Worker<span>Registration</span></h2>
+            </div>
+
+            <!-- Dynamic Alert Message Banner -->
+            <div id="worker-auth-alert" style="display: none;"></div>
+
+            <!-- Pre-matched Details Card (Shown after step 1 verification) -->
+            <div id="worker-details-summary" class="worker-match-card" style="display: none;">
+              <div class="worker-match-badge">
+                <i class="fa-solid fa-circle-check"></i> <span id="summary-phone-match">Phone number matched</span>
+              </div>
+              <div class="worker-info-grid">
+                <div class="worker-info-item">
+                  <label>Worker Name</label>
+                  <div class="val" id="summary-worker-name">-</div>
+                </div>
+                <div class="worker-info-item">
+                  <label>Assigned Farm</label>
+                  <div class="val" id="summary-farm-name">-</div>
+                </div>
+                <div class="worker-info-item" style="grid-column: span 2;">
+                  <label>Assigned Farm Role (Set by Farm Admin)</label>
+                  <div class="val" style="color: #16A34A;" id="summary-assigned-role">-</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- STEP 1: Email + Phone Number Lookup Form -->
+            <div id="worker-step-1" class="worker-step active">
+              <form id="worker-lookup-form" autocomplete="off">
+                <div class="form-group">
+                  <label for="worker-lookup-email">Email Address <span class="required-star">*</span></label>
+                  <input type="email" id="worker-lookup-email" placeholder="worker@farm.com" required autocomplete="email">
+                </div>
+
+                <div class="form-group">
+                  <label for="worker-lookup-phone">Phone Number <span class="required-star">*</span></label>
+                  <input type="tel" id="worker-lookup-phone" placeholder="xxxxxxxxxx" maxlength="10" inputmode="numeric" autocomplete="tel" pattern="[0-9]{10}" title="Enter a valid 10-digit Indian mobile number" required>
+                  <div id="worker-lookup-phone-error" class="phone-inline-error" style="display: none; color: #dc2626; font-size: 0.8rem; margin-top: 4px; font-weight: 500;"></div>
+                  <small class="phone-helper-text" style="color: #6B7280; font-size: 0.78rem; display: block; margin-top: 4px;">Enter a valid 10-digit Indian mobile number.</small>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block" id="btn-verify-worker" style="margin-top: 20px;">
+                  Verify Worker Details <i class="fa-solid fa-arrow-right"></i>
+                </button>
+              </form>
+            </div>
+
+            <!-- STEP 2: Email Verification OTP Code Form -->
+            <div id="worker-step-2" class="worker-step">
+              <form id="worker-otp-form" autocomplete="off">
+                <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; padding: 12px; margin-bottom: 16px; font-size: 0.86rem; color: #1E40AF;">
+                  <i class="fa-solid fa-envelope-circle-check"></i> We dispatched a 6-digit verification code to <strong id="otp-target-email">your email</strong>.
+                </div>
+
+                <div class="form-group">
+                  <label for="worker-otp-code">6-Digit Email Verification Code <span class="required-star">*</span></label>
+                  <input type="text" id="worker-otp-code" placeholder="123456" maxlength="6" pattern="[0-9]{6}" required style="font-size: 1.25rem; letter-spacing: 4px; text-align: center; font-weight: 700;">
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block" id="btn-verify-otp" style="margin-top: 16px;">
+                  Verify Email <i class="fa-solid fa-check"></i>
+                </button>
+
+                <div style="text-align: center; margin-top: 14px;">
+                  <button type="button" id="btn-resend-otp" class="btn btn-text" style="font-size: 0.85rem; color: #16A34A; padding: 4px;">
+                    Resend Verification Code
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <!-- STEP 3: Password Creation Form (REVEALED ONLY AFTER SUCCESSFUL VERIFICATION) -->
+            <div id="worker-step-3" class="worker-step">
+              <div style="display: flex; align-items: center; gap: 8px; color: #15803D; font-weight: 600; font-size: 0.9rem; margin-bottom: 18px;">
+                <i class="fa-solid fa-circle-check"></i> Email verified successfully
+              </div>
+
+              <form id="worker-password-form" autocomplete="off">
+                <div class="form-group">
+                  <label for="worker-pass">Create Password <span class="required-star">*</span></label>
+                  <div class="password-input-wrap">
+                    <input type="password" id="worker-pass" placeholder="••••••••" minlength="6" required autocomplete="new-password">
+                    <button type="button" class="password-toggle-btn" aria-label="Show password" tabindex="0">
+                      <i class="fa-regular fa-eye"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="worker-pass-confirm">Confirm Password <span class="required-star">*</span></label>
+                  <div class="password-input-wrap">
+                    <input type="password" id="worker-pass-confirm" placeholder="••••••••" minlength="6" required autocomplete="new-password">
+                    <button type="button" class="password-toggle-btn" aria-label="Show password" tabindex="0">
+                      <i class="fa-regular fa-eye"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block" id="btn-complete-worker-reg" style="margin-top: 22px;">
+                  Complete Registration <i class="fa-solid fa-user-check"></i>
+                </button>
+              </form>
+            </div>
+
+            <!-- STEP 4: Success Confirmation -->
+            <div id="worker-step-4" class="worker-step" style="text-align: center; padding: 20px 0;">
+              <div style="width: 70px; height: 70px; background: #DCFCE7; color: #16A34A; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 2.2rem; margin-bottom: 20px;">
+                <i class="fa-solid fa-check"></i>
+              </div>
+              <h3 style="font-size: 1.4rem; color: #111827; margin-bottom: 8px;">Registration Completed!</h3>
+              <p style="color: #4B5563; font-size: 0.95rem; line-height: 1.5; margin-bottom: 24px;">
+                Your worker account is activated with your assigned farm role. You can now log in using your email and password.
+              </p>
+              <a href="login.html" class="btn btn-primary btn-block" id="btn-worker-go-login">
+                Go to Login <i class="fa-solid fa-right-to-bracket"></i>
+              </a>
+            </div>
+
+            <!-- Navigation Links -->
+            <div class="auth-footer-link" style="margin-top: 24px;">
+              Already have an account? <a href="login.html">Sign In</a>
+            </div>
+            <div class="auth-footer-link" style="margin-top: 6px;">
+              Registering a new farm? <a href="signup.html">Register New Farm</a>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- Copyright Information Footer -->
+  <footer class="footer-bottom" style="position: relative; z-index: 2; margin-top: 40px;">
+    <div class="section-container bottom-container">
+      <span>© 2026 Smart Poultry Management. All rights reserved.</span>
+      <span>Made with <i class="fa-solid fa-heart color-red"></i> for Modern Agriculture.</span>
+    </div>
+  </footer>
+
+  <!-- Joint Main Script Layout -->
+  <script type="module" src="phone-utils.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

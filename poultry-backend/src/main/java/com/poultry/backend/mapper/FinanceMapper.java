@@ -108,6 +108,7 @@ public class FinanceMapper {
 
         return LedgerTransactionResponse.builder()
                 .id(transaction.getId())
+                .farmId(transaction.getFarmId())
                 .transactionCode(transaction.getTransactionCode())
                 .transactionDate(transaction.getTransactionDate())
                 .transactionType(transaction.getTransactionType())

@@ -38,6 +38,8 @@ public class EggCollectionServiceImpl implements EggCollectionService {
     private final BreedingPairRepository breedingPairRepository;
     private final EggCollectionQueueRepository eggCollectionQueueRepository;
     private final EggCollectionNotificationRepository eggCollectionNotificationRepository;
+    private final com.poultry.backend.service.PoultryLifecycleService poultryLifecycleService;
+    private final com.poultry.backend.service.FarmLifecycleRulesService farmLifecycleRulesService;
 
     @Override
     @Transactional
@@ -95,6 +97,10 @@ public class EggCollectionServiceImpl implements EggCollectionService {
 
         EggCollection savedCollection = eggCollectionRepository.save(collection);
 
+        // Transition female lifecycle stage to EGG_COLLECTION
+        female.setLifecycleStage(HenLifecycleStage.EGG_COLLECTION);
+        chickenRepository.save(female);
+
         // Generate Automatic Unique Egg Batch (EB-HenCode-BatchNum e.g. EB-101-03)
         String henCodeStr = female.getChickenCode() != null ? female.getChickenCode() : String.valueOf(female.getId());
         String batchCode = String.format("EB-%s-%02d", henCodeStr, batchNumber);
@@ -129,7 +135,9 @@ public class EggCollectionServiceImpl implements EggCollectionService {
                     .selectedForHomeUse(0)
                     .status(EggBatchStatus.ACTIVE)
                     .purpose(EggPurpose.HATCHING)
-                    .expectedHatchDate(today.plusDays(21))
+                    .expectedHatchDate(today.plusDays(farmLifecycleRulesService.getEggIncubationDays(female.getFarmId())))
+                    .saleEligibility(female.getSaleEligibility())
+                    .saleEligibilityReason(female.getSaleEligibilityReason())
                     .remarks("Automatic egg batch for cycle " + batchNumber)
                     .build();
             eggBatchRepository.save(eggBatch);
@@ -155,8 +163,21 @@ public class EggCollectionServiceImpl implements EggCollectionService {
     @Transactional(readOnly = true)
     public Page<EggCollectionResponse> getActiveLayingHens(Pageable pageable) {
         Page<EggCollection> page = eggCollectionRepository.findByStatus(EggCollectionStatus.ACTIVE, pageable);
-        List<EggCollectionResponse> responses = page.getContent().stream().map(this::toCollectionResponse).toList();
-        return new PageImpl<>(responses, pageable, page.getTotalElements());
+        List<EggCollectionResponse> responses = page.getContent().stream()
+                .filter(ec -> {
+                    Chicken hen = ec.getFemaleChicken();
+                    if (hen == null || hen.getStatus() == ChickenStatus.BROODER) {
+                        return false;
+                    }
+                    boolean isHatching = incubatorBatchRepository.findAll().stream()
+                            .anyMatch(b -> b.getStatus() == IncubatorStatus.ACTIVE &&
+                                    ((b.getBroodyHen() != null && b.getBroodyHen().getId().equals(hen.getId())) ||
+                                     (b.getSourceHen() != null && b.getSourceHen().getId().equals(hen.getId()))));
+                    return !isHatching;
+                })
+                .map(this::toCollectionResponse)
+                .toList();
+        return new PageImpl<>(responses, pageable, responses.size());
     }
 
     @Override
@@ -284,6 +305,15 @@ public class EggCollectionServiceImpl implements EggCollectionService {
         EggCollection collection = eggCollectionRepository.findById(request.getEggCollectionId())
                 .orElseThrow(() -> new NotFoundException("Egg collection record not found with ID: " + request.getEggCollectionId()));
 
+        Chicken femaleHen = collection.getFemaleChicken();
+        if (collection.getStatus() != EggCollectionStatus.ACTIVE
+                || (femaleHen != null && (femaleHen.getStatus() == ChickenStatus.BROODER
+                || incubatorBatchRepository.findAll().stream().anyMatch(b -> b.getStatus() == IncubatorStatus.ACTIVE &&
+                ((b.getBroodyHen() != null && b.getBroodyHen().getId().equals(femaleHen.getId())) ||
+                 (b.getSourceHen() != null && b.getSourceHen().getId().equals(femaleHen.getId()))))))) {
+            throw new ValidationException("Egg collection is stopped because this hen is currently in Natural Hatching.");
+        }
+
         int totalCollected = request.getNumberOfEggs();
         int broken = request.getBrokenEggs() != null ? request.getBrokenEggs() : 0;
         int damaged = request.getDamagedEggs() != null ? request.getDamagedEggs() : 0;
@@ -332,7 +362,11 @@ public class EggCollectionServiceImpl implements EggCollectionService {
                         .selectedForHomeUse(0)
                         .status(EggBatchStatus.ACTIVE)
                         .purpose(mainPurpose)
-                        .expectedHatchDate(recordDate != null ? recordDate.plusDays(21) : LocalDate.now(ZoneId.of("Asia/Kolkata")).plusDays(21))
+                        .expectedHatchDate(recordDate != null 
+                                ? recordDate.plusDays(farmLifecycleRulesService.getEggIncubationDays(female.getFarmId())) 
+                                : LocalDate.now(ZoneId.of("Asia/Kolkata")).plusDays(farmLifecycleRulesService.getEggIncubationDays(female.getFarmId())))
+                        .saleEligibility(female.getSaleEligibility())
+                        .saleEligibilityReason(female.getSaleEligibilityReason())
                         .build()));
 
         // Update EggBatch metrics
@@ -505,7 +539,9 @@ public class EggCollectionServiceImpl implements EggCollectionService {
                 .damagedEggs(0)
                 .status(EggBatchStatus.INCUBATING)
                 .purpose(EggPurpose.HATCHING)
-                .expectedHatchDate(LocalDate.now().plusDays(21))
+                .expectedHatchDate(LocalDate.now().plusDays(farmLifecycleRulesService.getEggIncubationDays(primaryHen != null ? primaryHen.getFarmId() : null)))
+                .saleEligibility(primaryHen.getSaleEligibility())
+                .saleEligibilityReason(primaryHen.getSaleEligibilityReason())
                 .remarks("Batch created from Egg Collection handoff")
                 .build();
         EggBatch savedEggBatch = eggBatchRepository.save(eggBatch);
@@ -514,7 +550,7 @@ public class EggCollectionServiceImpl implements EggCollectionService {
                 .batchCode(batchCode)
                 .eggBatch(savedEggBatch)
                 .startDate(LocalDate.now())
-                .expectedHatchDate(LocalDate.now().plusDays(21))
+                .expectedHatchDate(LocalDate.now().plusDays(farmLifecycleRulesService.getEggIncubationDays(primaryHen != null ? primaryHen.getFarmId() : null)))
                 .status(IncubatorStatus.ACTIVE)
                 .temperature(37.5)
                 .humidity(55.0)
@@ -618,49 +654,63 @@ public class EggCollectionServiceImpl implements EggCollectionService {
     @Transactional(readOnly = true)
     public Page<BatchSummaryResponse> getEggBatches(Pageable pageable) {
         Page<EggBatch> page = eggBatchRepository.findAll(pageable);
-        List<BatchSummaryResponse> list = page.getContent().stream().map(b -> BatchSummaryResponse.builder()
-                .batchCode(b.getBatchCode())
-                .batchNumber(b.getBatchNumber() != null ? b.getBatchNumber() : 1)
-                .startDate(b.getBatchDate())
-                .endDate(b.getActualHatchDate())
-                .totalEggs(b.getTotalEggs())
-                .healthyEggs(b.getGoodEggs())
-                .brokenEggs(b.getBrokenEggs())
-                .damagedEggs(b.getDamagedEggs())
-                .crackedEggs(b.getCrackedEggs())
-                .doubleYolkEggs(b.getDoubleYolkEggs())
-                .selectedForHatching(b.getSelectedForHatching())
-                .selectedForSale(b.getSelectedForSale())
-                .selectedForHomeUse(b.getSelectedForHomeUse())
-                .batchStatus(b.getStatus() != null ? b.getStatus().name() : "ACTIVE")
-                .build()
-        ).toList();
+        List<BatchSummaryResponse> list = page.getContent().stream()
+                .filter(b -> b.getSourceHen() != null && b.getSourceHen().getId() != null)
+                .filter(b -> b.getTotalEggs() != null && b.getTotalEggs() > 0)
+                .filter(b -> b.getStatus() != EggBatchStatus.BROODING 
+                          && b.getStatus() != EggBatchStatus.INCUBATING 
+                          && b.getStatus() != EggBatchStatus.HATCHED 
+                          && b.getStatus() != EggBatchStatus.FAILED)
+                .map(b -> BatchSummaryResponse.builder()
+                        .batchCode(b.getBatchCode())
+                        .sourceHenId(b.getSourceHen().getId())
+                        .sourceHenCode(b.getSourceHen().getChickenCode())
+                        .sourceHenName(b.getSourceHen().getName())
+                        .batchNumber(b.getBatchNumber() != null ? b.getBatchNumber() : 1)
+                        .startDate(b.getBatchDate())
+                        .endDate(b.getActualHatchDate())
+                        .totalEggs(b.getTotalEggs())
+                        .healthyEggs(b.getGoodEggs())
+                        .brokenEggs(b.getBrokenEggs())
+                        .damagedEggs(b.getDamagedEggs())
+                        .crackedEggs(b.getCrackedEggs())
+                        .doubleYolkEggs(b.getDoubleYolkEggs())
+                        .selectedForHatching(b.getSelectedForHatching())
+                        .selectedForSale(b.getSelectedForSale())
+                        .selectedForHomeUse(b.getSelectedForHomeUse())
+                        .batchStatus(b.getStatus() != null ? b.getStatus().name() : "ACTIVE")
+                        .purpose(b.getPurpose())
+                        .build()
+                ).toList();
 
-        return new PageImpl<>(list, pageable, page.getTotalElements());
+        return new PageImpl<>(list, pageable, list.size());
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public List<EligibleHenResponse> getEligibleLayingHens() {
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
 
         // 1. Fetch active collections
         List<EggCollection> activeCollections = eggCollectionRepository.findByStatus(EggCollectionStatus.ACTIVE);
 
-        // 2. Fetch active breeding pairs in TRANSFERRED, READY_FOR_EGG_LAYING, or ACTIVE
-        List<BreedingPair> activePairs = breedingPairRepository.findByStatusIn(List.of(
-                PairStatus.TRANSFERRED,
-                PairStatus.READY_FOR_EGG_LAYING,
-                PairStatus.ACTIVE
-        ));
-
         Map<Long, EligibleHenResponse> resultMap = new LinkedHashMap<>();
 
-        // Process active egg collections
+        // Process only hens in genuine EGG_COLLECTION lifecycle stage
         for (EggCollection ec : activeCollections) {
             Chicken hen = ec.getFemaleChicken();
             if (hen == null || hen.getStatus() != ChickenStatus.ACTIVE || hen.getGender() != Gender.FEMALE
                     || hen.getCategory() == ChickenCategory.CHICK || hen.getCategory() == ChickenCategory.ROOSTER) {
+                continue;
+            }
+
+            HenLifecycleStage derived = poultryLifecycleService.deriveLifecycleStage(hen);
+            if (derived != HenLifecycleStage.EGG_COLLECTION) {
+                // If hen has moved to hatching, chick growth, or returned to pairing, close stale collection
+                ec.setStatus(EggCollectionStatus.COMPLETED);
+                eggCollectionRepository.save(ec);
+                log.info("Closed stale active EggCollection ID {} for Hen {} because current stage is {}",
+                        ec.getId(), hen.getChickenCode(), derived);
                 continue;
             }
 
@@ -672,12 +722,40 @@ public class EggCollectionServiceImpl implements EggCollectionService {
 
             long daysSince = ec.getPairingDate() != null ? ChronoUnit.DAYS.between(ec.getPairingDate(), today) : 0;
             String henCodeStr = hen.getChickenCode() != null ? hen.getChickenCode() : String.valueOf(hen.getId());
-            String batchCode = String.format("EB-%s-%02d", henCodeStr, ec.getCurrentBatchNumber() != null ? ec.getCurrentBatchNumber() : 1);
+            int batchNum = ec.getCurrentBatchNumber() != null ? ec.getCurrentBatchNumber() : 1;
+            String batchCode = String.format("EB-%s-%02d", henCodeStr, batchNum);
 
             Optional<EggRecord> todayRecordOpt = eggRecordRepository.findByHenIdAndRecordDate(hen.getId(), today);
             boolean hasTodayRecord = todayRecordOpt.isPresent();
             int todayEggs = hasTodayRecord ? (todayRecordOpt.get().getNumberOfEggs() != null ? todayRecordOpt.get().getNumberOfEggs() : 0) : 0;
             long totalEggs = eggRecordRepository.sumTotalEggsByHenId(hen.getId());
+
+            // Current batch egg metrics
+            List<EggItem> batchItems = eggItemRepository.findByFemaleChickenIdAndBatchNumber(hen.getId(), batchNum);
+            int undamaged = (int) batchItems.stream().filter(i -> i.getEggQuality() == EggQuality.HEALTHY || i.getEggQuality() == EggQuality.DOUBLE_YOLK).count();
+            int damaged = (int) batchItems.stream().filter(i -> i.getEggQuality() == EggQuality.BROKEN || i.getEggQuality() == EggQuality.DAMAGED || i.getEggQuality() == EggQuality.CRACKED).count();
+
+            if (undamaged == 0 && damaged == 0) {
+                Optional<EggBatch> ebOpt = eggBatchRepository.findBySourceHenIdAndBatchNumber(hen.getId(), batchNum);
+                if (ebOpt.isPresent()) {
+                    undamaged = ebOpt.get().getGoodEggs() != null ? ebOpt.get().getGoodEggs() : 0;
+                    damaged = ebOpt.get().getDamagedEggs() != null ? ebOpt.get().getDamagedEggs() : 0;
+                }
+            }
+
+            if (undamaged == 0 && damaged == 0) {
+                List<EggRecord> records = eggRecordRepository.findAll().stream()
+                        .filter(r -> r.getHen() != null && (r.getHen().getId().equals(hen.getId()) || (hen.getChickenCode() != null && hen.getChickenCode().equals(r.getHen().getChickenCode()))))
+                        .toList();
+                if (!records.isEmpty()) {
+                    int totalR = (int) records.stream().mapToLong(r -> r.getNumberOfEggs() != null ? r.getNumberOfEggs() : 0).sum();
+                    damaged = (int) records.stream().mapToLong(r -> r.getDamagedEggs() != null ? r.getDamagedEggs() : 0).sum();
+                    undamaged = Math.max(0, totalR - damaged);
+                }
+            }
+
+            int threshold = farmLifecycleRulesService.getNaturalHatchingEggThreshold(hen.getFarmId());
+            boolean naturalHatchingRec = undamaged >= threshold;
 
             Optional<EggCollectionQueueItem> queueOpt = eggCollectionQueueRepository.findFirstByQueueDateAndChickenId(today, hen.getId());
             String queueStatus = queueOpt.map(EggCollectionQueueItem::getStatus).orElse(hasTodayRecord ? "COMPLETED" : "PENDING");
@@ -703,7 +781,7 @@ public class EggCollectionServiceImpl implements EggCollectionService {
                     .roosterPhotoUrl(rooster != null ? rooster.getPhotoUrl() : null)
                     .eggLayingActive(true)
                     .eggLayingStartedDate(ec.getEggLayingStartedDate())
-                    .currentBatchNumber(ec.getCurrentBatchNumber() != null ? ec.getCurrentBatchNumber() : 1)
+                    .currentBatchNumber(batchNum)
                     .batchCode(batchCode)
                     .todayQueueStatus(queueStatus)
                     .todayEggCount(todayEggs)
@@ -712,118 +790,14 @@ public class EggCollectionServiceImpl implements EggCollectionService {
                     .collectionId(ec.getId())
                     .queueItemId(queueId)
                     .assignedWorkerEmail(queueOpt.map(EggCollectionQueueItem::getAssignedWorkerEmail).orElse("worker@farm.com"))
+                    .lifecycleState("ACTIVE_EGG_COLLECTION")
+                    .naturalHatchingRecommended(naturalHatchingRec)
+                    .naturalHatchingEligible(naturalHatchingRec)
+                    .undamagedEggCount(undamaged)
+                    .damagedEggCount(damaged)
                     .build();
 
             resultMap.put(hen.getId(), resp);
-        }
-
-        // Process active pairings not yet in collections
-        for (BreedingPair pair : activePairs) {
-            if (pair.getStatus() == PairStatus.COMPLETED || pair.getStatus() == PairStatus.CANCELLED || pair.getStatus() == PairStatus.ARCHIVED || pair.getStatus() == PairStatus.INACTIVE) {
-                continue;
-            }
-            if (pair.getStatus() == PairStatus.ACTIVE) {
-                boolean isAfterWaiting = pair.getStartDate() != null && !pair.getStartDate().plusDays(3).isAfter(today);
-                if (!isAfterWaiting && pair.getEggLayingStartedAt() == null) {
-                    continue;
-                }
-            }
-
-            Chicken hen = pair.getFemaleChicken();
-            if (hen == null || hen.getStatus() != ChickenStatus.ACTIVE || hen.getGender() != Gender.FEMALE
-                    || hen.getCategory() == ChickenCategory.CHICK || hen.getCategory() == ChickenCategory.ROOSTER) {
-                continue;
-            }
-
-            if (resultMap.containsKey(hen.getId())) {
-                continue;
-            }
-
-            Chicken rooster = pair.getMaleChicken();
-            long daysSince = pair.getStartDate() != null ? ChronoUnit.DAYS.between(pair.getStartDate(), today) : 0;
-            String henCodeStr = hen.getChickenCode() != null ? hen.getChickenCode() : String.valueOf(hen.getId());
-            String batchCode = String.format("EB-%s-01", henCodeStr);
-
-            Optional<EggRecord> todayRecordOpt = eggRecordRepository.findByHenIdAndRecordDate(hen.getId(), today);
-            boolean hasTodayRecord = todayRecordOpt.isPresent();
-            int todayEggs = hasTodayRecord ? (todayRecordOpt.get().getNumberOfEggs() != null ? todayRecordOpt.get().getNumberOfEggs() : 0) : 0;
-            long totalEggs = eggRecordRepository.sumTotalEggsByHenId(hen.getId());
-
-            Optional<EggCollectionQueueItem> queueOpt = eggCollectionQueueRepository.findFirstByQueueDateAndChickenId(today, hen.getId());
-            String queueStatus = queueOpt.map(EggCollectionQueueItem::getStatus).orElse(hasTodayRecord ? "COMPLETED" : "PENDING");
-            Long queueId = queueOpt.map(EggCollectionQueueItem::getId).orElse(null);
-
-            EligibleHenResponse resp = EligibleHenResponse.builder()
-                    .henId(hen.getId())
-                    .henCode(hen.getChickenCode())
-                    .henName(hen.getName())
-                    .breed(hen.getBreed() != null ? hen.getBreed().name() : "COUNTRY_CHICKEN")
-                    .category(hen.getCategory() != null ? hen.getCategory().name() : "LAYER")
-                    .gender("FEMALE")
-                    .status(hen.getStatus() != null ? hen.getStatus().name() : "ACTIVE")
-                    .photoUrl(hen.getPhotoUrl())
-                    .pairingId(pair.getId())
-                    .pairCode(pair.getPairCode())
-                    .pairingDate(pair.getStartDate())
-                    .daysSincePairing(Math.max(0, daysSince))
-                    .roosterId(rooster != null ? rooster.getId() : null)
-                    .roosterCode(rooster != null ? rooster.getChickenCode() : "")
-                    .roosterName(rooster != null ? rooster.getName() : "")
-                    .roosterBreed(rooster != null && rooster.getBreed() != null ? rooster.getBreed().name() : "")
-                    .roosterPhotoUrl(rooster != null ? rooster.getPhotoUrl() : null)
-                    .eggLayingActive(pair.getStatus() == PairStatus.TRANSFERRED || pair.getEggLayingStartedAt() != null)
-                    .eggLayingStartedDate(pair.getEggLayingStartedAt() != null ? pair.getEggLayingStartedAt().toLocalDate() : null)
-                    .currentBatchNumber(1)
-                    .batchCode(batchCode)
-                    .todayQueueStatus(queueStatus)
-                    .todayEggCount(todayEggs)
-                    .totalEggCount((int) totalEggs)
-                    .todayCollectionStatus(hasTodayRecord ? "COLLECTED" : "PENDING")
-                    .collectionId(null)
-                    .queueItemId(queueId)
-                    .assignedWorkerEmail(queueOpt.map(EggCollectionQueueItem::getAssignedWorkerEmail).orElse("worker@farm.com"))
-                    .build();
-
-            resultMap.put(hen.getId(), resp);
-        }
-
-        // Fallback for direct active layers (e.g. standalone test data if neither collections nor pairs are populated)
-        if (resultMap.isEmpty() && activeCollections.isEmpty() && activePairs.isEmpty()) {
-            List<Chicken> fallbackHens = chickenRepository.findAll().stream()
-                    .filter(c -> c.getGender() == Gender.FEMALE
-                            && c.getStatus() == ChickenStatus.ACTIVE
-                            && c.getCategory() != ChickenCategory.CHICK
-                            && c.getCategory() != ChickenCategory.ROOSTER)
-                    .toList();
-            for (Chicken hen : fallbackHens) {
-                String henCodeStr = hen.getChickenCode() != null ? hen.getChickenCode() : String.valueOf(hen.getId());
-                Optional<EggRecord> todayRecordOpt = eggRecordRepository.findByHenIdAndRecordDate(hen.getId(), today);
-                boolean hasTodayRecord = todayRecordOpt.isPresent();
-                int todayEggs = hasTodayRecord ? (todayRecordOpt.get().getNumberOfEggs() != null ? todayRecordOpt.get().getNumberOfEggs() : 0) : 0;
-                long totalEggs = eggRecordRepository.sumTotalEggsByHenId(hen.getId());
-                Optional<EggCollectionQueueItem> queueOpt = eggCollectionQueueRepository.findFirstByQueueDateAndChickenId(today, hen.getId());
-
-                resultMap.put(hen.getId(), EligibleHenResponse.builder()
-                        .henId(hen.getId())
-                        .henCode(hen.getChickenCode())
-                        .henName(hen.getName())
-                        .breed(hen.getBreed() != null ? hen.getBreed().name() : "COUNTRY_CHICKEN")
-                        .category(hen.getCategory() != null ? hen.getCategory().name() : "LAYER")
-                        .gender("FEMALE")
-                        .status(hen.getStatus() != null ? hen.getStatus().name() : "ACTIVE")
-                        .photoUrl(hen.getPhotoUrl())
-                        .pairCode("PAIR-" + henCodeStr)
-                        .eggLayingActive(true)
-                        .currentBatchNumber(1)
-                        .batchCode(String.format("EB-%s-01", henCodeStr))
-                        .todayQueueStatus(queueOpt.map(EggCollectionQueueItem::getStatus).orElse(hasTodayRecord ? "COMPLETED" : "PENDING"))
-                        .todayEggCount(todayEggs)
-                        .totalEggCount((int) totalEggs)
-                        .todayCollectionStatus(hasTodayRecord ? "COLLECTED" : "PENDING")
-                        .queueItemId(queueOpt.map(EggCollectionQueueItem::getId).orElse(null))
-                        .assignedWorkerEmail("worker@farm.com")
-                        .build());
-            }
         }
 
         return new ArrayList<>(resultMap.values());
@@ -919,6 +893,16 @@ public class EggCollectionServiceImpl implements EggCollectionService {
 
         if (!activeHatchingBatches.isEmpty()) {
             throw new ValidationException("This hen is currently brooding eggs. Complete or stop the natural hatching lifecycle before stopping egg laying.");
+        }
+
+        // Validate minimum collected eggs requirement (>= 2 eggs)
+        long totalHenEggs = eggRecordRepository.sumTotalEggsByHenId(henId);
+        if (totalHenEggs == 0) {
+            List<EggBatch> batches = eggBatchRepository.findBySourceHenId(henId);
+            totalHenEggs = batches.stream().mapToLong(b -> b.getTotalEggs() != null ? b.getTotalEggs() : 0).sum();
+        }
+        if (totalHenEggs < 2) {
+            throw new ValidationException("Stop Egg Laying is only available after a hen has collected at least 2 eggs.");
         }
 
         // 2. Check if egg laying is already stopped (idempotency)

@@ -39,4 +39,6 @@ public interface BreedingPairService {
     RoosterPairingProfileResponse getRoosterPairingProfile(Long roosterId);
 
     void checkAndUpdatePairingStatuses();
+
+    java.util.List<ChickenSummaryResponse> getEligibleHensForPairing();
 }

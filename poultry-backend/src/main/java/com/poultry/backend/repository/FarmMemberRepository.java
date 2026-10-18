@@ -12,6 +12,7 @@ import java.util.Optional;
 @Repository
 public interface FarmMemberRepository extends JpaRepository<FarmMember, Long> {
     List<FarmMember> findByUserId(Long userId);
+    List<FarmMember> findByUserIdAndStatus(Long userId, MembershipStatus status);
     List<FarmMember> findByFarmId(Long farmId);
     Optional<FarmMember> findByFarmIdAndUserId(Long farmId, Long userId);
     List<FarmMember> findByFarmIdAndRole(Long farmId, FarmRole role);

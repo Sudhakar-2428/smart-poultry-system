@@ -73,6 +73,13 @@ public class NotificationServiceImpl implements NotificationService {
                 String auth = authority.getAuthority();
                 if (auth.startsWith("ROLE_")) {
                     String roleName = auth.substring(5);
+                    if ("PRIMARY_OWNER".equals(roleName) || "SUPER_ADMIN".equals(roleName) || "ADMIN".equals(roleName)) {
+                        if (!roles.contains(RecipientRole.ADMIN)) roles.add(RecipientRole.ADMIN);
+                        if (!roles.contains(RecipientRole.MANAGER)) roles.add(RecipientRole.MANAGER);
+                    } else if ("CO_OWNER".equals(roleName) || "FARM_MANAGER".equals(roleName) || "MANAGER".equals(roleName) || "FARM_OPERATIONS_MANAGER".equals(roleName)) {
+                        if (!roles.contains(RecipientRole.MANAGER)) roles.add(RecipientRole.MANAGER);
+                        if (!roles.contains(RecipientRole.WORKER)) roles.add(RecipientRole.WORKER);
+                    }
                     try {
                         RecipientRole rr = RecipientRole.valueOf(roleName);
                         if (!roles.contains(rr)) {

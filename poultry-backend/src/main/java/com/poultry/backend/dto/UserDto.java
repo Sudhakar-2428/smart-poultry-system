@@ -20,6 +20,9 @@ public class UserDto {
     private Role role;
     private String systemRole;
     private String currentFarmRole;
+    private Long farmId;
+    private String farmUniqueId;
+    private String farmName;
     private boolean isActive;
     private LocalDateTime lastLogin;
     private LocalDateTime createdAt;

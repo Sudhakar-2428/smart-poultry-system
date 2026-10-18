@@ -14,5 +14,6 @@ public interface ReportService {
     FeedAnalyticsResponse getFeedReport(String dateFilter, LocalDate customStart, LocalDate customEnd);
     SalesAnalyticsResponse getSalesReport(String dateFilter, LocalDate customStart, LocalDate customEnd);
     FinanceReportResponse getFinanceReport(String dateFilter, LocalDate customStart, LocalDate customEnd);
+    FinanceReportResponse getFinanceReport(String dateFilter, LocalDate customStart, LocalDate customEnd, Long farmId);
     ProfitabilityResponse getProfitabilityReport(String dateFilter, LocalDate customStart, LocalDate customEnd);
 }

@@ -1,10 +1,19 @@
+import './phone-utils.js';
 import './notifications-manager.js';
 import { AuthService } from './authService.js';
 import { Storage } from './storage.js';
 import { showToast, Api } from './api.js';
+import { masterDataService } from './masterDataService.js';
 
 if (typeof window !== 'undefined') {
   window.Api = Api;
+  window.MasterDataService = masterDataService;
+
+  // Initialize master data & lifecycle real-time synchronization for authenticated sessions
+  if (AuthService.isAuthenticated()) {
+    const activeFarm = localStorage.getItem('poultry_active_farm_id') || '1';
+    masterDataService.initRealTimeSync(activeFarm);
+  }
 }
 
 // Top-level fast authentication guard to prevent page flashing
@@ -13,7 +22,8 @@ if (typeof window !== 'undefined') {
   const pageName = path.split('/').pop() || 'index.html';
   const cleanPageName = pageName.split('#')[0].split('?')[0];
   
-  const isAuthPage = cleanPageName === 'login.html' || cleanPageName === 'signup.html';
+  const AUTH_PAGES = ['login.html', 'signup.html', 'register.html', 'register-worker.html', 'forgot-password.html', 'reset-password.html'];
+  const isAuthPage = AUTH_PAGES.includes(cleanPageName);
   const isLandingPage = cleanPageName === 'index.html' || cleanPageName === '';
   
   const authenticated = AuthService.isAuthenticated();
@@ -258,13 +268,61 @@ if (typeof window !== 'undefined') {
   };
 })();
 
+// Universal Password Eye Show/Hide Toggle Initializer
+export function initPasswordToggles() {
+  document.querySelectorAll('input[type="password"], input[data-password-toggle="true"]').forEach(input => {
+    let wrap = input.closest('.password-input-wrap');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.className = 'password-input-wrap';
+      input.parentNode.insertBefore(wrap, input);
+      wrap.appendChild(input);
+    }
+    let btn = wrap.querySelector('.password-toggle-btn');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'password-toggle-btn';
+      btn.setAttribute('aria-label', 'Show password');
+      btn.setAttribute('tabindex', '0');
+      btn.innerHTML = '<i class="fa-regular fa-eye"></i>';
+      wrap.appendChild(btn);
+    }
+    
+    if (!btn.dataset.toggleInitialized) {
+      btn.dataset.toggleInitialized = 'true';
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const isPass = input.type === 'password';
+        input.type = isPass ? 'text' : 'password';
+        btn.setAttribute('aria-label', isPass ? 'Hide password' : 'Show password');
+        const icon = btn.querySelector('i');
+        if (icon) {
+          if (isPass) {
+            icon.classList.remove('fa-eye');
+            icon.classList.add('fa-eye-slash');
+          } else {
+            icon.classList.remove('fa-eye-slash');
+            icon.classList.add('fa-eye');
+          }
+        }
+      });
+    }
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
 
   const path = window.location.pathname;
   const pageName = path.split('/').pop() || 'index.html';
   const cleanPageName = pageName.split('#')[0].split('?')[0];
-  const isAuthPage = cleanPageName === 'login.html' || cleanPageName === 'signup.html';
+  const AUTH_PAGES = ['login.html', 'signup.html', 'register.html', 'register-worker.html', 'forgot-password.html', 'reset-password.html'];
+  const isAuthPage = AUTH_PAGES.includes(cleanPageName);
   const isLandingPage = cleanPageName === 'index.html' || cleanPageName === '';
+
+  // Initialize all password eye toggles on page load
+  initPasswordToggles();
 
   const ROLE_PAGES = {
     SUPER_ADMIN: ['dashboard.html', 'flock.html', 'egg-tracking.html', 'hatching.html', 'chick-growth.html', 'pairing.html', 'health-records.html', 'feed-management.html', 'sales.html', 'finance.html', 'reports.html', 'settings.html', 'notifications.html', 'invite-member.html', 'create-farm.html'],
@@ -274,6 +332,7 @@ document.addEventListener('DOMContentLoaded', () => {
     OWNER: ['dashboard.html', 'flock.html', 'egg-tracking.html', 'hatching.html', 'chick-growth.html', 'pairing.html', 'health-records.html', 'feed-management.html', 'sales.html', 'finance.html', 'reports.html', 'settings.html', 'notifications.html', 'invite-member.html', 'create-farm.html'],
     USER: ['dashboard.html', 'flock.html', 'egg-tracking.html', 'hatching.html', 'chick-growth.html', 'pairing.html', 'health-records.html', 'feed-management.html', 'sales.html', 'finance.html', 'reports.html', 'settings.html', 'notifications.html', 'invite-member.html', 'create-farm.html'],
     FARM_MANAGER: ['dashboard.html', 'flock.html', 'egg-tracking.html', 'hatching.html', 'chick-growth.html', 'pairing.html', 'health-records.html', 'feed-management.html', 'sales.html', 'finance.html', 'reports.html', 'settings.html', 'notifications.html'],
+    FARM_OPERATIONS_MANAGER: ['dashboard.html', 'flock.html', 'egg-tracking.html', 'hatching.html', 'chick-growth.html', 'pairing.html', 'health-records.html', 'feed-management.html', 'sales.html', 'reports.html', 'notifications.html'],
     MANAGER: ['dashboard.html', 'flock.html', 'egg-tracking.html', 'hatching.html', 'chick-growth.html', 'pairing.html', 'health-records.html', 'feed-management.html', 'sales.html', 'finance.html', 'reports.html', 'settings.html', 'notifications.html'],
     SUPERVISOR: ['dashboard.html', 'flock.html', 'egg-tracking.html', 'hatching.html', 'chick-growth.html', 'pairing.html', 'health-records.html', 'feed-management.html', 'sales.html', 'reports.html', 'notifications.html'],
     ACCOUNTANT: ['dashboard.html', 'finance.html', 'sales.html', 'reports.html', 'notifications.html', 'settings.html'],
@@ -297,9 +356,51 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // 2. Wire up Login Action
+  // 2. Wire up Login Action & OAuth Callback Processing
   if (cleanPageName === 'login.html') {
-    const loginForm = document.querySelector('.auth-page-container form.contact-form') || document.querySelector('form.contact-form');
+    const urlParams = new URLSearchParams(window.location.search);
+    const authAlert = document.getElementById('auth-alert');
+    
+    // Check if redirected from Google OAuth Callback with token or error
+    const oauthToken = urlParams.get('token');
+    const oauthError = urlParams.get('error');
+    const oauthMessage = urlParams.get('message');
+    
+    if (oauthToken) {
+      Storage.setToken(oauthToken);
+      try {
+        const payload = JSON.parse(atob(oauthToken.split('.')[1]));
+        const userObj = {
+          id: payload.userId,
+          email: payload.sub,
+          fullName: payload.fullName || 'Primary Owner',
+          role: payload.role || 'USER',
+          currentFarmRole: payload.farmRole || 'PRIMARY_OWNER'
+        };
+        Storage.setUser(userObj);
+        localStorage.setItem('poultry_active_farm', (payload.farmName || (userObj.fullName + "'s Farm")));
+      } catch (e) {}
+      showToast('Google authentication successful! Redirecting...', 'success');
+      setTimeout(() => {
+        window.location.href = 'dashboard.html';
+      }, 800);
+      return;
+    } else if (oauthError) {
+      if (authAlert) {
+        authAlert.className = 'auth-alert-banner auth-alert-error';
+        authAlert.style.display = 'flex';
+        const displayMsg = oauthMessage ? decodeURIComponent(oauthMessage) : decodeURIComponent(oauthError);
+        authAlert.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> <span>${displayMsg}</span>`;
+      }
+    } else if (oauthMessage) {
+      if (authAlert) {
+        authAlert.className = 'auth-alert-banner auth-alert-info';
+        authAlert.style.display = 'flex';
+        authAlert.innerHTML = `<i class="fa-solid fa-circle-info"></i> <span>${decodeURIComponent(oauthMessage)}</span>`;
+      }
+    }
+
+    const loginForm = document.getElementById('login-form') || document.querySelector('form.contact-form');
     if (loginForm) {
       loginForm.removeAttribute('onsubmit');
       loginForm.onsubmit = null;
@@ -318,47 +419,111 @@ document.addEventListener('DOMContentLoaded', () => {
           return;
         }
         
+        if (authAlert) authAlert.style.display = 'none';
+
         try {
           await AuthService.login(email, password);
           showToast('Login successful! Redirecting...', 'success');
           document.body.classList.remove('page-loaded');
           setTimeout(() => {
             window.location.href = 'dashboard.html';
-          }, 1000);
+          }, 800);
         } catch (err) {
           console.error('Login error', err);
+          if (authAlert) {
+            authAlert.className = 'auth-alert-banner auth-alert-error';
+            authAlert.style.display = 'flex';
+            authAlert.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> <span>${err.message || 'Invalid email or password.'}</span>`;
+          } else {
+            showToast(err.message || 'Invalid email or password.', 'error');
+          }
         }
       });
     }
-  }
-  // 2b. Wire up Register Action
-  if (cleanPageName === 'signup.html') {
-    // Wire up Role Cards selection
-    const roleCards = document.querySelectorAll('.role-card');
-    const roleInput = document.getElementById('reg-role');
-    
-    roleCards.forEach(card => {
-      card.addEventListener('click', () => {
-        const role = card.getAttribute('data-role');
-        if (roleInput) roleInput.value = role;
-        
-        roleCards.forEach(c => {
-          c.classList.remove('active');
-          const check = c.querySelector('.role-check');
-          if (check) {
-            check.className = 'fa-regular fa-circle role-check';
-          }
-        });
-        
-        card.classList.add('active');
-        const activeCheck = card.querySelector('.role-check');
-        if (activeCheck) {
-          activeCheck.className = 'fa-solid fa-circle-check role-check';
-        }
-      });
-    });
 
-    const signupForm = document.querySelector('.auth-page-container form.contact-form') || document.querySelector('form.contact-form');
+    // Google Sign-In button for Primary Owner
+    const btnGoogleLogin = document.getElementById('btn-google-login');
+    if (btnGoogleLogin) {
+      btnGoogleLogin.addEventListener('click', (e) => {
+        e.preventDefault();
+        const label = btnGoogleLogin.querySelector('.btn-text-label');
+        if (label) label.textContent = 'Connecting...';
+        btnGoogleLogin.disabled = true;
+        btnGoogleLogin.classList.add('loading');
+        window.location.href = 'http://localhost:8081/oauth2/authorization/google?action=login';
+      });
+    }
+  }
+
+  // 2b. Wire up Register New Farm Action (Farm Owner Only)
+  if (cleanPageName === 'signup.html') {
+    const signupForm = document.getElementById('signup-form') || document.querySelector('form.contact-form');
+    const authAlert = document.getElementById('auth-alert');
+    const urlParams = new URLSearchParams(window.location.search);
+
+    const isGoogleSignup = urlParams.get('google_signup') === 'true';
+    const googleEmail = urlParams.get('email');
+    const googleName = urlParams.get('name');
+    const googleSub = urlParams.get('sub');
+    const googleToken = urlParams.get('token');
+    const signupError = urlParams.get('error');
+    const signupMessage = urlParams.get('message');
+
+    if (signupError && authAlert) {
+      authAlert.className = 'auth-alert-banner auth-alert-error';
+      authAlert.style.display = 'flex';
+      const displayMsg = signupMessage ? decodeURIComponent(signupMessage) : decodeURIComponent(signupError);
+      authAlert.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> <span>${displayMsg}</span>`;
+    }
+
+    // If redirected from Google OAuth to complete farm profile:
+    if (isGoogleSignup && googleEmail) {
+      const banner = document.getElementById('google-completion-banner');
+      if (banner) banner.style.display = 'flex';
+
+      const actionWrap = document.getElementById('google-signup-action-wrap');
+      if (actionWrap) actionWrap.style.display = 'none';
+
+      const passWrap = document.getElementById('signup-password-wrap');
+      if (passWrap) passWrap.style.display = 'none';
+
+      const passInput = document.getElementById('reg-pass');
+      const passConfirmInput = document.getElementById('reg-pass-confirm');
+      if (passInput) passInput.removeAttribute('required');
+      if (passConfirmInput) passConfirmInput.removeAttribute('required');
+
+      const nameInput = document.getElementById('reg-name');
+      const emailInput = document.getElementById('reg-email');
+      const verifiedPill = document.getElementById('google-verified-pill');
+
+      if (nameInput && googleName) nameInput.value = decodeURIComponent(googleName);
+      if (emailInput) {
+        emailInput.value = decodeURIComponent(googleEmail);
+        emailInput.readOnly = true;
+        emailInput.style.backgroundColor = 'rgba(255, 255, 255, 0.05)';
+        emailInput.style.cursor = 'not-allowed';
+      }
+      if (verifiedPill) verifiedPill.style.display = 'inline-block';
+
+      const subInput = document.getElementById('reg-google-sub');
+      const tokenInput = document.getElementById('reg-google-token');
+      if (subInput && googleSub) subInput.value = decodeURIComponent(googleSub);
+      if (tokenInput && googleToken) tokenInput.value = decodeURIComponent(googleToken);
+
+      const submitBtn = document.getElementById('btn-submit-signup');
+      if (submitBtn) submitBtn.textContent = 'Complete Registration & Create Farm';
+
+      const phoneInput = document.getElementById('reg-phone');
+      if (phoneInput) phoneInput.focus();
+    }
+
+    if (window.PhoneUtils) {
+      window.PhoneUtils.attachIndianPhoneInput('reg-phone', {
+        errorElementId: 'reg-phone-error',
+        required: true
+      });
+    }
+
     if (signupForm) {
       signupForm.removeAttribute('onsubmit');
       signupForm.onsubmit = null;
@@ -371,12 +536,125 @@ document.addEventListener('DOMContentLoaded', () => {
         const phoneNumber = document.getElementById('reg-phone').value.trim();
         const farmName = document.getElementById('reg-farmname') ? document.getElementById('reg-farmname').value.trim() : '';
         const farmLoc = document.getElementById('reg-farmloc') ? document.getElementById('reg-farmloc').value.trim() : '';
-        const roleSel = document.getElementById('reg-role').value;
+        
+        if (window.PhoneUtils) {
+          const phoneRes = window.PhoneUtils.validate(phoneNumber, { required: true });
+          if (!phoneRes.valid) {
+            const errSpan = document.getElementById('reg-phone-error');
+            if (errSpan) {
+              errSpan.textContent = phoneRes.error;
+              errSpan.style.display = 'block';
+            }
+            const phoneInputEl = document.getElementById('reg-phone');
+            if (phoneInputEl) {
+              phoneInputEl.classList.add('input-invalid');
+              phoneInputEl.focus();
+            }
+            if (authAlert) {
+              authAlert.className = 'auth-alert-banner auth-alert-error';
+              authAlert.style.display = 'flex';
+              authAlert.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> <span>${phoneRes.error}</span>`;
+            } else {
+              showToast(phoneRes.error, 'error');
+            }
+            return;
+          }
+        } else if (!phoneNumber) {
+          if (authAlert) {
+            authAlert.className = 'auth-alert-banner auth-alert-error';
+            authAlert.style.display = 'flex';
+            authAlert.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> <span>Phone number is required.</span>`;
+          }
+          return;
+        }
+
+        if (!farmName) {
+          if (authAlert) {
+            authAlert.className = 'auth-alert-banner auth-alert-error';
+            authAlert.style.display = 'flex';
+            authAlert.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> <span>Farm name is required.</span>`;
+          }
+          return;
+        }
+
+        // Handle Google complete signup flow
+        if (isGoogleSignup) {
+          const googleSub = document.getElementById('reg-google-sub') ? document.getElementById('reg-google-sub').value : '';
+          const signupToken = document.getElementById('reg-google-token') ? document.getElementById('reg-google-token').value : '';
+
+          try {
+            if (authAlert) authAlert.style.display = 'none';
+            const submitBtn = document.getElementById('btn-submit-signup');
+            if (submitBtn) {
+              submitBtn.disabled = true;
+              submitBtn.textContent = 'Creating Farm...';
+            }
+
+            const response = await Api.post('auth/google/complete-signup', {
+              fullName,
+              email,
+              phoneNumber,
+              farmName,
+              farmAddress: farmLoc,
+              googleSub,
+              signupToken
+            });
+
+            if (response?.data?.token) {
+              Storage.setToken(response.data.token);
+              if (response.data.user) {
+                Storage.setUser(response.data.user);
+              }
+              showToast('Farm registered successfully! Welcome to SmartPoultry.', 'success');
+              document.body.classList.remove('page-loaded');
+              setTimeout(() => {
+                window.location.href = 'dashboard.html';
+              }, 800);
+            } else {
+              showToast('Registration complete! Please sign in.', 'success');
+              setTimeout(() => {
+                window.location.href = 'login.html';
+              }, 1000);
+            }
+          } catch (err) {
+            console.error('Google completion error:', err);
+            const submitBtn = document.getElementById('btn-submit-signup');
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.textContent = 'Complete Registration & Create Farm';
+            }
+            if (authAlert) {
+              authAlert.className = 'auth-alert-banner auth-alert-error';
+              authAlert.style.display = 'flex';
+              authAlert.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> <span>${err.message || 'Registration failed.'}</span>`;
+            } else {
+              showToast(err.message || 'Registration failed.', 'error');
+            }
+          }
+          return;
+        }
+
+        // Standard Email/Password registration
         const password = document.getElementById('reg-pass').value;
         const confirmPassword = document.getElementById('reg-pass-confirm').value;
         
         if (password !== confirmPassword) {
-          showToast('Passwords do not match.');
+          if (authAlert) {
+            authAlert.className = 'auth-alert-banner auth-alert-error';
+            authAlert.style.display = 'flex';
+            authAlert.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> <span>Passwords do not match.</span>`;
+          } else {
+            showToast('Passwords do not match.', 'error');
+          }
+          return;
+        }
+
+        if (password.length < 6) {
+          if (authAlert) {
+            authAlert.className = 'auth-alert-banner auth-alert-error';
+            authAlert.style.display = 'flex';
+            authAlert.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> <span>Password must be at least 6 characters long.</span>`;
+          }
           return;
         }
 
@@ -386,36 +664,27 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         
         try {
-          let response;
-          if (roleSel === 'owner') {
-            response = await Api.post('auth/register/owner', {
-              fullName,
-              email,
-              phoneNumber,
-              password,
-              farmName: farmName || `${fullName}'s Farm`
-            });
-          } else {
-            response = await Api.post('auth/register/worker', {
-              fullName,
-              email,
-              phoneNumber,
-              password
-            });
-          }
+          if (authAlert) authAlert.style.display = 'none';
+
+          const response = await Api.post('auth/register/owner', {
+            fullName,
+            email,
+            phoneNumber,
+            password,
+            farmName: farmName || `${fullName}'s Farm`
+          });
           
           if (response?.success) {
-            showToast('Registration successful! Logging you in...', 'success');
+            showToast('Farm registered successfully! Logging you in...', 'success');
             
-            // Auto login after successful registration so user is immediately authenticated
             try {
               await AuthService.login(email, password);
               document.body.classList.remove('page-loaded');
               setTimeout(() => {
                 window.location.href = 'dashboard.html';
-              }, 600);
+              }, 800);
             } catch (loginErr) {
-              showToast('Account created! Please login with your credentials.', 'success');
+              showToast('Farm registered! Please login with your credentials.', 'success');
               setTimeout(() => {
                 window.location.href = 'login.html';
               }, 1200);
@@ -423,6 +692,333 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         } catch (err) {
           console.error('Registration error:', err);
+          if (authAlert) {
+            authAlert.className = 'auth-alert-banner auth-alert-error';
+            authAlert.style.display = 'flex';
+            authAlert.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> <span>${err.message || 'Registration failed.'}</span>`;
+          } else {
+            showToast(err.message || 'Registration failed.', 'error');
+          }
+        }
+      });
+    }
+
+    const btnGoogleSignup = document.getElementById('btn-google-signup');
+    if (btnGoogleSignup) {
+      btnGoogleSignup.addEventListener('click', (e) => {
+        e.preventDefault();
+        const label = btnGoogleSignup.querySelector('.btn-text-label');
+        if (label) label.textContent = 'Connecting...';
+        btnGoogleSignup.disabled = true;
+        btnGoogleSignup.classList.add('loading');
+        window.location.href = 'http://localhost:8081/oauth2/authorization/google?action=signup';
+      });
+    }
+  }
+
+  // 2c. Wire up Worker Registration Flow (register-worker.html)
+  if (cleanPageName === 'register-worker.html') {
+    const urlParams = new URLSearchParams(window.location.search);
+    let workerInviteToken = urlParams.get('token') || '';
+
+    const workerAlert = document.getElementById('worker-auth-alert');
+    const step1 = document.getElementById('worker-step-1');
+    const step2 = document.getElementById('worker-step-2');
+    const step3 = document.getElementById('worker-step-3');
+    const step4 = document.getElementById('worker-step-4');
+
+    const formLookup = document.getElementById('worker-lookup-form');
+    const formOtp = document.getElementById('worker-otp-form');
+    const formPassword = document.getElementById('worker-password-form');
+    const summaryCard = document.getElementById('worker-details-summary');
+
+    let activeWorkerEmail = '';
+
+    function showWorkerAlert(message, type = 'error') {
+      if (!workerAlert) return;
+      workerAlert.className = `auth-alert-banner auth-alert-${type}`;
+      workerAlert.style.display = 'flex';
+      const icon = type === 'error' ? 'circle-exclamation' : (type === 'success' ? 'circle-check' : 'circle-info');
+      workerAlert.innerHTML = `<i class="fa-solid fa-${icon}"></i> <span>${message}</span>`;
+    }
+
+    function hideWorkerAlert() {
+      if (workerAlert) workerAlert.style.display = 'none';
+    }
+
+    if (workerInviteToken) {
+      Api.get(`auth/worker/invitation?token=${encodeURIComponent(workerInviteToken)}`)
+        .then(res => {
+          if (res?.success && res?.data) {
+            const data = res.data;
+            const emailInput = document.getElementById('worker-lookup-email');
+            if (emailInput && data.email) {
+              emailInput.value = data.email;
+            }
+            showWorkerAlert(`Welcome, ${data.workerName}! You have been invited to join "${data.farmName}" as ${data.invitedRole}. Verify your phone number to continue.`, 'info');
+          }
+        })
+        .catch(err => {
+          console.warn('Invitation validation failed:', err);
+          showWorkerAlert(err.message || 'This worker invitation is invalid or has expired. Please contact your farm administrator.', 'error');
+        });
+    }
+
+    // Step 1: Lookup Worker Details
+    if (formLookup) {
+      formLookup.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        hideWorkerAlert();
+
+        const email = document.getElementById('worker-lookup-email').value.trim();
+        const phoneNumber = document.getElementById('worker-lookup-phone').value.trim();
+
+        if (window.PhoneUtils) {
+          const phoneRes = window.PhoneUtils.validate(phoneNumber, { required: true });
+          if (!phoneRes.valid) {
+            showWorkerAlert(phoneRes.error);
+            const errSpan = document.getElementById('worker-lookup-phone-error');
+            if (errSpan) {
+              errSpan.textContent = phoneRes.error;
+              errSpan.style.display = 'block';
+            }
+            const phoneInputEl = document.getElementById('worker-lookup-phone');
+            if (phoneInputEl) {
+              phoneInputEl.classList.add('input-invalid');
+              phoneInputEl.focus();
+            }
+            return;
+          }
+        } else if (!phoneNumber) {
+          showWorkerAlert('Please enter both your email address and pre-registered phone number.');
+          return;
+        }
+
+        if (!email) {
+          showWorkerAlert('Please enter your email address.');
+          return;
+        }
+
+        try {
+          const resp = await Api.post('auth/worker/lookup', {
+            email,
+            phoneNumber,
+            token: workerInviteToken || null
+          });
+
+          if (resp?.success && resp?.data) {
+            const data = resp.data;
+            activeWorkerEmail = data.email || email;
+            if (data.token) workerInviteToken = data.token;
+
+            // Populate summary card
+            document.getElementById('summary-worker-name').textContent = data.workerName || 'Worker';
+            document.getElementById('summary-farm-name').textContent = data.farmName || 'Assigned Farm';
+            document.getElementById('summary-assigned-role').textContent = data.invitedRole || 'Worker';
+            document.getElementById('summary-phone-match').textContent = data.phoneNumberMatched || 'Phone number matched';
+            summaryCard.style.display = 'block';
+
+            // Set target email on OTP step
+            const targetEmailEl = document.getElementById('otp-target-email');
+            if (targetEmailEl) targetEmailEl.textContent = activeWorkerEmail;
+
+            // Move to Step 2
+            step1.classList.remove('active');
+            step2.classList.add('active');
+            showToast('Verification code dispatched to your email.', 'success');
+          }
+        } catch (err) {
+          console.error('Worker lookup failed:', err);
+          showWorkerAlert(err.message || 'Worker registration could not be verified. Please check the email and phone number or contact your farm administrator.');
+        }
+      });
+    }
+
+    // Step 2: Verify 6-digit Email Verification Code
+    if (formOtp) {
+      formOtp.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        hideWorkerAlert();
+
+        const code = document.getElementById('worker-otp-code').value.trim();
+        if (!code || code.length !== 6) {
+          showWorkerAlert('Please enter the 6-digit verification code sent to your email.');
+          return;
+        }
+
+        try {
+          const resp = await Api.post('auth/worker/verify-code', {
+            email: activeWorkerEmail,
+            token: workerInviteToken,
+            code
+          });
+
+          if (resp?.success) {
+            showToast('Email verified successfully!', 'success');
+            // Move to Step 3
+            step2.classList.remove('active');
+            step3.classList.add('active');
+            initPasswordToggles();
+          }
+        } catch (err) {
+          console.error('Worker OTP verification failed:', err);
+          showWorkerAlert(err.message || 'Invalid or expired verification code. Please check your email.');
+        }
+      });
+
+      const btnResend = document.getElementById('btn-resend-otp');
+      if (btnResend) {
+        btnResend.addEventListener('click', async () => {
+          hideWorkerAlert();
+          try {
+            const phone = document.getElementById('worker-lookup-phone').value.trim();
+            await Api.post('auth/worker/lookup', {
+              email: activeWorkerEmail,
+              phoneNumber: phone,
+              token: workerInviteToken
+            });
+            showToast('A new verification code has been dispatched.', 'success');
+          } catch (e) {
+            showWorkerAlert('Failed to resend code. Please try again.');
+          }
+        });
+      }
+    }
+
+    // Step 3: Password Creation
+    if (formPassword) {
+      formPassword.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        hideWorkerAlert();
+
+        const password = document.getElementById('worker-pass').value;
+        const confirmPassword = document.getElementById('worker-pass-confirm').value;
+
+        if (password !== confirmPassword) {
+          showWorkerAlert('Passwords do not match.');
+          return;
+        }
+
+        if (password.length < 6) {
+          showWorkerAlert('Password must be at least 6 characters long.');
+          return;
+        }
+
+        try {
+          const resp = await Api.post('auth/worker/complete-registration', {
+            email: activeWorkerEmail,
+            token: workerInviteToken,
+            password,
+            confirmPassword
+          });
+
+          if (resp?.success) {
+            // Move to Step 4
+            step3.classList.remove('active');
+            step4.classList.add('active');
+            showToast('Registration completed successfully!', 'success');
+          }
+        } catch (err) {
+          console.error('Worker completion failed:', err);
+          showWorkerAlert(err.message || 'Failed to complete registration. Please contact your administrator.');
+        }
+      });
+    }
+  }
+
+  // 2d. Wire up Forgot Password Flow (forgot-password.html)
+  if (cleanPageName === 'forgot-password.html') {
+    const formForgot = document.getElementById('forgot-password-form');
+    const alertForgot = document.getElementById('forgot-auth-alert');
+
+    if (formForgot) {
+      formForgot.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('forgot-email').value.trim();
+        if (!email) return;
+
+        try {
+          await Api.post('auth/forgot-password', { email });
+          if (alertForgot) {
+            alertForgot.className = 'auth-alert-banner auth-alert-success';
+            alertForgot.style.display = 'flex';
+            alertForgot.innerHTML = `<i class="fa-solid fa-circle-check"></i> <span>If an account exists for this email, we have sent password reset instructions.</span>`;
+          }
+          formForgot.reset();
+        } catch (err) {
+          // Always return safe response per Part 29
+          if (alertForgot) {
+            alertForgot.className = 'auth-alert-banner auth-alert-success';
+            alertForgot.style.display = 'flex';
+            alertForgot.innerHTML = `<i class="fa-solid fa-circle-check"></i> <span>If an account exists for this email, we have sent password reset instructions.</span>`;
+          }
+        }
+      });
+    }
+  }
+
+  // 2e. Wire up Reset Password Flow (reset-password.html)
+  if (cleanPageName === 'reset-password.html') {
+    const urlParams = new URLSearchParams(window.location.search);
+    const resetToken = urlParams.get('token') || '';
+    const alertReset = document.getElementById('reset-auth-alert');
+    const formReset = document.getElementById('reset-password-form');
+    const successBox = document.getElementById('reset-success-box');
+
+    if (formReset) {
+      if (!resetToken) {
+        if (alertReset) {
+          alertReset.className = 'auth-alert-banner auth-alert-error';
+          alertReset.style.display = 'flex';
+          alertReset.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> <span>This password reset link is invalid or missing token.</span>`;
+        }
+        formReset.style.display = 'none';
+      }
+
+      formReset.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (alertReset) alertReset.style.display = 'none';
+
+        const newPassword = document.getElementById('reset-pass').value;
+        const confirmNewPassword = document.getElementById('reset-pass-confirm').value;
+
+        if (newPassword !== confirmNewPassword) {
+          if (alertReset) {
+            alertReset.className = 'auth-alert-banner auth-alert-error';
+            alertReset.style.display = 'flex';
+            alertReset.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> <span>Passwords do not match.</span>`;
+          }
+          return;
+        }
+
+        if (newPassword.length < 6) {
+          if (alertReset) {
+            alertReset.className = 'auth-alert-banner auth-alert-error';
+            alertReset.style.display = 'flex';
+            alertReset.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> <span>Password must be at least 6 characters long.</span>`;
+          }
+          return;
+        }
+
+        try {
+          const resp = await Api.post('auth/reset-password', {
+            token: resetToken,
+            newPassword,
+            confirmNewPassword
+          });
+
+          if (resp?.success) {
+            formReset.style.display = 'none';
+            if (successBox) successBox.style.display = 'block';
+            showToast('Password reset successfully!', 'success');
+          }
+        } catch (err) {
+          console.error('Password reset failed:', err);
+          if (alertReset) {
+            alertReset.className = 'auth-alert-banner auth-alert-error';
+            alertReset.style.display = 'flex';
+            alertReset.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> <span>${err.message || 'This password reset link is invalid or expired.'}</span>`;
+          }
         }
       });
     }
@@ -443,9 +1039,13 @@ document.addEventListener('DOMContentLoaded', () => {
           strongName.textContent = currentUser.fullName;
         }
         const activeRole = currentUser.currentFarmRole || currentUser.role || 'WORKER';
-        const roleLabel = avatarWrapper.querySelector('span');
+        const formattedRole = activeRole.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase());
+
+        const roleLabel = avatarWrapper.querySelector('.user-role-label') ||
+                          avatarWrapper.querySelector('.fm-meta-details-text span') ||
+                          avatarWrapper.querySelector('span:not(.fm-meta-details-text):not(.profile-img)');
         if (roleLabel) {
-          roleLabel.textContent = activeRole.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase());
+          roleLabel.textContent = formattedRole;
         }
         const avatarImg = avatarWrapper.querySelector('.profile-img');
         if (avatarImg) {
@@ -557,6 +1157,7 @@ document.addEventListener('DOMContentLoaded', () => {
           CO_OWNER: ['qa-add-chicken', 'qa-record-eggs', 'qa-update-chick', 'qa-record-sale', 'qa-health-check', 'qa-gen-report', 'qa-invite-family'],
           OWNER: ['qa-add-chicken', 'qa-record-eggs', 'qa-update-chick', 'qa-record-sale', 'qa-health-check', 'qa-gen-report', 'qa-invite-family'],
           FARM_MANAGER: ['qa-add-chicken', 'qa-record-eggs', 'qa-update-chick', 'qa-record-sale', 'qa-health-check', 'qa-gen-report', 'qa-invite-family'],
+          FARM_OPERATIONS_MANAGER: ['qa-add-chicken', 'qa-record-eggs', 'qa-update-chick', 'qa-record-sale', 'qa-health-check', 'qa-gen-report'],
           MANAGER: ['qa-add-chicken', 'qa-record-eggs', 'qa-update-chick', 'qa-record-sale', 'qa-health-check', 'qa-gen-report', 'qa-invite-family']
         };
 
@@ -588,32 +1189,74 @@ document.addEventListener('DOMContentLoaded', () => {
         AuthService.logout();
       });
     }
+
+    // Standardize active sidebar menu item highlighting based on current page
+    const currentPagePath = window.location.pathname.split('/').pop() || 'dashboard.html';
+    const sidebarMenuItems = document.querySelectorAll('.sidebar-menu li');
+    let matchedItem = false;
+    sidebarMenuItems.forEach(li => {
+      const link = li.querySelector('a');
+      if (link) {
+        const linkHref = link.getAttribute('href');
+        if (linkHref && linkHref !== '#' && !linkHref.startsWith('javascript:')) {
+          const targetPage = linkHref.split('/').pop().split('?')[0].split('#')[0];
+          if (targetPage === currentPagePath || (currentPagePath === '' && targetPage === 'dashboard.html')) {
+            sidebarMenuItems.forEach(item => item.classList.remove('active'));
+            li.classList.add('active');
+            matchedItem = true;
+          }
+        }
+      }
+    });
   }
 
   // --- Parse Custom Onboarded Farm & Initial log records ---
   const savedFarm = localStorage.getItem('poultry_active_farm');
   const activeFarmSpan = document.getElementById('active-farm-display-name');
   if (savedFarm && activeFarmSpan) {
-    activeFarmSpan.textContent = savedFarm;
+    let farmText = savedFarm;
+    if (typeof savedFarm === 'string' && savedFarm.trim().startsWith('{')) {
+      try {
+        const parsed = JSON.parse(savedFarm);
+        farmText = parsed.name || parsed.farmName || savedFarm;
+      } catch (e) {}
+    }
+    activeFarmSpan.textContent = farmText;
   }
 
   const savedLogs = localStorage.getItem('poultry_initial_logs');
   const timelinePanel = document.getElementById('timeline-list-panel');
-  if (savedLogs && timelinePanel) {
+  const liveContainer = document.getElementById('dash-live-activity-container');
+  if (savedLogs) {
     try {
       const logsArray = JSON.parse(savedLogs);
-      logsArray.reverse().forEach(log => {
-        const item = document.createElement('div');
-        item.className = 'timeline-item';
-        item.innerHTML = `
-          <div class="timeline-dot"></div>
-          <div class="timeline-content">
-            <span class="timeline-body">${log}</span>
-            <span class="timeline-time">Just now</span>
-          </div>
-        `;
-        timelinePanel.insertBefore(item, timelinePanel.firstChild);
-      });
+      if (liveContainer) {
+        logsArray.reverse().forEach(log => {
+          const item = document.createElement('div');
+          item.style.cssText = 'display: flex; justify-content: space-between; align-items: center; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 6px 10px; font-size: 0.76rem;';
+          item.innerHTML = `
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span style="color: #059669; font-weight: 800;"><i class="fa-solid fa-circle-dot"></i></span>
+              <span style="font-weight: 700; color: #334155;">${log}</span>
+            </div>
+            <span style="color: #94A3B8; font-weight: 600; font-size: 0.68rem;">Just now</span>
+          `;
+          liveContainer.insertBefore(item, liveContainer.firstChild);
+        });
+      } else if (timelinePanel) {
+        logsArray.reverse().forEach(log => {
+          const item = document.createElement('div');
+          item.className = 'timeline-item';
+          item.innerHTML = `
+            <div class="timeline-dot"></div>
+            <div class="timeline-content">
+              <span class="timeline-body">${log}</span>
+              <span class="timeline-time">Just now</span>
+            </div>
+          `;
+          timelinePanel.insertBefore(item, timelinePanel.firstChild);
+        });
+      }
       // Clear logs to avoid duplicating them on refresh
       localStorage.removeItem('poultry_initial_logs');
     } catch (e) {
@@ -1023,36 +1666,37 @@ document.addEventListener('DOMContentLoaded', () => {
     }, stepTime);
   }
 
-  // Visual skeleton for chicken card list loading
+  // Visual skeleton for chicken card list loading (latest 6 cards preview)
   function showDeckSkeletons() {
     const deck = document.getElementById('chicken-deck');
     if (deck) {
-      deck.innerHTML = `
-        <div class="flock-skeleton-loader" style="grid-column: 1 / -1;">
-          <div class="skele-grid">
-            ${Array(4).fill(0).map(() => `
-              <div class="skele-card">
-                <div class="skele-img"></div>
-                <div class="skele-strip w80"></div>
-                <div class="skele-strip w60"></div>
+      deck.innerHTML = Array(6).fill(0).map(() => `
+        <div class="chicken-card-perspective">
+          <div class="chicken-card-inner">
+            <div class="chicken-card-front" style="background: #FAFAFA;">
+              <div class="chicken-photo-placeholder" style="background: #E2E8F0; animation: skelePulse 1.4s infinite ease-in-out;"></div>
+              <div class="chicken-details-grid" style="display: flex; flex-direction: column; gap: 6px;">
+                <div style="height: 14px; width: 60%; background: #E2E8F0; border-radius: 4px; animation: skelePulse 1.4s infinite ease-in-out;"></div>
+                <div style="height: 10px; width: 80%; background: #E2E8F0; border-radius: 4px; animation: skelePulse 1.4s infinite ease-in-out;"></div>
+                <div style="height: 10px; width: 50%; background: #E2E8F0; border-radius: 4px; animation: skelePulse 1.4s infinite ease-in-out;"></div>
               </div>
-            `).join('')}
+            </div>
           </div>
         </div>
-      `;
+      `).join('');
     }
   }
 
   // Load backend reports & parameters dynamically
   function setCounterSkeleton(el) {
     if (el) {
-      el.innerHTML = '<span class="skele-strip w60" style="display: inline-block; height: 1.2rem; width: 50px; border-radius: 4px; vertical-align: middle; background: linear-gradient(90deg, rgba(0,0,0,0.06) 25%, rgba(0,0,0,0.12) 50%, rgba(0,0,0,0.06) 75%); background-size: 200% 100%; animation: skelePulse 1.4s infinite ease-in-out;"></span>';
+      el.innerHTML = '<span class="skele-strip w60" style="display: inline-block; height: 1.35rem; width: 55px; border-radius: 4px; vertical-align: middle; background: linear-gradient(90deg, rgba(0,0,0,0.06) 25%, rgba(0,0,0,0.12) 50%, rgba(0,0,0,0.06) 75%); background-size: 200% 100%; animation: skelePulse 1.4s infinite ease-in-out;"></span>';
     }
   }
 
   function setCounterError(el) {
     if (el) {
-      el.innerHTML = '<span style="font-size: 0.72rem; color: #DC2626; font-weight: 600; display: block; line-height: 1.2;">Unable to load statistics</span>';
+      el.innerHTML = '<span style="font-size: 0.76rem; color: #DC2626; font-weight: 600; display: block; line-height: 1.25;">Unable to load statistics</span>';
     }
   }
 
@@ -1118,7 +1762,7 @@ document.addEventListener('DOMContentLoaded', () => {
       Api.get('users').catch(async () => {
         const activeFarmIdStr = localStorage.getItem('poultry_active_farm_id') || '1';
         const numericFarmId = parseInt(activeFarmIdStr, 10) || 1;
-        return Api.get(`api/v2/farms/${numericFarmId}/workers`).catch(() => null);
+        return Api.get(`farms/${numericFarmId}/workers`).catch(() => null);
       }),
       Api.get('notifications?size=5&sort=id,desc').catch(() => null),
       Api.get('notifications/unread-count').catch(() => null)
@@ -1201,7 +1845,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const deck = document.getElementById('chicken-deck');
     if (deck) {
       if (chickensListRes && chickensListRes.success && chickensListRes.data && Array.isArray(chickensListRes.data.content)) {
-        const birds = chickensListRes.data.content;
+        const birds = chickensListRes.data.content.slice(0, 6);
         deck.innerHTML = '';
 
         if (birds.length === 0) {
@@ -1824,7 +2468,9 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
             <div class="form-group">
               <label for="m-inv-phone">Worker Phone Number *</label>
-              <input type="tel" id="m-inv-phone" placeholder="+1 (555) 000-0000" required>
+              <input type="tel" id="m-inv-phone" placeholder="xxxxxxxxxx" maxlength="10" inputmode="numeric" autocomplete="tel" pattern="[0-9]{10}" title="Enter a valid 10-digit Indian mobile number" required>
+              <div id="m-inv-phone-error" class="phone-inline-error" style="display: none; color: #dc2626; font-size: 0.8rem; margin-top: 4px; font-weight: 500;"></div>
+              <small class="phone-helper-text" style="color: #64748B; font-size: 0.78rem; display: block; margin-top: 4px;">Enter a valid 10-digit Indian mobile number.</small>
             </div>
             <div class="form-group">
               <label for="m-inv-role">Worker Role *</label>
@@ -1844,12 +2490,37 @@ document.addEventListener('DOMContentLoaded', () => {
       `;
       openActionModal('Add Worker', htmlCode);
 
+      if (window.PhoneUtils) {
+        window.PhoneUtils.attachIndianPhoneInput('m-inv-phone', {
+          errorElementId: 'm-inv-phone-error',
+          required: true
+        });
+      }
+
       if (window.makePremiumSelect) {
         window.makePremiumSelect('m-inv-role');
       }
 
       document.getElementById('form-invite-member').addEventListener('submit', (eInv) => {
         eInv.preventDefault();
+        const phone = document.getElementById('m-inv-phone').value.trim();
+        if (window.PhoneUtils) {
+          const pRes = window.PhoneUtils.validate(phone, { required: true });
+          if (!pRes.valid) {
+            const errEl = document.getElementById('m-inv-phone-error');
+            if (errEl) {
+              errEl.textContent = pRes.error;
+              errEl.style.display = 'block';
+            }
+            const pInput = document.getElementById('m-inv-phone');
+            if (pInput) {
+              pInput.classList.add('input-invalid');
+              pInput.focus();
+            }
+            showToast(pRes.error, 'error');
+            return;
+          }
+        }
         const name = document.getElementById('m-inv-name').value;
         const role = document.getElementById('m-inv-role').value;
         addTimelineLog(`New worker <strong>${name}</strong> added as <strong>${role}</strong>`);
@@ -1883,7 +2554,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function addTimelineLog(bodyHtml) {
     const listLog = document.getElementById('timeline-list-panel');
-    if (listLog) {
+    const liveContainer = document.getElementById('dash-live-activity-container');
+    if (liveContainer) {
+      const item = document.createElement('div');
+      item.style.cssText = 'display: flex; justify-content: space-between; align-items: center; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 6px 10px; font-size: 0.76rem;';
+      item.innerHTML = `
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <span style="color: #059669; font-weight: 800;"><i class="fa-solid fa-circle-dot"></i></span>
+          <span style="font-weight: 700; color: #334155;">${bodyHtml}</span>
+        </div>
+        <span style="color: #94A3B8; font-weight: 600; font-size: 0.68rem;">Just now</span>
+      `;
+      liveContainer.insertBefore(item, liveContainer.firstChild);
+    } else if (listLog) {
       const logElement = document.createElement('div');
       logElement.className = 'timeline-item';
       logElement.innerHTML = `
@@ -1904,12 +2587,38 @@ window.BREED_CATEGORIES = {
   "Country Chicken": [
     { value: "Peruvidai", text: "Peruvidai" },
     { value: "Siruvidai", text: "Siruvidai" },
+    { value: "Cross", text: "Cross" },
     { value: "Kadaknath", text: "Kadaknath" },
     { value: "Aseel", text: "Aseel" },
     { value: "Nattu Kozhi", text: "Nattu Kozhi" },
     { value: "Desi Country", text: "Desi Country" },
     { value: "Cross Country", text: "Cross Country" },
     { value: "Other Country Breed", text: "Other Country Breed" }
+  ],
+  "Chick": [
+    { value: "Peruvidai", text: "Peruvidai" },
+    { value: "Siruvidai", text: "Siruvidai" },
+    { value: "Cross", text: "Cross" },
+    { value: "Cobb 500", text: "Cobb 500" },
+    { value: "Ross 308", text: "Ross 308" },
+    { value: "Leghorn", text: "Leghorn" },
+    { value: "Rhode Island Red", text: "Rhode Island Red" },
+    { value: "Plymouth Rock", text: "Plymouth Rock" },
+    { value: "Aseel", text: "Aseel" },
+    { value: "Kadaknath", text: "Kadaknath" },
+    { value: "Other", text: "Other" }
+  ],
+  "Rooster": [
+    { value: "Peruvidai", text: "Peruvidai" },
+    { value: "Siruvidai", text: "Siruvidai" },
+    { value: "Cross", text: "Cross" },
+    { value: "Aseel", text: "Aseel" },
+    { value: "Kadaknath", text: "Kadaknath" },
+    { value: "Cobb 500", text: "Cobb 500" },
+    { value: "Ross 308", text: "Ross 308" },
+    { value: "Leghorn", text: "Leghorn" },
+    { value: "Rhode Island Red", text: "Rhode Island Red" },
+    { value: "Other", text: "Other" }
   ],
   "Broiler": [
     { value: "Ross 308", text: "Ross 308" },
@@ -1942,6 +2651,14 @@ window.BREED_CATEGORIES = {
   ]
 };
 
+// Aliases for uppercase category keys
+window.BREED_CATEGORIES["COUNTRY_CHICKEN"] = window.BREED_CATEGORIES["Country Chicken"];
+window.BREED_CATEGORIES["CHICK"] = window.BREED_CATEGORIES["Chick"];
+window.BREED_CATEGORIES["ROOSTER"] = window.BREED_CATEGORIES["Rooster"];
+window.BREED_CATEGORIES["BROILER"] = window.BREED_CATEGORIES["Broiler"];
+window.BREED_CATEGORIES["LAYER"] = window.BREED_CATEGORIES["Layer"];
+window.BREED_CATEGORIES["OTHER"] = window.BREED_CATEGORIES["Other"];
+
 // Prototype value and reset interceptions to ensure custom UI is always in sync
 (function() {
   const descriptor = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
@@ -1973,6 +2690,15 @@ window.BREED_CATEGORIES = {
 window.makePremiumSelect = function(selectId, onSelectChange = null) {
   const select = typeof selectId === 'string' ? document.getElementById(selectId) : selectId;
   if (!select) return;
+  if (select.classList.contains('native-select') || 
+      select.closest('#modal-new-sale-container') || 
+      select.closest('.sales-form-group') || 
+      select.closest('.sales-history-filter-bar') ||
+      select.closest('#inventory-filters-panel') ||
+      select.closest('.inventory-filter-control') ||
+      select.closest('.inventory-filter-field')) {
+    return;
+  }
 
   // Prevent double wrapping
   let wrapper = select.closest('.custom-select-wrapper');
@@ -2884,25 +3610,66 @@ function initJoinFarmWorkflow() {
 // Complete Farm Profile Management Handler
 function initFarmProfileManagement() {
   const btnEdit = document.getElementById('btn-edit-farm-profile');
-  const btnSave = document.getElementById('btn-save-farm-profile');
-  const btnCancel = document.getElementById('btn-cancel-farm-profile');
+  const btnSaveHeader = document.getElementById('btn-save-farm-profile');
+  const btnCancelHeader = document.getElementById('btn-cancel-farm-profile');
+  const btnSaveFooter = document.getElementById('btn-save-farm-profile-footer');
+  const btnCancelFooter = document.getElementById('btn-cancel-farm-profile-footer');
+
+  const nonOwnerBanner = document.getElementById('farm-profile-non-owner-banner');
+  const viewModeContainer = document.getElementById('profile-view-mode-container');
+  const editModeContainer = document.getElementById('profile-edit-mode-container');
 
   const btnUploadLogo = document.getElementById('btn-upload-farm-logo');
   const btnRemoveLogo = document.getElementById('btn-remove-farm-logo');
+  const logoControls = document.getElementById('farm-logo-controls');
   const fileLogoInput = document.getElementById('file-farm-logo-input');
   const imgLogoPreview = document.getElementById('img-farm-logo-preview');
   const iconLogoFallback = document.getElementById('icon-farm-logo-fallback');
   const badgeLogoStatus = document.getElementById('badge-logo-status');
+  const lblUpload = document.getElementById('lbl-upload-logo');
 
   const btnUseLocation = document.getElementById('btn-use-current-location');
-  const mapIframe = document.getElementById('iframe-farm-map');
+  const gpsStatusBanner = document.getElementById('gps-status-banner');
+  const mapIframeView = document.getElementById('iframe-farm-map-view');
+  const mapIframeEdit = document.getElementById('iframe-farm-map-edit');
+  const mapDispLat = document.getElementById('map-disp-lat');
+  const mapDispLon = document.getElementById('map-disp-lon');
+  const mapDispAcc = document.getElementById('map-disp-acc');
+  const previewMarkerStatus = document.getElementById('preview-marker-status');
 
-  // Input Fields
-  const inputName = document.getElementById('prof-farm-name');
-  const inputUniqueId = document.getElementById('prof-farm-unique-id');
+  // View Mode Elements (Farm Identity)
+  const viewName = document.getElementById('view-farm-name');
+  const viewOwner = document.getElementById('view-owner-name');
+  const viewEmail = document.getElementById('view-owner-email');
+  const viewPhone = document.getElementById('view-owner-phone');
+  const viewUniqueId = document.getElementById('view-farm-unique-id');
+  const viewCreatedDate = document.getElementById('view-created-date');
+  const viewAuthProvider = document.getElementById('view-auth-provider');
+  const viewFarmStatus = document.getElementById('view-farm-status');
+
+  // View Mode Elements (Farm Location)
+  const viewAddress = document.getElementById('view-farm-address');
+  const viewVillage = document.getElementById('view-village');
+  const viewDistrict = document.getElementById('view-district');
+  const viewState = document.getElementById('view-state');
+  const viewCountry = document.getElementById('view-country');
+  const viewPinCode = document.getElementById('view-pincode');
+  const viewLat = document.getElementById('view-lat');
+  const viewLon = document.getElementById('view-lon');
+  const viewAccuracy = document.getElementById('view-accuracy');
+  const viewLocationSource = document.getElementById('view-location-source');
+  const viewLocationUpdated = document.getElementById('view-location-updated');
+  const viewLocationStatus = document.getElementById('view-location-status');
+
+  // Edit Mode Inputs (Farm Identity)
+  const inputFarmName = document.getElementById('prof-farm-name');
   const inputOwnerName = document.getElementById('prof-owner-name');
-  const inputEmail = document.getElementById('prof-email');
-  const inputPhone = document.getElementById('prof-phone');
+  const inputOwnerEmail = document.getElementById('prof-owner-email');
+  const inputOwnerPhone = document.getElementById('prof-owner-phone');
+  const editDispId = document.getElementById('edit-disp-farm-id');
+  const editDispCreatedDate = document.getElementById('edit-disp-created-date');
+
+  // Edit Mode Inputs (Farm Location)
   const inputAddress = document.getElementById('prof-address');
   const inputVillage = document.getElementById('prof-village');
   const inputDistrict = document.getElementById('prof-district');
@@ -2911,6 +3678,10 @@ function initFarmProfileManagement() {
   const inputPinCode = document.getElementById('prof-pincode');
   const inputLat = document.getElementById('prof-lat');
   const inputLon = document.getElementById('prof-lon');
+  const inputAccuracyMeters = document.getElementById('prof-accuracy-meters');
+  const inputLocationSource = document.getElementById('prof-location-source');
+  const inputLocationUpdated = document.getElementById('prof-location-updated');
+  const inputLocationStatus = document.getElementById('prof-location-status');
 
   // Stats Elements
   const statWorkers = document.getElementById('prof-stat-workers');
@@ -2918,9 +3689,10 @@ function initFarmProfileManagement() {
   const statUniqueId = document.getElementById('prof-stat-unique-id');
   const statCreatedDate = document.getElementById('prof-stat-created-date');
 
-  if (!btnEdit && !inputName) return;
+  if (!btnEdit && !viewName) return;
 
   let currentProfileData = null;
+  let isEditMode = false;
 
   function getActiveFarmId() {
     let farmId = 1;
@@ -2933,37 +3705,208 @@ function initFarmProfileManagement() {
     return farmId;
   }
 
-  function updateMapIframe(lat, lon) {
-    if (!mapIframe) return;
-    if (lat !== null && lon !== null && !isNaN(lat) && !isNaN(lon)) {
-      const bboxDelta = 0.01;
-      const left = lon - bboxDelta;
-      const bottom = lat - bboxDelta;
-      const right = lon + bboxDelta;
-      const top = lat + bboxDelta;
-      mapIframe.src = `https://www.openstreetmap.org/export/embed.html?bbox=${left}%2C${bottom}%2C${right}%2C${top}&layer=mapnik&marker=${lat}%2C${lon}`;
+  function checkIsPrimaryOwner() {
+    const user = (typeof AuthService !== 'undefined' && AuthService.getCurrentUser)
+      ? (AuthService.getCurrentUser() || {})
+      : (typeof Storage !== 'undefined' && Storage.getUser ? (Storage.getUser() || {}) : {});
+    const role = user.currentFarmRole || user.role || '';
+    return role === 'PRIMARY_OWNER' || role === 'SUPER_ADMIN';
+  }
+
+  function renderDefValue(el, val, fallbackText = 'Not configured') {
+    if (!el) return;
+    if (val !== null && val !== undefined && String(val).trim() !== '' && String(val).trim() !== '-') {
+      el.textContent = String(val).trim();
+      el.classList.remove('muted-value');
     } else {
-      mapIframe.src = 'about:blank';
+      el.textContent = fallbackText;
+      el.classList.add('muted-value');
     }
+  }
+
+  function updateMapIframe(iframeEl, lat, lon) {
+    if (!iframeEl) return;
+    if (lat !== null && lon !== null && lat !== undefined && lon !== undefined && lat !== '' && lon !== '') {
+      const latNum = parseFloat(lat);
+      const lonNum = parseFloat(lon);
+      if (!isNaN(latNum) && !isNaN(lonNum) && latNum >= -90 && latNum <= 90 && lonNum >= -180 && lonNum <= 180) {
+        const bboxDelta = 0.01;
+        const left = lonNum - bboxDelta;
+        const bottom = latNum - bboxDelta;
+        const right = lonNum + bboxDelta;
+        const top = latNum + bboxDelta;
+        iframeEl.src = `https://www.openstreetmap.org/export/embed.html?bbox=${left}%2C${bottom}%2C${right}%2C${top}&layer=mapnik&marker=${latNum}%2C${lonNum}`;
+        return;
+      }
+    }
+    iframeEl.src = 'about:blank';
   }
 
   function populateProfileForm(data) {
     currentProfileData = data;
+    const isOwner = checkIsPrimaryOwner();
 
-    if (inputName) inputName.value = data.farmName || '';
-    if (inputUniqueId) inputUniqueId.value = data.farmUniqueId || '';
+    // 1. Role Authorization Enforcement on UI
+    if (!isOwner) {
+      if (btnEdit) btnEdit.style.display = 'none';
+      if (btnSaveHeader) btnSaveHeader.style.display = 'none';
+      if (btnCancelHeader) btnCancelHeader.style.display = 'none';
+      if (btnSaveFooter) btnSaveFooter.style.display = 'none';
+      if (btnCancelFooter) btnCancelFooter.style.display = 'none';
+      if (nonOwnerBanner) nonOwnerBanner.style.display = 'flex';
+      if (logoControls) logoControls.style.display = 'none';
+      if (isEditMode) setEditMode(false);
+    } else {
+      if (nonOwnerBanner) nonOwnerBanner.style.display = 'none';
+      if (logoControls) logoControls.style.display = 'flex';
+      if (!isEditMode && btnEdit) btnEdit.style.display = 'inline-flex';
+    }
+
+    // 2. Populate View Mode Elements (Farm Identity - 8 cards)
+    renderDefValue(viewName, data.farmName, 'Not configured');
+    renderDefValue(viewOwner, data.ownerName, 'Not configured');
+    renderDefValue(viewEmail, data.email, 'Not configured');
+    renderDefValue(viewPhone, (window.PhoneUtils ? window.PhoneUtils.formatDisplay(data.phone) : data.phone), 'Not configured');
+    renderDefValue(viewUniqueId, data.farmUniqueId, 'Not assigned');
+
+    if (viewCreatedDate) {
+      if (data.createdAt) {
+        const d = new Date(data.createdAt);
+        renderDefValue(viewCreatedDate, d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), 'Not available');
+      } else {
+        renderDefValue(viewCreatedDate, null, 'Not available');
+      }
+    }
+    renderDefValue(viewAuthProvider, data.authProvider || 'Email & Password', 'Email & Password');
+    if (viewFarmStatus) {
+      viewFarmStatus.innerHTML = `<span class="badge-status-green">Active</span>`;
+    }
+
+    // Populate View Mode Elements (Farm Location - 12 cards)
+    renderDefValue(viewAddress, data.farmAddress, 'Not configured');
+    renderDefValue(viewVillage, data.village, 'Not configured');
+    renderDefValue(viewDistrict, data.district, 'Not configured');
+    renderDefValue(viewState, data.state, 'Not configured');
+    renderDefValue(viewCountry, data.country, 'Not configured');
+    renderDefValue(viewPinCode, data.pinCode, 'Not configured');
+
+    if (viewLat) {
+      if (data.latitude !== null && data.latitude !== undefined && !isNaN(data.latitude)) {
+        renderDefValue(viewLat, Number(data.latitude).toFixed(6), 'Not captured');
+      } else {
+        renderDefValue(viewLat, null, 'Not captured');
+      }
+    }
+    if (viewLon) {
+      if (data.longitude !== null && data.longitude !== undefined && !isNaN(data.longitude)) {
+        renderDefValue(viewLon, Number(data.longitude).toFixed(6), 'Not captured');
+      } else {
+        renderDefValue(viewLon, null, 'Not captured');
+      }
+    }
+    if (viewAccuracy) {
+      if (data.locationAccuracyMeters !== null && data.locationAccuracyMeters !== undefined && !isNaN(data.locationAccuracyMeters) && data.locationAccuracyMeters > 0) {
+        viewAccuracy.textContent = `${Math.round(data.locationAccuracyMeters)} m`;
+        viewAccuracy.classList.remove('muted-value');
+      } else {
+        renderDefValue(viewAccuracy, null, 'Not measured');
+      }
+    }
+    renderDefValue(viewLocationSource, data.locationSource || 'Device GPS', 'Not configured');
+
+    const lastLocUpdate = data.locationLastUpdated || data.updatedAt;
+    if (viewLocationUpdated) {
+      if (lastLocUpdate) {
+        const dt = new Date(lastLocUpdate);
+        renderDefValue(viewLocationUpdated, dt.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }), 'Never updated');
+      } else {
+        renderDefValue(viewLocationUpdated, null, 'Never updated');
+      }
+    }
+
+    const hasCoordinates = (data.latitude !== null && data.latitude !== undefined && !isNaN(data.latitude)) &&
+                           (data.longitude !== null && data.longitude !== undefined && !isNaN(data.longitude));
+    if (viewLocationStatus) {
+      if (hasCoordinates) {
+        viewLocationStatus.innerHTML = `<span class="badge-status-green">Verified</span>`;
+        viewLocationStatus.classList.remove('muted-value');
+      } else {
+        renderDefValue(viewLocationStatus, null, 'Pending Setup');
+      }
+    }
+
+    // Update View Mode Read-Only Map
+    updateMapIframe(mapIframeView, data.latitude, data.longitude);
+    if (mapDispLat) mapDispLat.textContent = (data.latitude !== null && data.latitude !== undefined && !isNaN(data.latitude)) ? Number(data.latitude).toFixed(6) : 'Not configured';
+    if (mapDispLon) mapDispLon.textContent = (data.longitude !== null && data.longitude !== undefined && !isNaN(data.longitude)) ? Number(data.longitude).toFixed(6) : 'Not configured';
+    if (mapDispAcc) mapDispAcc.textContent = (data.locationAccuracyMeters && !isNaN(data.locationAccuracyMeters)) ? `~${Math.round(data.locationAccuracyMeters)} m` : 'N/A';
+
+    // Update Map Floating Coordinates Badge
+    const mapBadgeLatLon = document.getElementById('map-badge-latlon');
+    const mapBadgeAcc = document.getElementById('map-badge-acc');
+    if (mapBadgeLatLon) {
+      if (hasCoordinates) {
+        mapBadgeLatLon.textContent = `${Number(data.latitude).toFixed(8)}, ${Number(data.longitude).toFixed(8)}`;
+      } else {
+        mapBadgeLatLon.textContent = 'Not configured';
+      }
+    }
+    if (mapBadgeAcc) {
+      if (data.locationAccuracyMeters && !isNaN(data.locationAccuracyMeters)) {
+        mapBadgeAcc.textContent = `Accuracy: ${Math.round(data.locationAccuracyMeters)} m`;
+      } else {
+        mapBadgeAcc.textContent = 'Accuracy: Not measured';
+      }
+    }
+
+    // 3. Populate Edit Mode Fields (Synchronized)
+    if (inputFarmName) inputFarmName.value = data.farmName || '';
     if (inputOwnerName) inputOwnerName.value = data.ownerName || '';
-    if (inputEmail) inputEmail.value = data.email || '';
-    if (inputPhone) inputPhone.value = data.phone || '';
+    if (inputOwnerEmail) inputOwnerEmail.value = data.email || '';
+    if (inputOwnerPhone) {
+      inputOwnerPhone.value = data.phone || '';
+      if (typeof window !== 'undefined' && window.PhoneUtils) {
+        const attached = window.PhoneUtils.attachIndianPhoneInput(inputOwnerPhone, {
+          errorElement: 'err-prof-owner-phone',
+          helperElement: 'helper-prof-owner-phone',
+          warningBadgeElement: 'prof-owner-phone-warning-badge',
+          required: true
+        });
+        if (attached) attached.checkLoadedDbValue(data.phone || '');
+      }
+    }
+    if (editDispId) {
+      if ('value' in editDispId) editDispId.value = data.farmUniqueId || '-';
+      else editDispId.textContent = data.farmUniqueId || '-';
+    }
+    if (editDispCreatedDate) {
+      const dtStr = data.createdAt ? new Date(data.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Not available';
+      if ('value' in editDispCreatedDate) editDispCreatedDate.value = dtStr;
+      else editDispCreatedDate.textContent = dtStr;
+    }
+
     if (inputAddress) inputAddress.value = data.farmAddress || '';
     if (inputVillage) inputVillage.value = data.village || '';
     if (inputDistrict) inputDistrict.value = data.district || '';
     if (inputState) inputState.value = data.state || '';
     if (inputCountry) inputCountry.value = data.country || '';
     if (inputPinCode) inputPinCode.value = data.pinCode || '';
-    if (inputLat) inputLat.value = data.latitude !== null && data.latitude !== undefined ? data.latitude : '';
-    if (inputLon) inputLon.value = data.longitude !== null && data.longitude !== undefined ? data.longitude : '';
+    if (inputLat) inputLat.value = (data.latitude !== null && data.latitude !== undefined) ? data.latitude : '';
+    if (inputLon) inputLon.value = (data.longitude !== null && data.longitude !== undefined) ? data.longitude : '';
+    if (inputAccuracyMeters) inputAccuracyMeters.value = data.locationAccuracyMeters ? `Approx. ${Math.round(data.locationAccuracyMeters)} m` : '';
+    if (inputLocationSource) inputLocationSource.value = data.locationSource || 'Manual Entry';
+    if (inputLocationUpdated) inputLocationUpdated.value = lastLocUpdate ? new Date(lastLocUpdate).toLocaleString() : 'Pending Save';
+    if (inputLocationStatus) inputLocationStatus.value = hasCoordinates ? 'Configured — Ready to Edit' : 'Pending Setup';
 
+    // Update Edit Mode Map Preview
+    updateMapIframe(mapIframeEdit, data.latitude, data.longitude);
+    if (previewMarkerStatus) {
+      previewMarkerStatus.textContent = hasCoordinates
+        ? `Location at ${Number(data.latitude).toFixed(6)}, ${Number(data.longitude).toFixed(6)}`
+        : 'No location configured';
+    }
+
+    // 4. Quick Metrics Summary Cards
     if (statWorkers) statWorkers.textContent = data.totalWorkers || 0;
     if (statChickens) statChickens.textContent = data.totalChickens || 0;
     if (statUniqueId) statUniqueId.textContent = data.farmUniqueId || '-';
@@ -2976,6 +3919,7 @@ function initFarmProfileManagement() {
       }
     }
 
+    // 5. Logo state
     if (data.logoUrl) {
       if (imgLogoPreview) {
         imgLogoPreview.src = data.logoUrl;
@@ -2987,8 +3931,7 @@ function initFarmProfileManagement() {
         badgeLogoStatus.style.background = '#DCFCE7';
         badgeLogoStatus.style.color = '#15803D';
       }
-      if (btnRemoveLogo) btnRemoveLogo.style.display = 'inline-flex';
-      const lblUpload = document.getElementById('lbl-upload-logo');
+      if (btnRemoveLogo && isOwner) btnRemoveLogo.style.display = 'inline-flex';
       if (lblUpload) lblUpload.textContent = 'Replace Logo';
     } else {
       if (imgLogoPreview) {
@@ -3002,162 +3945,347 @@ function initFarmProfileManagement() {
         badgeLogoStatus.style.color = '#475569';
       }
       if (btnRemoveLogo) btnRemoveLogo.style.display = 'none';
-      const lblUpload = document.getElementById('lbl-upload-logo');
       if (lblUpload) lblUpload.textContent = 'Upload Logo';
     }
-
-    updateMapIframe(data.latitude, data.longitude);
   }
 
   function setEditMode(enabled) {
-    const editableInputs = [
-      inputName, inputEmail, inputPhone, inputAddress,
-      inputVillage, inputDistrict, inputState, inputCountry,
-      inputPinCode, inputLat, inputLon
-    ];
+    if (enabled && !checkIsPrimaryOwner()) {
+      showToast('Only the Primary Owner can edit the farm profile.', 'error');
+      return;
+    }
 
-    editableInputs.forEach(input => {
-      if (!input) return;
-      if (enabled) {
-        input.removeAttribute('readonly');
-        input.style.background = '#ffffff';
-        input.style.borderColor = '#4CAF50';
-      } else {
-        input.setAttribute('readonly', 'readonly');
-        input.style.background = '#ffffff';
-        input.style.borderColor = '#E2E8F0';
+    isEditMode = enabled;
+
+    if (viewModeContainer) viewModeContainer.style.display = enabled ? 'none' : 'flex';
+    if (editModeContainer) editModeContainer.style.display = enabled ? 'flex' : 'none';
+
+    if (btnEdit) btnEdit.style.display = enabled ? 'none' : (checkIsPrimaryOwner() ? 'inline-flex' : 'none');
+    if (btnSaveHeader) btnSaveHeader.style.display = enabled ? 'inline-flex' : 'none';
+    if (btnCancelHeader) btnCancelHeader.style.display = enabled ? 'inline-flex' : 'none';
+
+    if (gpsStatusBanner) {
+      gpsStatusBanner.style.display = 'none';
+      gpsStatusBanner.innerHTML = '';
+    }
+
+    if (enabled && currentProfileData) {
+      // Re-populate form inputs from current saved profile
+      if (inputFarmName) inputFarmName.value = currentProfileData.farmName || '';
+      if (inputOwnerName) inputOwnerName.value = currentProfileData.ownerName || '';
+      if (inputOwnerEmail) inputOwnerEmail.value = currentProfileData.email || '';
+      if (inputOwnerPhone) {
+        inputOwnerPhone.value = currentProfileData.phone || '';
+        if (typeof window !== 'undefined' && window.PhoneUtils) {
+          const attached = window.PhoneUtils.attachIndianPhoneInput(inputOwnerPhone, {
+            errorElement: 'err-prof-owner-phone',
+            helperElement: 'helper-prof-owner-phone',
+            warningBadgeElement: 'prof-owner-phone-warning-badge',
+            required: true
+          });
+          if (attached) attached.checkLoadedDbValue(currentProfileData.phone || '');
+        }
       }
-    });
+      if (editDispId) {
+        if ('value' in editDispId) editDispId.value = currentProfileData.farmUniqueId || '-';
+        else editDispId.textContent = currentProfileData.farmUniqueId || '-';
+      }
+      if (editDispCreatedDate) {
+        const dtStr = currentProfileData.createdAt ? new Date(currentProfileData.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Not available';
+        if ('value' in editDispCreatedDate) editDispCreatedDate.value = dtStr;
+        else editDispCreatedDate.textContent = dtStr;
+      }
 
-    if (btnEdit) btnEdit.style.display = enabled ? 'none' : 'inline-flex';
-    if (btnSave) btnSave.style.display = enabled ? 'inline-flex' : 'none';
-    if (btnCancel) btnCancel.style.display = enabled ? 'inline-flex' : 'none';
+      if (inputAddress) inputAddress.value = currentProfileData.farmAddress || '';
+      if (inputVillage) inputVillage.value = currentProfileData.village || '';
+      if (inputDistrict) inputDistrict.value = currentProfileData.district || '';
+      if (inputState) inputState.value = currentProfileData.state || '';
+      if (inputCountry) inputCountry.value = currentProfileData.country || '';
+      if (inputPinCode) inputPinCode.value = currentProfileData.pinCode || '';
+      if (inputLat) inputLat.value = (currentProfileData.latitude !== null && currentProfileData.latitude !== undefined) ? currentProfileData.latitude : '';
+      if (inputLon) inputLon.value = (currentProfileData.longitude !== null && currentProfileData.longitude !== undefined) ? currentProfileData.longitude : '';
+      if (inputAccuracyMeters) inputAccuracyMeters.value = currentProfileData.locationAccuracyMeters ? `Approx. ${Math.round(currentProfileData.locationAccuracyMeters)} m` : '';
+      if (inputLocationSource) inputLocationSource.value = currentProfileData.locationSource || 'Manual Entry';
+      const lastLocUpdate = currentProfileData.locationLastUpdated || currentProfileData.updatedAt;
+      if (inputLocationUpdated) inputLocationUpdated.value = lastLocUpdate ? new Date(lastLocUpdate).toLocaleString() : 'Pending Save';
+      const hasCoords = (currentProfileData.latitude !== null && currentProfileData.latitude !== undefined);
+      if (inputLocationStatus) inputLocationStatus.value = hasCoords ? 'Configured — Ready to Edit' : 'Pending Setup';
+
+      updateMapIframe(mapIframeEdit, currentProfileData.latitude, currentProfileData.longitude);
+    }
   }
 
   async function loadFarmProfile() {
     const farmId = getActiveFarmId();
     try {
-      const response = await Api.get(`farms/${farmId}/profile`);
+      let response = await Api.get(`farms/profile`);
+      if (!response || !response.success || !response.data) {
+        response = await Api.get(`farms/${farmId}/profile`);
+      }
       if (response && response.success && response.data) {
+        if (response.data.farmId && String(response.data.farmId) !== String(farmId)) {
+          localStorage.setItem('poultry_active_farm_id', String(response.data.farmId));
+        }
         populateProfileForm(response.data);
       }
     } catch (err) {
-      console.warn('[Farm Profile] Could not fetch profile from backend API, using fallback state:', err);
-      const user = AuthService.getCurrentUser() || {};
+      console.warn('[Farm Profile] Could not fetch profile from backend API:', err);
+      try {
+        const fallbackRes = await Api.get(`farms/${farmId}/profile`);
+        if (fallbackRes && fallbackRes.success && fallbackRes.data) {
+          populateProfileForm(fallbackRes.data);
+          return;
+        }
+      } catch (e2) {}
+      if (typeof showToast === 'function') {
+        showToast('Unable to load farm profile.', 'error');
+      }
       populateProfileForm({
         farmId: farmId,
-        farmUniqueId: `FARM-${farmId}`,
-        farmName: 'Greenfield Hatchery',
-        ownerName: user.fullName || 'Primary Owner',
-        email: user.email || 'owner@farm.com',
-        phone: user.phoneNumber || '+15550001111',
-        farmAddress: '123 Farm Valley Rd',
-        village: 'Green Valley',
-        district: 'Central District',
-        state: 'California',
-        country: 'USA',
-        pinCode: '90210',
-        latitude: 34.0522,
-        longitude: -118.2437,
-        totalWorkers: 3,
-        totalChickens: 450,
-        createdAt: new Date().toISOString()
+        farmUniqueId: '-',
+        farmName: 'Unable to load farm profile',
+        ownerName: '-',
+        email: '-',
+        phone: '-',
+        authProvider: '-',
+        farmStatus: 'Unavailable',
+        farmAddress: '-',
+        village: '-',
+        district: '-',
+        state: '-',
+        country: '-',
+        pinCode: '-',
+        latitude: null,
+        longitude: null,
+        locationAccuracyMeters: null,
+        locationSource: 'Not configured',
+        locationLastUpdated: null,
+        totalWorkers: 0,
+        totalChickens: 0,
+        createdAt: null
       });
     }
   }
 
-  if (btnEdit) btnEdit.addEventListener('click', () => setEditMode(true));
-  if (btnCancel) btnCancel.addEventListener('click', () => {
-    setEditMode(false);
-    if (currentProfileData) populateProfileForm(currentProfileData);
-  });
-
-  if (btnSave) {
-    btnSave.addEventListener('click', async (e) => {
+  // Edit / Cancel Event Handlers
+  const btnBack = document.getElementById('btn-back-farm-settings');
+  if (btnBack) {
+    btnBack.addEventListener('click', (e) => {
       e.preventDefault();
-      const farmId = getActiveFarmId();
-
-      const farmName = inputName ? inputName.value.trim() : '';
-      const email = inputEmail ? inputEmail.value.trim() : '';
-      const phone = inputPhone ? inputPhone.value.trim() : '';
-      const pinCode = inputPinCode ? inputPinCode.value.trim() : '';
-      const latStr = inputLat ? inputLat.value.trim() : '';
-      const lonStr = inputLon ? inputLon.value.trim() : '';
-
-      if (!farmName) {
-        showToast('Farm name is required.', 'error');
-        return;
+      if (typeof window.switchSettingsTab === 'function') {
+        window.switchSettingsTab('home');
+      } else if (window.history.length > 1) {
+        window.history.back();
+      } else {
+        window.location.href = 'dashboard.html';
       }
-      if (farmName.length > 100) {
-        showToast('Farm name cannot exceed 100 characters.', 'error');
-        return;
-      }
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        showToast('Please enter a valid email address.', 'error');
-        return;
-      }
-      if (pinCode && !/^[0-9]+$/.test(pinCode)) {
-        showToast('PIN code must contain numbers only.', 'error');
-        return;
-      }
+    });
+  }
 
-      let lat = latStr ? parseFloat(latStr) : null;
-      let lon = lonStr ? parseFloat(lonStr) : null;
+  if (btnEdit) {
+    btnEdit.addEventListener('click', (e) => {
+      e.preventDefault();
+      setEditMode(true);
+    });
+  }
 
-      if (lat !== null && (isNaN(lat) || lat < -90 || lat > 90)) {
-        showToast('Latitude must be between -90 and 90.', 'error');
-        return;
-      }
+  function handleCancel(e) {
+    if (e) e.preventDefault();
+    setEditMode(false);
+    if (currentProfileData) {
+      populateProfileForm(currentProfileData);
+    }
+  }
 
-      if (lon !== null && (isNaN(lon) || lon < -180 || lon > 180)) {
-        showToast('Longitude must be between -180 and 180.', 'error');
-        return;
-      }
+  if (btnCancelHeader) btnCancelHeader.addEventListener('click', handleCancel);
+  if (btnCancelFooter) btnCancelFooter.addEventListener('click', handleCancel);
 
-      btnSave.disabled = true;
-      btnSave.innerHTML = '<i class="fa-solid fa-spinner fa-spin-pulse"></i> Saving...';
+  // Save Changes Handler
+  async function handleSave(e) {
+    if (e) e.preventDefault();
+    if (!checkIsPrimaryOwner()) {
+      showToast('Access Denied: Only the Primary Owner can modify farm profile.', 'error');
+      return;
+    }
 
-      const payload = {
-        farmName,
-        email,
-        phone,
-        farmAddress: inputAddress ? inputAddress.value.trim() : '',
-        village: inputVillage ? inputVillage.value.trim() : '',
-        district: inputDistrict ? inputDistrict.value.trim() : '',
-        state: inputState ? inputState.value.trim() : '',
-        country: inputCountry ? inputCountry.value.trim() : '',
-        pinCode,
-        latitude: lat,
-        longitude: lon
-      };
+    const farmId = getActiveFarmId();
+    const farmName = inputFarmName ? inputFarmName.value.trim() : '';
+    const ownerName = inputOwnerName ? inputOwnerName.value.trim() : '';
+    const ownerEmail = inputOwnerEmail ? inputOwnerEmail.value.trim() : '';
+    const ownerPhone = inputOwnerPhone ? inputOwnerPhone.value.trim() : '';
+    const address = inputAddress ? inputAddress.value.trim() : '';
+    const village = inputVillage ? inputVillage.value.trim() : '';
+    const district = inputDistrict ? inputDistrict.value.trim() : '';
+    const state = inputState ? inputState.value.trim() : '';
+    const country = inputCountry ? inputCountry.value.trim() : '';
+    const pinCode = inputPinCode ? inputPinCode.value.trim() : '';
+    const latStr = inputLat ? inputLat.value.trim() : '';
+    const lonStr = inputLon ? inputLon.value.trim() : '';
+    const accStr = inputAccuracyMeters ? inputAccuracyMeters.value.replace(/[^0-9.]/g, '').trim() : '';
+    const locSource = inputLocationSource ? inputLocationSource.value.trim() : 'Manual Entry';
 
-      try {
-        const response = await Api.put(`farms/${farmId}/profile`, payload);
-        if (response && response.success && response.data) {
-          populateProfileForm(response.data);
-          showToast('Farm updated successfully.', 'success');
-          setEditMode(false);
-        } else {
-          throw new Error(response ? response.message : 'Update failed');
+    if (!farmName) {
+      showToast('Farm Name is required.', 'error');
+      if (inputFarmName) inputFarmName.focus();
+      return;
+    }
+
+    if (!ownerName) {
+      showToast('Primary Owner Full Name is required.', 'error');
+      if (inputOwnerName) inputOwnerName.focus();
+      return;
+    }
+
+    if (!ownerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
+      showToast('A valid owner email address is required.', 'error');
+      if (inputOwnerEmail) inputOwnerEmail.focus();
+      return;
+    }
+
+    const ownerPhoneRes = (typeof window !== 'undefined' && window.PhoneUtils)
+      ? window.PhoneUtils.validate(ownerPhone, { required: true })
+      : { valid: /^[0-9]{10}$/.test(ownerPhone), error: 'Enter a valid 10-digit Indian mobile number.' };
+    if (!ownerPhoneRes.valid) {
+      showToast(ownerPhoneRes.error, 'error');
+      if (inputOwnerPhone) inputOwnerPhone.focus();
+      return;
+    }
+
+    if (pinCode && !/^[a-zA-Z0-9\-\s]{3,12}$/.test(pinCode)) {
+      showToast('PIN/Postal code format is invalid.', 'error');
+      if (inputPinCode) inputPinCode.focus();
+      return;
+    }
+
+    let lat = latStr !== '' ? parseFloat(latStr) : null;
+    let lon = lonStr !== '' ? parseFloat(lonStr) : null;
+    let accuracy = accStr !== '' ? parseFloat(accStr) : null;
+
+    if (lat !== null && (isNaN(lat) || lat < -90 || lat > 90)) {
+      showToast('Latitude must be between -90 and 90 degrees.', 'error');
+      if (inputLat) inputLat.focus();
+      return;
+    }
+
+    if (lon !== null && (isNaN(lon) || lon < -180 || lon > 180)) {
+      showToast('Longitude must be between -180 and 180 degrees.', 'error');
+      if (inputLon) inputLon.focus();
+      return;
+    }
+
+    const saveBtns = [btnSaveHeader, btnSaveFooter].filter(Boolean);
+    saveBtns.forEach(btn => {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin-pulse"></i> Saving...';
+    });
+
+    const payload = {
+      farmName: farmName,
+      ownerName: ownerName,
+      email: ownerEmail,
+      phone: ownerPhone,
+      farmAddress: address,
+      village: village,
+      district: district,
+      state: state,
+      country: country,
+      pinCode: pinCode,
+      latitude: lat,
+      longitude: lon,
+      locationAccuracyMeters: accuracy,
+      locationSource: locSource
+    };
+
+    try {
+      const response = await Api.put(`farms/${farmId}/profile`, payload);
+      if (response && response.success && response.data) {
+        const savedData = response.data;
+        if (savedData.farmId && String(savedData.farmId) !== String(farmId)) {
+          localStorage.setItem('poultry_active_farm_id', String(savedData.farmId));
         }
-      } catch (err) {
-        console.error('[Farm Profile] Save Error:', err);
+
+        // Sync local storage user cache
+        try {
+          const currentUser = (typeof AuthService !== 'undefined' && AuthService.getCurrentUser)
+            ? AuthService.getCurrentUser()
+            : (typeof Storage !== 'undefined' && Storage.getUser ? Storage.getUser() : null);
+          if (currentUser) {
+            currentUser.fullName = savedData.ownerName || currentUser.fullName;
+            currentUser.email = savedData.email || currentUser.email;
+            currentUser.phoneNumber = savedData.phone || currentUser.phoneNumber;
+            currentUser.farmName = savedData.farmName || currentUser.farmName;
+            if (typeof Storage !== 'undefined' && Storage.setUser) {
+              Storage.setUser(currentUser);
+            }
+          }
+          if (savedData.farmName) {
+            localStorage.setItem('poultry_active_farm', savedData.farmName);
+            const disp = document.getElementById('active-farm-display-name');
+            if (disp) disp.textContent = savedData.farmName;
+          }
+        } catch (syncErr) {
+          console.warn('[Farm Profile] Cache sync warning:', syncErr);
+        }
+
+        populateProfileForm(savedData);
+        showToast('Farm profile updated successfully.', 'success');
+        setEditMode(false);
+      } else {
+        throw new Error(response ? response.message : 'Update failed');
+      }
+    } catch (err) {
+      console.error('[Farm Profile] Save Error:', err);
+      if (!err.alreadyToasted) {
         const errMsg = err.message || 'Failed to update farm profile.';
         if (errMsg.includes('Only the Primary Farm Owner')) {
           showToast('Access Denied. Only the Primary Farm Owner can edit the farm profile.', 'error');
         } else {
           showToast(errMsg, 'error');
         }
-      } finally {
-        btnSave.disabled = false;
-        btnSave.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save Profile';
       }
-    });
+    } finally {
+      saveBtns.forEach(btn => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save Changes';
+      });
+    }
   }
 
+  if (btnSaveHeader) btnSaveHeader.addEventListener('click', handleSave);
+  if (btnSaveFooter) btnSaveFooter.addEventListener('click', handleSave);
+
+  // Manual Coordinate Input listeners to update preview map
+  function handleManualCoordChange() {
+    const lat = parseFloat(inputLat?.value);
+    const lon = parseFloat(inputLon?.value);
+    if (!isNaN(lat) && !isNaN(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+      updateMapIframe(mapIframeEdit, lat, lon);
+      if (inputLocationSource) inputLocationSource.value = 'Manual Entry';
+      if (previewMarkerStatus) previewMarkerStatus.textContent = `Proposed location at ${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+    }
+  }
+  if (inputLat) {
+    inputLat.addEventListener('input', handleManualCoordChange);
+    inputLat.addEventListener('change', handleManualCoordChange);
+  }
+  if (inputLon) {
+    inputLon.addEventListener('input', handleManualCoordChange);
+    inputLon.addEventListener('change', handleManualCoordChange);
+  }
+
+  // "Use Current Location" Handler (High-Accuracy Geolocation + Reverse Geocoding)
   if (btnUseLocation) {
     btnUseLocation.addEventListener('click', () => {
       if (!navigator.geolocation) {
+        if (gpsStatusBanner) {
+          gpsStatusBanner.style.display = 'block';
+          gpsStatusBanner.innerHTML = `
+            <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: 12px; padding: 14px 18px; color: #991B1B; font-size: 0.88rem; display: flex; align-items: center; gap: 12px;">
+              <i class="fa-solid fa-circle-exclamation" style="font-size: 1.25rem; color: #EF4444; flex-shrink: 0;"></i>
+              <span>Geolocation is not supported by your browser. Please enter farm coordinates manually.</span>
+            </div>
+          `;
+        }
         showToast('Geolocation is not supported by your browser.', 'error');
         return;
       }
@@ -3165,32 +4293,140 @@ function initFarmProfileManagement() {
       btnUseLocation.disabled = true;
       btnUseLocation.innerHTML = '<i class="fa-solid fa-spinner fa-spin-pulse"></i> Locating...';
 
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const lat = parseFloat(pos.coords.latitude.toFixed(6));
-          const lon = parseFloat(pos.coords.longitude.toFixed(6));
+      if (gpsStatusBanner) {
+        gpsStatusBanner.style.display = 'block';
+        gpsStatusBanner.innerHTML = `
+          <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 12px; padding: 14px 18px; color: #1D4ED8; font-size: 0.88rem; display: flex; align-items: center; gap: 12px;">
+            <i class="fa-solid fa-location-crosshairs fa-spin" style="font-size: 1.25rem; color: #2563EB; flex-shrink: 0;"></i>
+            <div>
+              <strong style="display: block; font-size: 0.95rem; margin-bottom: 2px;">Acquiring High-Accuracy GPS Position...</strong>
+              <span style="font-size: 0.82rem; color: #3B82F6;">Requesting hardware GPS coordinates with zero cache delay</span>
+            </div>
+          </div>
+        `;
+      }
 
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = pos.coords.latitude;
+          const lon = pos.coords.longitude;
+          const accuracy = pos.coords.accuracy; // accuracy in meters
+
+          // Retain full precision coordinates
           if (inputLat) inputLat.value = lat;
           if (inputLon) inputLon.value = lon;
-          updateMapIframe(lat, lon);
+          if (inputAccuracyMeters) inputAccuracyMeters.value = accuracy ? `Approx. ${Math.round(accuracy)} m` : 'Detected';
+          if (inputLocationSource) inputLocationSource.value = 'Device GPS';
+          if (inputLocationStatus) inputLocationStatus.value = 'Proposed — Review before save';
 
-          btnUseLocation.disabled = false;
-          btnUseLocation.innerHTML = '<i class="fa-solid fa-location-crosshairs" style="color:#4CAF50;"></i> Use Current Location';
-          showToast(`Location captured: ${lat}, ${lon}`, 'success');
+          // Update proposed map preview
+          updateMapIframe(mapIframeEdit, lat, lon);
+          if (previewMarkerStatus) {
+            previewMarkerStatus.textContent = `Proposed location at ${Number(lat).toFixed(6)}, ${Number(lon).toFixed(6)}`;
+          }
+
+          const accNum = accuracy ? Math.round(accuracy) : 15;
+
+          // Reverse geocode via backend provider
+          try {
+            const accParam = accuracy ? `&accuracy=${accuracy}` : '';
+            const revRes = await Api.get(`location/reverse-geocode?lat=${lat}&lon=${lon}${accParam}`);
+            if (revRes && revRes.success && revRes.data) {
+              const geo = revRes.data;
+              if (geo.address && inputAddress) inputAddress.value = geo.address;
+              if (geo.village && inputVillage) inputVillage.value = geo.village;
+              if (geo.district && inputDistrict) inputDistrict.value = geo.district;
+              if (geo.state && inputState) inputState.value = geo.state;
+              if (geo.country && inputCountry) inputCountry.value = geo.country;
+              if (geo.pinCode && inputPinCode) inputPinCode.value = geo.pinCode;
+
+              const locContext = geo.village ? `${geo.village}, ${geo.district || ''}` : (geo.district || geo.state || '');
+
+              if (gpsStatusBanner) {
+                gpsStatusBanner.innerHTML = `
+                  <div style="background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 12px; padding: 14px 18px; color: #065F46; font-size: 0.88rem; display: flex; align-items: flex-start; gap: 12px;">
+                    <i class="fa-solid fa-circle-check" style="font-size: 1.3rem; color: #10B981; margin-top: 2px; flex-shrink: 0;"></i>
+                    <div style="display: flex; flex-direction: column; gap: 4px; line-height: 1.45;">
+                      <strong style="color: #065F46; font-size: 0.95rem;">✓ Location detected</strong>
+                      <div><span style="font-weight: 600; color: #047857;">Accuracy:</span> Approximately ${accNum} m</div>
+                      <div><span style="font-weight: 600; color: #047857;">Address fields:</span> Updated from reverse geocoding ${locContext ? `(${locContext})` : ''}</div>
+                      <div style="margin-top: 4px; font-weight: 600; color: #0F766E;"><i class="fa-solid fa-arrow-down" style="margin-right: 4px;"></i> Status: Review proposed details below before saving</div>
+                    </div>
+                  </div>
+                `;
+              }
+              showToast(`Location detected (~${accNum} m)`, 'success');
+            } else {
+              if (gpsStatusBanner) {
+                gpsStatusBanner.innerHTML = `
+                  <div style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 12px; padding: 14px 18px; color: #92400E; font-size: 0.88rem; display: flex; align-items: flex-start; gap: 12px;">
+                    <i class="fa-solid fa-triangle-exclamation" style="font-size: 1.25rem; color: #F59E0B; margin-top: 2px; flex-shrink: 0;"></i>
+                    <div style="line-height: 1.45;">
+                      <strong style="font-size: 0.95rem;">✓ Coordinates captured (~${accNum} m)</strong>
+                      <div>Address lookup could not resolve automatic details. Coordinates have been updated; you can review or enter the address manually below.</div>
+                    </div>
+                  </div>
+                `;
+              }
+              showToast(`Coordinates captured (~${accNum} m)`, 'info');
+            }
+          } catch (geoErr) {
+            console.warn('[Reverse Geocode] Provider call error:', geoErr);
+            if (gpsStatusBanner) {
+              gpsStatusBanner.innerHTML = `
+                <div style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 12px; padding: 14px 18px; color: #92400E; font-size: 0.88rem; display: flex; align-items: flex-start; gap: 12px;">
+                  <i class="fa-solid fa-triangle-exclamation" style="font-size: 1.25rem; color: #F59E0B; margin-top: 2px; flex-shrink: 0;"></i>
+                  <div style="line-height: 1.45;">
+                    <strong style="font-size: 0.95rem;">✓ Coordinates captured (~${accNum} m)</strong>
+                    <div>Address lookup timed out. Coordinates have been updated; you can review or enter the address manually below.</div>
+                  </div>
+                </div>
+              `;
+            }
+          } finally {
+            btnUseLocation.disabled = false;
+            btnUseLocation.innerHTML = '<i class="fa-solid fa-location-crosshairs"></i> Use Current Location';
+          }
         },
         (err) => {
           console.warn('[GPS Geolocation] Error:', err);
           btnUseLocation.disabled = false;
-          btnUseLocation.innerHTML = '<i class="fa-solid fa-location-crosshairs" style="color:#4CAF50;"></i> Use Current Location';
-          showToast('Could not retrieve current location. Please check browser permissions.', 'error');
+          btnUseLocation.innerHTML = '<i class="fa-solid fa-location-crosshairs"></i> Use Current Location';
+
+          let msg = 'Unable to detect your current location. Please try again or enter coordinates manually.';
+          if (err.code === 1) { // PERMISSION_DENIED
+            msg = 'Location permission was denied. Please allow location access in your browser or enter coordinates manually.';
+          } else if (err.code === 2) { // POSITION_UNAVAILABLE
+            msg = 'Location is unavailable from your device. Please enter coordinates manually.';
+          } else if (err.code === 3) { // TIMEOUT
+            msg = 'Location detection timed out. Please try again or enter coordinates manually.';
+          }
+
+          if (gpsStatusBanner) {
+            gpsStatusBanner.style.display = 'block';
+            gpsStatusBanner.innerHTML = `
+              <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: 12px; padding: 14px 18px; color: #991B1B; font-size: 0.88rem; display: flex; align-items: center; gap: 12px;">
+                <i class="fa-solid fa-circle-exclamation" style="font-size: 1.25rem; color: #EF4444; flex-shrink: 0;"></i>
+                <span>${msg}</span>
+              </div>
+            `;
+          }
+          showToast(msg, 'error');
         },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
     });
   }
 
+  // Logo Upload & Delete Handlers
   if (btnUploadLogo && fileLogoInput) {
-    btnUploadLogo.addEventListener('click', () => fileLogoInput.click());
+    btnUploadLogo.addEventListener('click', () => {
+      if (!checkIsPrimaryOwner()) {
+        showToast('Only the Primary Owner can upload farm logo.', 'error');
+        return;
+      }
+      fileLogoInput.click();
+    });
 
     fileLogoInput.addEventListener('change', async () => {
       const file = fileLogoInput.files[0];
@@ -3242,6 +4478,10 @@ function initFarmProfileManagement() {
 
   if (btnRemoveLogo) {
     btnRemoveLogo.addEventListener('click', async () => {
+      if (!checkIsPrimaryOwner()) {
+        showToast('Only the Primary Owner can remove farm logo.', 'error');
+        return;
+      }
       if (!confirm('Are you sure you want to remove the farm logo?')) return;
 
       const farmId = getActiveFarmId();
@@ -4776,38 +6016,38 @@ function initWorkerProductivityDashboard() {
       const bestBadge = document.getElementById("dash-best-worker-badge");
       if (bestBadge) bestBadge.textContent = `Top: ${summary.bestPerformingWorker || 'WORKER'}`;
 
-      // Worker Leaderboard Cards
+      // Worker Leaderboard Cards (Compact)
       const lbContainer = document.getElementById("dash-worker-leaderboard-container");
       if (lbContainer && summary.workerLeaderboard) {
-        lbContainer.innerHTML = summary.workerLeaderboard.map(w => `
-          <div style="display: flex; justify-content: space-between; align-items: center; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 8px 12px;">
+        lbContainer.innerHTML = summary.workerLeaderboard.slice(0, 2).map(w => `
+          <div style="display: flex; justify-content: space-between; align-items: center; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 6px 10px;">
             <div style="display: flex; align-items: center; gap: 8px;">
-              <div style="width: 28px; height: 28px; border-radius: 50%; background: #2563EB; color: white; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.75rem;">
+              <div style="width: 26px; height: 26px; border-radius: 50%; background: #2563EB; color: white; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.72rem;">
                 ${w.workerName ? w.workerName.charAt(0) : 'W'}
               </div>
               <div>
-                <div style="font-size: 0.8rem; font-weight: 800; color: #0F172A;">${w.workerName}</div>
-                <div style="font-size: 0.7rem; color: #64748B;">Assigned: ${w.assignedHens} | Done: ${w.completedHens}</div>
+                <div style="font-size: 0.78rem; font-weight: 800; color: #0F172A; line-height: 1.1;">${w.workerName}</div>
+                <div style="font-size: 0.68rem; color: #64748B;">Done: ${w.completedHens} / ${w.assignedHens}</div>
               </div>
             </div>
             <div style="text-align: right;">
-              <span style="font-size: 0.82rem; font-weight: 800; color: #059669;">${w.completionRatePercentage}%</span>
-              <div style="font-size: 0.68rem; color: #94A3B8;">${w.avgResponseTime || '5m'} avg</div>
+              <span style="font-size: 0.8rem; font-weight: 800; color: #059669;">${w.completionRatePercentage}%</span>
+              <div style="font-size: 0.65rem; color: #94A3B8;">${w.avgResponseTime || '5m'}</div>
             </div>
           </div>
         `).join("");
       }
 
-      // Live Activity Stream Log
+      // Live Activity Stream Log (Compact: 4-6 latest activities)
       const activityContainer = document.getElementById("dash-live-activity-container");
       if (activityContainer && summary.liveActivityFeed) {
-        activityContainer.innerHTML = summary.liveActivityFeed.map(act => `
-          <div style="display: flex; justify-content: space-between; align-items: center; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 8px 12px; font-size: 0.78rem;">
-            <div style="display: flex; align-items: center; gap: 6px;">
-              <span style="color: ${act.eventType === 'COMPLETED' ? '#059669' : '#D97706'}; font-weight: 800;"><i class="fa-solid fa-circle-dot"></i></span>
-              <span style="font-weight: 700; color: #334155;">${act.description}</span>
+        activityContainer.innerHTML = summary.liveActivityFeed.slice(0, 5).map(act => `
+          <div style="display: flex; justify-content: space-between; align-items: center; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 6px 10px; font-size: 0.75rem;">
+            <div style="display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+              <span style="color: ${act.eventType === 'COMPLETED' ? '#059669' : '#D97706'}; font-weight: 800; font-size: 0.65rem;"><i class="fa-solid fa-circle-dot"></i></span>
+              <span style="font-weight: 600; color: #334155; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${act.description}</span>
             </div>
-            <span style="color: #94A3B8; font-weight: 600; font-size: 0.7rem;">${act.timestamp}</span>
+            <span style="color: #94A3B8; font-weight: 600; font-size: 0.68rem; margin-left: 6px; white-space: nowrap;">${act.timestamp}</span>
           </div>
         `).join("");
       }
@@ -4837,8 +6077,13 @@ document.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
     document.querySelectorAll('select').forEach(sel => {
       if (sel.closest('.custom-select-wrapper')) return;
-      if (sel.id.includes('breed')) return;
-      if (sel.classList.contains('native-select')) return;
+      if (sel.classList.contains('native-select') || 
+          sel.closest('#modal-new-sale-container') || 
+          sel.closest('.sales-form-group') || 
+          sel.closest('.sales-history-filter-bar') ||
+          sel.closest('#inventory-filters-panel') ||
+          sel.closest('.inventory-filter-control') ||
+          sel.closest('.inventory-filter-field')) return;
       
       window.makePremiumSelect(sel.id);
     });
@@ -5179,15 +6424,18 @@ window.openUpdateChickenModule = async function(preselectedId = null) {
         if (catVal === 'BROILER') categoryKey = "Broiler";
         else if (catVal === 'LAYER') categoryKey = "Layer";
         else if (catVal === 'COUNTRY_CHICKEN') categoryKey = "Country Chicken";
+        else if (catVal === 'CHICK') categoryKey = "Chick";
+        else if (catVal === 'ROOSTER') categoryKey = "Rooster";
         else categoryKey = "Other";
 
         breedSelect.innerHTML = '';
         const list = (window.BREED_CATEGORIES && window.BREED_CATEGORIES[categoryKey]) ? window.BREED_CATEGORIES[categoryKey] : [
+          { value: 'PERUVIDAI', text: 'Peruvidai' },
+          { value: 'SIRUVIDAI', text: 'Siruvidai' },
+          { value: 'CROSS', text: 'Cross' },
           { value: 'COBB_500', text: 'Cobb 500' },
           { value: 'ROSS_308', text: 'Ross 308' },
           { value: 'COUNTRY_CHICKEN', text: 'Country Chicken' },
-          { value: 'SIRUVEDAI', text: 'Siruvedai' },
-          { value: 'PERUVIDAI', text: 'Peruvedai' },
           { value: 'KATTUSEVAI', text: 'Kattusevai' },
           { value: 'ASEEL', text: 'Aseel' },
           { value: 'KADAKNATH', text: 'Kadaknath' },

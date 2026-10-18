@@ -17,4 +17,7 @@ public class AuthResponse {
     private UserDto user;
     private String systemRole;
     private String currentFarmRole;
+    private Long farmId;
+    private String farmUniqueId;
+    private String farmName;
 }

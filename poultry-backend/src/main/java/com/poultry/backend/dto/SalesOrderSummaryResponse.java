@@ -29,6 +29,9 @@ public class SalesOrderSummaryResponse {
     private Double amountPaid;
     private Double balanceAmount;
     private SalesOrderStatus status;
+    private Double totalQuantity;
+    private String remarks;
+    private Long farmId;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

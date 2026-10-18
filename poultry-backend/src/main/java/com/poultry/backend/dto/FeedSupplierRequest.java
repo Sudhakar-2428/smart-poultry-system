@@ -25,6 +25,7 @@ public class FeedSupplierRequest {
 
     private String contactPerson;
 
+    @jakarta.validation.constraints.Pattern(regexp = "^$|^[0-9]{10}$", message = "Enter a valid 10-digit Indian mobile number.")
     private String phoneNumber;
 
     @Email(message = "Invalid email format")

@@ -14,6 +14,8 @@
   
   <!-- Core Stylesheet -->
   <link rel="stylesheet" href="style.css">
+  <script src="theme-manager.js"></script>
+  <script src="i18n.js"></script>
 </head>
 <body>
 
@@ -72,7 +74,7 @@
       <!-- CTA Buttons -->
       <div class="header-ctas">
         <a href="login.html" class="btn btn-text active color-green">Login</a>
-        <a href="signup.html" class="btn btn-primary">Get Started</a>
+        <a href="register.html" class="btn btn-primary">Get Started</a>
       </div>
 
       <!-- Mobile Toggle Button -->
@@ -129,6 +131,9 @@
               <h2>Smart<span>Poultry</span></h2>
             </div>
 
+            <!-- Alert Message Banner -->
+            <div id="auth-alert" style="display: none;"></div>
+
             <!-- Login Form -->
             <form class="contact-form" id="login-form">
               
@@ -139,7 +144,12 @@
 
               <div class="form-group">
                 <label for="login-pass">Password</label>
-                <input type="password" id="login-pass" placeholder="••••••••" required autocomplete="current-password">
+                <div class="password-input-wrap">
+                  <input type="password" id="login-pass" placeholder="••••••••" required autocomplete="current-password">
+                  <button type="button" class="password-toggle-btn" aria-label="Show password" tabindex="0">
+                    <i class="fa-regular fa-eye"></i>
+                  </button>
+                </div>
               </div>
 
               <!-- Options Flex Row -->
@@ -148,16 +158,16 @@
                   <input type="checkbox" id="login-remember">
                   Remember Me
                 </label>
-                <a href="#" class="forgot-pass" onclick="event.preventDefault(); alert('Reset password link dispatched to email.');">Forgot Password?</a>
+                <a href="forgot-password.html" class="forgot-pass">Forgot Password?</a>
               </div>
 
               <!-- Action buttons -->
               <button type="submit" class="btn btn-primary btn-block">Login</button>
               
-              <!-- Google sign-in option -->
+              <!-- Google sign-in option (Primary Owner Only) -->
               <div class="auth-divider">or</div>
               
-              <button type="button" class="btn btn-google btn-block" onclick="alert('Redirecting to Google Secure Authentication...');">
+              <button type="button" class="btn btn-google btn-block" id="btn-google-login">
                 <!-- Google Flat Icon SVG -->
                 <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
                   <path d="M44.5 24.57c0-1.57-.14-3.08-.4-4.57H24v8.65h11.5c-.5 2.68-2 4.96-4.27 6.49v5.4h6.92c4.05-3.73 6.35-9.22 6.35-15.97z" fill="#4285F4"/>
@@ -165,12 +175,12 @@
                   <path d="M12.44 28.01a12.56 12.56 0 0 1-.65-3.99c0-1.39.24-2.73.65-3.99V14.4H5.48a23.94 23.94 0 0 0 0 19.18l6.96-5.57z" fill="#FBBC05"/>
                   <path d="M24 11.5c3.08 0 5.85 1.06 8.02 3.15l6.02-6.02C34.4 5.37 29.63 3.5 24 3.5 15.94 3.5 8.94 8.44 5.48 15.57l6.96 5.57c1.63-4.9 6.18-8.54 11.56-8.54z" fill="#EA4335"/>
                 </svg>
-                Continue with Google
+                <span class="btn-text-label">Continue with Google</span>
               </button>
 
               <!-- Create Account Link -->
               <div class="auth-footer-link">
-                Don't have an account? <a href="signup.html">Create Account</a>
+                Don't have an account? <a href="register.html">New Registration</a>
               </div>
 
             </form>

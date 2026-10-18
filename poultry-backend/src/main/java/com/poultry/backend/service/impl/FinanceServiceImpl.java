@@ -7,7 +7,12 @@ import com.poultry.backend.exception.DuplicateRecordException;
 import com.poultry.backend.exception.NotFoundException;
 import com.poultry.backend.exception.ValidationException;
 import com.poultry.backend.mapper.FinanceMapper;
-import com.poultry.backend.repository.*;
+import com.poultry.backend.repository.LedgerAccountRepository;
+import com.poultry.backend.repository.LedgerTransactionRepository;
+import com.poultry.backend.repository.IncomeCategoryRepository;
+import com.poultry.backend.repository.ExpenseCategoryRepository;
+import com.poultry.backend.repository.FarmSettingRepository;
+import com.poultry.backend.repository.NotificationRepository;
 import com.poultry.backend.service.FinanceService;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +22,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,12 +43,82 @@ public class FinanceServiceImpl implements FinanceService {
     private final FarmSettingRepository farmSettingRepository;
     private final NotificationRepository notificationRepository;
     private final FinanceMapper mapper;
+    private final com.poultry.backend.security.FarmSecurityContext farmSecurityContext;
 
     private String getCurrentUser() {
         if (SecurityContextHolder.getContext().getAuthentication() != null) {
             return SecurityContextHolder.getContext().getAuthentication().getName();
         }
         return "SYSTEM";
+    }
+
+    @jakarta.annotation.PostConstruct
+    @Transactional
+    public void initDefaults() {
+        try {
+            // Default cash account
+            if (accountRepository.count() == 0) {
+                accountRepository.save(LedgerAccount.builder()
+                        .accountCode("DEFAULT_CASH")
+                        .accountName("Main Farm Cash Account")
+                        .accountType(AccountType.CASH)
+                        .openingBalance(0.0)
+                        .currentBalance(0.0)
+                        .description("Primary Farm Operating Cash Account")
+                        .status(Status.ACTIVE)
+                        .build());
+            }
+
+            // Standard Income Categories
+            String[][] standardIncomeCats = {
+                {"CHICKEN_SALES", "Chicken Sales", "Revenue from live chicken and bird sales"},
+                {"CHICK_SALES", "Chick Sales", "Revenue from day-old and growing chick sales"},
+                {"EGG_SALES", "Egg Sales", "Revenue from table and hatching egg sales"},
+                {"SALES_INCOME", "Sales Revenue Income", "Automatic sales order income transactions"},
+                {"OTHER_FARM_INCOME", "Other Farm Income", "Farm produce, manure, and feather revenue"},
+                {"SUBSIDY_SUPPORT", "Subsidy / Support", "Government grants, agricultural subsidies, and aid"},
+                {"MISC_INCOME", "Miscellaneous Income", "Incidental farm receipts and sundry earnings"}
+            };
+
+            for (String[] cat : standardIncomeCats) {
+                if (!incomeCategoryRepository.existsByCategoryCode(cat[0])) {
+                    incomeCategoryRepository.save(IncomeCategory.builder()
+                            .categoryCode(cat[0])
+                            .categoryName(cat[1])
+                            .description(cat[2])
+                            .status(Status.ACTIVE)
+                            .build());
+                }
+            }
+
+            // Standard Expense Categories
+            String[][] standardExpenseCats = {
+                {"FEED_EXPENSE", "Feed", "Commercial feed, mash, pellet, and grain purchases"},
+                {"MEDICINE_EXPENSE", "Medicine", "Veterinary antibiotics, vitamins, and healthcare supplies"},
+                {"VACCINATION_EXPENSE", "Vaccination", "Biological immunizations, vaccine vials, and administration costs"},
+                {"CHICKEN_PURCHASE", "Chicken Purchase", "Breeding stock and chick acquisition investments"},
+                {"EQUIPMENT_EXPENSE", "Equipment", "Feeders, drinkers, lighting, brooders, and coop implements"},
+                {"ELECTRICITY_EXPENSE", "Electricity", "Coop illumination, warming lamps, and utility bills"},
+                {"LABOUR_EXPENSE", "Labour", "Farm staff wages, worker compensation, and caretaking"},
+                {"TRANSPORTATION_EXPENSE", "Transportation", "Logistics, bird delivery, and feed freight expenses"},
+                {"MAINTENANCE_EXPENSE", "Maintenance", "Coop sanitization, repairs, and pen fencing maintenance"},
+                {"FARM_INFRASTRUCTURE", "Farm Infrastructure", "Shed expansion, roofing, security, and capital outlays"},
+                {"OTHER_EXPENSE", "Other", "Sundry operational charges and unclassified farm expenses"}
+            };
+
+            for (String[] cat : standardExpenseCats) {
+                if (!expenseCategoryRepository.existsByCategoryCode(cat[0])) {
+                    expenseCategoryRepository.save(ExpenseCategory.builder()
+                            .categoryCode(cat[0])
+                            .categoryName(cat[1])
+                            .description(cat[2])
+                            .status(Status.ACTIVE)
+                            .build());
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Non-fatal note: Default finance categories/accounts check encountered: {}", e.getMessage());
+        }
     }
 
     // --- Ledger Accounts ---
@@ -144,6 +220,7 @@ public class FinanceServiceImpl implements FinanceService {
     // --- Manual Transactions ---
     @Override
     @Transactional
+    @CacheEvict(value = "reports", allEntries = true)
     public LedgerTransactionResponse createManualTransaction(LedgerTransactionRequest request) {
         log.info("Creating manual transaction of type: {}", request.getTransactionType());
         
@@ -160,21 +237,51 @@ public class FinanceServiceImpl implements FinanceService {
             throw new DuplicateRecordException("Transaction code '" + txCode + "' is already registered.");
         }
 
-        LedgerAccount sourceAccount = accountRepository.findById(request.getLedgerAccountId())
-                .orElseThrow(() -> new NotFoundException("Ledger account not found with ID: " + request.getLedgerAccountId()));
+        LedgerAccount sourceAccount;
+        if (request.getLedgerAccountId() != null) {
+            sourceAccount = accountRepository.findById(request.getLedgerAccountId())
+                    .orElseThrow(() -> new NotFoundException("Ledger account not found with ID: " + request.getLedgerAccountId()));
+        } else {
+            sourceAccount = accountRepository.findAll().stream()
+                    .filter(a -> a.getStatus() == Status.ACTIVE)
+                    .findFirst()
+                    .orElseGet(() -> accountRepository.save(LedgerAccount.builder()
+                            .accountCode("DEFAULT_CASH")
+                            .accountName("Main Farm Cash Account")
+                            .accountType(AccountType.CASH)
+                            .openingBalance(0.0)
+                            .currentBalance(0.0)
+                            .description("Primary Farm Operating Cash Account")
+                            .status(Status.ACTIVE)
+                            .build()));
+        }
 
         if (sourceAccount.getStatus() != Status.ACTIVE) {
             throw new ValidationException("Cannot post transactions to inactive accounts.");
         }
 
         String username = getCurrentUser();
+        Long farmId = request.getFarmId();
+        if (farmId == null) {
+            farmId = farmSecurityContext.resolveAuthorizedFarmId(null);
+        }
 
         if (request.getTransactionType() == TransactionType.INCOME) {
-            if (request.getIncomeCategoryId() == null) {
-                throw new ValidationException("Income category ID is required for INCOME transactions.");
+            IncomeCategory incomeCategory;
+            if (request.getIncomeCategoryId() != null) {
+                incomeCategory = incomeCategoryRepository.findById(request.getIncomeCategoryId())
+                        .orElseThrow(() -> new NotFoundException("Income category not found: " + request.getIncomeCategoryId()));
+            } else {
+                incomeCategory = incomeCategoryRepository.findAll().stream()
+                        .filter(c -> c.getStatus() == Status.ACTIVE)
+                        .findFirst()
+                        .orElseGet(() -> incomeCategoryRepository.save(IncomeCategory.builder()
+                                .categoryCode("MISC_INCOME")
+                                .categoryName("Miscellaneous Income")
+                                .description("General Farm Income")
+                                .status(Status.ACTIVE)
+                                .build()));
             }
-            IncomeCategory incomeCategory = incomeCategoryRepository.findById(request.getIncomeCategoryId())
-                    .orElseThrow(() -> new NotFoundException("Income category not found: " + request.getIncomeCategoryId()));
 
             if (incomeCategory.getStatus() != Status.ACTIVE) {
                 throw new ValidationException("Cannot associate inactive income categories.");
@@ -184,6 +291,11 @@ public class FinanceServiceImpl implements FinanceService {
             accountRepository.save(sourceAccount);
             log.info("AUDIT: Balance Updated. Account: {}, New Balance: {}", sourceAccount.getAccountCode(), sourceAccount.getCurrentBalance());
 
+            String desc = request.getDescription();
+            if (desc == null || desc.trim().isEmpty()) {
+                desc = incomeCategory.getCategoryName() != null ? incomeCategory.getCategoryName() : "Income Transaction";
+            }
+
             LedgerTransaction tx = LedgerTransaction.builder()
                     .transactionCode(txCode)
                     .transactionDate(request.getTransactionDate())
@@ -191,11 +303,12 @@ public class FinanceServiceImpl implements FinanceService {
                     .ledgerAccount(sourceAccount)
                     .incomeCategory(incomeCategory)
                     .referenceType(ReferenceType.MANUAL)
-                    .description(request.getDescription())
+                    .description(desc)
                     .amount(request.getAmount())
                     .paymentMethod(request.getPaymentMethod())
                     .createdBy(username)
                     .remarks(request.getRemarks())
+                    .farmId(farmId)
                     .build();
 
             LedgerTransaction saved = transactionRepository.save(tx);
@@ -206,11 +319,21 @@ public class FinanceServiceImpl implements FinanceService {
             return mapper.toResponse(saved);
 
         } else if (request.getTransactionType() == TransactionType.EXPENSE) {
-            if (request.getExpenseCategoryId() == null) {
-                throw new ValidationException("Expense category ID is required for EXPENSE transactions.");
+            ExpenseCategory expenseCategory;
+            if (request.getExpenseCategoryId() != null) {
+                expenseCategory = expenseCategoryRepository.findById(request.getExpenseCategoryId())
+                        .orElseThrow(() -> new NotFoundException("Expense category not found: " + request.getExpenseCategoryId()));
+            } else {
+                expenseCategory = expenseCategoryRepository.findAll().stream()
+                        .filter(c -> c.getStatus() == Status.ACTIVE)
+                        .findFirst()
+                        .orElseGet(() -> expenseCategoryRepository.save(ExpenseCategory.builder()
+                                .categoryCode("OTHER_EXPENSE")
+                                .categoryName("Other")
+                                .description("General Farm Expense")
+                                .status(Status.ACTIVE)
+                                .build()));
             }
-            ExpenseCategory expenseCategory = expenseCategoryRepository.findById(request.getExpenseCategoryId())
-                    .orElseThrow(() -> new NotFoundException("Expense category not found: " + request.getExpenseCategoryId()));
 
             if (expenseCategory.getStatus() != Status.ACTIVE) {
                 throw new ValidationException("Cannot associate inactive expense categories.");
@@ -228,6 +351,11 @@ public class FinanceServiceImpl implements FinanceService {
 
             checkNegativeBalanceThreshold(sourceAccount);
 
+            String desc = request.getDescription();
+            if (desc == null || desc.trim().isEmpty()) {
+                desc = expenseCategory.getCategoryName() != null ? expenseCategory.getCategoryName() : "Expense Transaction";
+            }
+
             LedgerTransaction tx = LedgerTransaction.builder()
                     .transactionCode(txCode)
                     .transactionDate(request.getTransactionDate())
@@ -235,11 +363,12 @@ public class FinanceServiceImpl implements FinanceService {
                     .ledgerAccount(sourceAccount)
                     .expenseCategory(expenseCategory)
                     .referenceType(ReferenceType.MANUAL)
-                    .description(request.getDescription())
+                    .description(desc)
                     .amount(request.getAmount())
                     .paymentMethod(request.getPaymentMethod())
                     .createdBy(username)
                     .remarks(request.getRemarks())
+                    .farmId(farmId)
                     .build();
 
             LedgerTransaction saved = transactionRepository.save(tx);
@@ -293,6 +422,7 @@ public class FinanceServiceImpl implements FinanceService {
                     .paymentMethod(request.getPaymentMethod())
                     .createdBy(username)
                     .remarks(request.getRemarks())
+                    .farmId(farmId)
                     .build();
 
             // Record Transfer In on Target Account
@@ -307,6 +437,7 @@ public class FinanceServiceImpl implements FinanceService {
                     .paymentMethod(request.getPaymentMethod())
                     .createdBy(username)
                     .remarks(request.getRemarks())
+                    .farmId(farmId)
                     .build();
 
             transactionRepository.save(targetTx);
@@ -331,6 +462,7 @@ public class FinanceServiceImpl implements FinanceService {
     @Override
     @Transactional(readOnly = true)
     public Page<LedgerTransactionResponse> searchLedgerTransactions(
+            Long farmId,
             TransactionType transactionType,
             ReferenceType referenceType,
             Long ledgerAccountId,
@@ -343,11 +475,14 @@ public class FinanceServiceImpl implements FinanceService {
             Double maxAmount,
             Pageable pageable
     ) {
-        log.info("Searching ledger transactions with criteria");
+        log.info("Searching ledger transactions with criteria for farmId: {}", farmId);
 
         Specification<LedgerTransaction> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
+            if (farmId != null) {
+                predicates.add(cb.equal(root.get("farmId"), farmId));
+            }
             if (transactionType != null) {
                 predicates.add(cb.equal(root.get("transactionType"), transactionType));
             }
@@ -388,6 +523,7 @@ public class FinanceServiceImpl implements FinanceService {
     // --- Automatic Event Listener Integration ---
     @EventListener
     @Transactional
+    @CacheEvict(value = "reports", allEntries = true)
     public void handleFinanceEvent(FinanceEvent event) {
         log.info("Received FinanceEvent hook. Reference ID: {}, Type: {}", event.getReferenceId(), event.getEventType());
 
@@ -470,6 +606,7 @@ public class FinanceServiceImpl implements FinanceService {
                     .amount(event.getAmount())
                     .paymentMethod(PaymentMethod.CASH)
                     .createdBy("SYSTEM")
+                    .farmId(event.getFarmId())
                     .build();
 
             LedgerTransaction saved = transactionRepository.save(tx);
@@ -513,6 +650,7 @@ public class FinanceServiceImpl implements FinanceService {
                     .amount(event.getAmount())
                     .paymentMethod(PaymentMethod.CASH)
                     .createdBy("SYSTEM")
+                    .farmId(event.getFarmId())
                     .build();
 
             LedgerTransaction saved = transactionRepository.save(tx);
@@ -524,31 +662,34 @@ public class FinanceServiceImpl implements FinanceService {
 
     // --- Reporting Service Implementations ---
     @Override
-    public Double getTotalIncome() {
+    public Double getTotalIncome(Long farmId) {
         return transactionRepository.findAll().stream()
+                .filter(tx -> (farmId == null || (tx.getFarmId() != null && tx.getFarmId().equals(farmId))))
                 .filter(tx -> tx.getTransactionType() == TransactionType.INCOME)
                 .mapToDouble(LedgerTransaction::getAmount)
                 .sum();
     }
 
     @Override
-    public Double getTotalExpense() {
+    public Double getTotalExpense(Long farmId) {
         return transactionRepository.findAll().stream()
+                .filter(tx -> (farmId == null || (tx.getFarmId() != null && tx.getFarmId().equals(farmId))))
                 .filter(tx -> tx.getTransactionType() == TransactionType.EXPENSE)
                 .mapToDouble(LedgerTransaction::getAmount)
                 .sum();
     }
 
     @Override
-    public Double getNetProfit() {
-        return getTotalIncome() - getTotalExpense();
+    public Double getNetProfit(Long farmId) {
+        return getTotalIncome(farmId) - getTotalExpense(farmId);
     }
 
     @Override
-    public Double getMonthlyIncome(int year, int month) {
+    public Double getMonthlyIncome(int year, int month, Long farmId) {
         LocalDate start = LocalDate.of(year, month, 1);
         LocalDate end = start.plusMonths(1).minusDays(1);
         return transactionRepository.findAll().stream()
+                .filter(tx -> (farmId == null || (tx.getFarmId() != null && tx.getFarmId().equals(farmId))))
                 .filter(tx -> tx.getTransactionType() == TransactionType.INCOME)
                 .filter(tx -> !tx.getTransactionDate().isBefore(start) && !tx.getTransactionDate().isAfter(end))
                 .mapToDouble(LedgerTransaction::getAmount)
@@ -556,10 +697,11 @@ public class FinanceServiceImpl implements FinanceService {
     }
 
     @Override
-    public Double getMonthlyExpense(int year, int month) {
+    public Double getMonthlyExpense(int year, int month, Long farmId) {
         LocalDate start = LocalDate.of(year, month, 1);
         LocalDate end = start.plusMonths(1).minusDays(1);
         return transactionRepository.findAll().stream()
+                .filter(tx -> (farmId == null || (tx.getFarmId() != null && tx.getFarmId().equals(farmId))))
                 .filter(tx -> tx.getTransactionType() == TransactionType.EXPENSE)
                 .filter(tx -> !tx.getTransactionDate().isBefore(start) && !tx.getTransactionDate().isAfter(end))
                 .mapToDouble(LedgerTransaction::getAmount)
@@ -567,8 +709,9 @@ public class FinanceServiceImpl implements FinanceService {
     }
 
     @Override
-    public Double getCashFlow(LocalDate startDate, LocalDate endDate) {
+    public Double getCashFlow(LocalDate startDate, LocalDate endDate, Long farmId) {
         double income = transactionRepository.findAll().stream()
+                .filter(tx -> (farmId == null || (tx.getFarmId() != null && tx.getFarmId().equals(farmId))))
                 .filter(tx -> tx.getTransactionType() == TransactionType.INCOME)
                 .filter(tx -> (startDate == null || !tx.getTransactionDate().isBefore(startDate))
                            && (endDate == null || !tx.getTransactionDate().isAfter(endDate)))
@@ -576,6 +719,7 @@ public class FinanceServiceImpl implements FinanceService {
                 .sum();
 
         double expense = transactionRepository.findAll().stream()
+                .filter(tx -> (farmId == null || (tx.getFarmId() != null && tx.getFarmId().equals(farmId))))
                 .filter(tx -> tx.getTransactionType() == TransactionType.EXPENSE)
                 .filter(tx -> (startDate == null || !tx.getTransactionDate().isBefore(startDate))
                            && (endDate == null || !tx.getTransactionDate().isAfter(endDate)))
@@ -586,14 +730,19 @@ public class FinanceServiceImpl implements FinanceService {
     }
 
     @Override
-    public Map<String, Double> getAccountBalances() {
+    public Map<String, Double> getAccountBalances(Long farmId) {
+        if (farmId != null) {
+            double netBalance = getCashFlow(null, null, farmId);
+            return Collections.singletonMap("Farm Operating Cash Account", Math.max(0.0, netBalance));
+        }
         return accountRepository.findAll().stream()
                 .collect(Collectors.toMap(LedgerAccount::getAccountName, LedgerAccount::getCurrentBalance));
     }
 
     @Override
-    public Map<String, Double> getExpenseByCategory() {
+    public Map<String, Double> getExpenseByCategory(Long farmId) {
         return transactionRepository.findAll().stream()
+                .filter(tx -> (farmId == null || (tx.getFarmId() != null && tx.getFarmId().equals(farmId))))
                 .filter(tx -> tx.getTransactionType() == TransactionType.EXPENSE && tx.getExpenseCategory() != null)
                 .collect(Collectors.groupingBy(
                         tx -> tx.getExpenseCategory().getCategoryName(),
@@ -602,8 +751,9 @@ public class FinanceServiceImpl implements FinanceService {
     }
 
     @Override
-    public Map<String, Double> getIncomeByCategory() {
+    public Map<String, Double> getIncomeByCategory(Long farmId) {
         return transactionRepository.findAll().stream()
+                .filter(tx -> (farmId == null || (tx.getFarmId() != null && tx.getFarmId().equals(farmId))))
                 .filter(tx -> tx.getTransactionType() == TransactionType.INCOME && tx.getIncomeCategory() != null)
                 .collect(Collectors.groupingBy(
                         tx -> tx.getIncomeCategory().getCategoryName(),

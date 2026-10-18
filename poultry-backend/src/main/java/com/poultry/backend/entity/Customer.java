@@ -20,7 +20,6 @@ public class Customer {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @NotNull(message = "Customer code is required")
     @Column(name = "customer_code", nullable = false, unique = true, length = 50)
     private String customerCode;
 
@@ -30,6 +29,12 @@ public class Customer {
 
     @Column(name = "phone_number", length = 20)
     private String phoneNumber;
+
+    @Column(name = "area_or_village", length = 100)
+    private String areaOrVillage;
+
+    @Column(name = "farm_id")
+    private Long farmId;
 
     @Column(length = 100)
     private String email;

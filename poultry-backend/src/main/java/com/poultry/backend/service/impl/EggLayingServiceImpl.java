@@ -35,6 +35,7 @@ public class EggLayingServiceImpl implements EggLayingService {
     private final com.poultry.backend.service.EggCollectionQueueService eggCollectionQueueService;
     private final ChickenTimelineRepository chickenTimelineRepository;
     private final NotificationRepository notificationRepository;
+    private final com.poultry.backend.service.FarmLifecycleRulesService farmLifecycleRulesService;
 
     @Override
     @Transactional(readOnly = true)
@@ -101,7 +102,7 @@ public class EggLayingServiceImpl implements EggLayingService {
                     .maleChickenBreed(male != null && male.getBreed() != null ? male.getBreed().name() : null)
                     .pairingDate(pair.getStartDate())
                     .daysSincePairing(Math.max(0, days))
-                    .expectedEggLayingDate(pair.getExpectedEggLayingDate() != null ? pair.getExpectedEggLayingDate() : (pair.getStartDate() != null ? pair.getStartDate().plusDays(3) : today))
+                    .expectedEggLayingDate(pair.getExpectedEggLayingDate() != null ? pair.getExpectedEggLayingDate() : (pair.getStartDate() != null ? pair.getStartDate().plusDays(farmLifecycleRulesService.getPairingToEggLayingDays(female != null ? female.getFarmId() : null)) : today))
                     .currentStage(isReady ? "Ready For Egg Collection" : "Waiting")
                     .status(pair.getStatus())
                     .isReadyForCollection(isReady)

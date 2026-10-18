@@ -13,6 +13,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
   <link rel="stylesheet" href="style.css">
+  <script src="theme-manager.js"></script>
+  <script src="i18n.js"></script>
   <style>
     .badge-auto-fetch {
       display: inline-flex;
@@ -95,6 +97,454 @@
       padding: 20px;
       box-shadow: 0 4px 16px rgba(168,85,247,0.08);
     }
+
+    /* SmartPoultry Natural Hatching SaaS Dashboard Styles */
+    .hatch-batch-header-card {
+      background: #FFFFFF;
+      border: 1.5px solid #E2E8F0;
+      border-radius: 16px;
+      padding: 22px 26px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 20px;
+      margin-bottom: 24px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .batch-header-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex: 1;
+      min-width: 300px;
+    }
+    .batch-feather-avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: #F3E8FF;
+      color: #7E22CE;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      flex-shrink: 0;
+    }
+    .batch-kicker {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #7C3AED;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    .batch-code-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 2px;
+      flex-wrap: wrap;
+    }
+    .batch-code-title {
+      margin: 0;
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: #0F172A;
+      font-family: 'Outfit', sans-serif;
+      word-break: break-word;
+    }
+    .batch-status-badge {
+      background: #FAF5FF;
+      color: #7C3AED;
+      border: 1px solid #E9D5FF;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+    }
+    .batch-description {
+      margin: 4px 0 10px 0;
+      font-size: 0.85rem;
+      color: #64748B;
+      line-height: 1.4;
+    }
+    .batch-meta-pills {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .meta-pill {
+      font-size: 0.78rem;
+      color: #334155;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      padding: 4px 12px;
+      border-radius: 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      word-break: break-word;
+    }
+    .batch-header-actions {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .batch-header-actions .btn,
+    .batch-header-actions span {
+      height: 42px;
+      padding: 0 18px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-sizing: border-box;
+      white-space: nowrap;
+    }
+    .btn-complete-hatching {
+      background: linear-gradient(135deg, #7C3AED, #6D28D9);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(124, 58, 237, 0.28);
+      transition: all 0.2s ease;
+    }
+    .btn-complete-hatching:hover {
+      background: linear-gradient(135deg, #6D28D9, #5B21B6);
+      transform: translateY(-1px);
+    }
+
+    /* Side by side profile cards */
+    .batch-profile-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(340px, 0.95fr);
+      gap: 24px;
+      align-items: stretch;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .profile-card {
+      background: #FFFFFF;
+      border: 1.5px solid #E2E8F0;
+      border-radius: 16px;
+      padding: 22px 24px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
+      width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+    }
+    .profile-card-header h3 {
+      margin: 0 0 16px 0;
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: #0F172A;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      word-break: break-word;
+    }
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .overview-item {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+    .overview-item.purple-highlight {
+      background: #FAF5FF;
+      border-color: #E9D5FF;
+    }
+    .overview-item.green-highlight {
+      background: #ECFDF5;
+      border-color: #A7F3D0;
+    }
+    .item-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #64748B;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .item-value {
+      font-size: 0.94rem;
+      font-weight: 800;
+      color: #0F172A;
+      word-break: break-word;
+      overflow-wrap: break-word;
+    }
+    .purple-text { color: #7C3AED !important; }
+    .blue-text { color: #2563EB !important; }
+    .green-text { color: #059669 !important; }
+
+    .brooding-progress-box {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: #0F172A;
+      margin-bottom: 8px;
+    }
+    .day-count-text {
+      color: #059669;
+      font-size: 0.95rem;
+    }
+    .progress-track {
+      width: 100%;
+      height: 9px;
+      background: #E2E8F0;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #7C3AED, #9333EA);
+      border-radius: 8px;
+      transition: width 0.4s ease;
+    }
+    .progress-dates-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      color: #64748B;
+      font-weight: 600;
+    }
+    .lifecycle-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .lifecycle-stat-box {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .lifecycle-stat-box.full-width {
+      grid-column: 1 / -1;
+    }
+    .lifecycle-stat-box.purple-bg {
+      background: #FAF5FF;
+      border-color: #E9D5FF;
+      align-items: center;
+      text-align: center;
+      padding: 12px;
+    }
+    .stat-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #64748B;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .stat-value {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #0F172A;
+      word-break: break-word;
+    }
+
+    /* Connected Horizontal Timeline Progress Bar */
+    .timeline-progress-bar-container {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      position: relative;
+      margin-top: 18px;
+      padding: 10px 10px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .timeline-progress-bar-container::before {
+      content: '';
+      position: absolute;
+      top: 32px;
+      left: 12.5%;
+      right: 12.5%;
+      height: 2px;
+      border-top: 2px dashed #CBD5E1;
+      z-index: 1;
+    }
+    .timeline-stage-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      position: relative;
+      z-index: 2;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .stage-dot-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #F1F5F9;
+      border: 2px solid #E2E8F0;
+      color: #64748B;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.05rem;
+      margin-bottom: 12px;
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+    .timeline-stage-item.stage-completed .stage-dot-icon {
+      background: #F3E8FF;
+      border-color: #C084FC;
+      color: #7E22CE;
+      box-shadow: 0 0 0 4px rgba(168, 85, 247, 0.12);
+    }
+    .timeline-stage-item.stage-active .stage-dot-icon {
+      background: #7C3AED;
+      border-color: #7C3AED;
+      color: #FFFFFF;
+      box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.2);
+    }
+    .stage-meta-date {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #64748B;
+      margin-bottom: 2px;
+      white-space: nowrap;
+    }
+    .timeline-stage-item.stage-completed .stage-meta-date {
+      color: #7C3AED;
+    }
+    .stage-title {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: #0F172A;
+      margin-bottom: 4px;
+      word-break: break-word;
+    }
+    .stage-subtitle {
+      font-size: 0.76rem;
+      color: #64748B;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+
+    /* Notes Box */
+    .notes-content-box {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 0.86rem;
+      color: #64748B;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .no-notes-placeholder {
+      color: #94A3B8;
+      font-style: italic;
+    }
+    .note-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      color: #334155;
+    }
+
+    /* Responsive Adjustments */
+    @media (max-width: 1100px) {
+      .batch-profile-grid {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+    }
+    @media (max-width: 768px) {
+      .hatch-batch-header-card {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .batch-header-actions {
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .batch-header-actions .btn,
+      .batch-header-actions span {
+        width: 100%;
+      }
+      .timeline-progress-bar-container {
+        grid-template-columns: 1fr;
+        gap: 20px;
+        padding-left: 20px;
+      }
+      .timeline-progress-bar-container::before {
+        top: 22px;
+        bottom: 22px;
+        left: 41px;
+        width: 2px;
+        height: auto;
+        right: auto;
+        border-top: none;
+        border-left: 2px dashed #CBD5E1;
+      }
+      .timeline-stage-item {
+        flex-direction: row;
+        text-align: left;
+        align-items: center;
+        gap: 16px;
+        width: 100%;
+      }
+      .stage-dot-icon {
+        margin-bottom: 0;
+      }
+      .overview-grid {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 <body class="dashboard-page">
@@ -118,12 +568,13 @@
       <a href="index.html" class="logo">
         <div class="logo-icon" style="width: 36px; height: 36px;">
           <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <ellipse cx="50" cy="50" rx="30" ry="40" fill="url(#hatchGradient)" />
-            <path d="M22 55 L38 45 L50 56 L64 42 L78 54" stroke="#ffffff" stroke-width="2" />
+            <path d="M50 15C50 15 53 23 57 23C61 23 65 18 65 18C65 18 64 26 69 29C74 32 79 31 79 31C79 31 73 37 73 43C73 49 76 56 70 63C64 70 52 72 45 72C35 72 25 65 22 55C19 45 22 35 29 27C36 19 45 15 50 15Z" fill="url(#poultryGradientHatch)"/>
+            <path d="M52 10C52 10 50 5 47 7C44 9 45 14 45 14L41 12C39 13.5 40 18 40 18L35 17C34 19 36 22 38 23L50 20V10Z" fill="#E65100"/>
+            <circle cx="42" cy="35" r="3.5" fill="#1B5E20"/>
             <defs>
-              <linearGradient id="hatchGradient" x1="20" y1="20" x2="80" y2="80" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#FFF59D"/>
-                <stop offset="100%" stop-color="#FFB300"/>
+              <linearGradient id="poultryGradientHatch" x1="20" y1="20" x2="80" y2="80" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FBC02D"/>
+                <stop offset="100%" stop-color="#E65100"/>
               </linearGradient>
             </defs>
           </svg>
@@ -132,7 +583,7 @@
       </a>
       <div class="farm-badge-pill">
         <i class="fa-solid fa-tractor"></i>
-        <span>Greenfield Hatchery</span>
+        <span id="active-farm-display-name">Greenfield Hatchery</span>
       </div>
       <div class="weather-date-pill">
         <span id="nav-weather-info"><i class="fa-solid fa-cloud-sun"></i> 24°C Sunny</span>
@@ -143,6 +594,7 @@
     <div class="top-nav-right">
       <button class="nav-action-btn" aria-label="Notifications" onclick="window.location.href='notifications.html';">
         <i class="fa-regular fa-bell"></i>
+        <span class="btn-badge"></span>
       </button>
       <div class="profile-avatar-wrapper">
         <span class="fm-meta-details-text" style="text-align: right; margin-right: 2px;">
@@ -161,7 +613,7 @@
         <li><a href="dashboard.html"><i class="fa-solid fa-chart-line"></i> <span class="sidebar-label">Dashboard</span></a></li>
         <li><a href="flock.html"><i class="fa-solid fa-feather-pointed"></i> <span class="sidebar-label">Chicken Management</span></a></li>
         <li><a href="egg-tracking.html"><i class="fa-solid fa-egg"></i> <span class="sidebar-label">Egg Tracking</span></a></li>
-        <li class="active"><a href="hatching.html"><i class="fa-solid fa-circle-notch"></i> <span class="sidebar-label">Natural Hatching</span></a></li>
+        <li class="active"><a href="hatching.html"><i class="fa-solid fa-circle-notch"></i> <span class="sidebar-label">Hatching</span></a></li>
         <li><a href="chick-growth.html"><i class="fa-solid fa-baby-carriage"></i> <span class="sidebar-label">Chick Growth</span></a></li>
         <li><a href="pairing.html"><i class="fa-solid fa-venus-mars"></i> <span class="sidebar-label">Pairing</span></a></li>
         <li><a href="health-records.html"><i class="fa-solid fa-house-medical"></i> <span class="sidebar-label">Health Records</span></a></li>
@@ -170,6 +622,17 @@
         <li><a href="finance.html"><i class="fa-solid fa-coins"></i> <span class="sidebar-label">Finance Ledgers</span></a></li>
         <li><a href="reports.html"><i class="fa-solid fa-file-invoice"></i> <span class="sidebar-label">Reports & Analytics</span></a></li>
         <li><a href="settings.html"><i class="fa-solid fa-gears"></i> <span class="sidebar-label">Farm Settings</span></a></li>
+      </ul>
+
+      <div class="sidebar-toggle-btn">
+        <a class="sidebar-toggle-link" id="sidebar-collapse-toggle">
+          <i class="fa-solid fa-chevron-left" id="sidebar-toggle-icon"></i>
+          <span class="sidebar-label">Collapse Menu</span>
+        </a>
+      </div>
+
+      <ul class="sidebar-menu" style="margin-top: 10px; border-top: 1px solid rgba(0,0,0,0.06); padding-top: 10px;">
+        <li><a href="login.html" id="sidebar-logout-link"><i class="fa-solid fa-right-from-bracket color-red"></i> <span class="sidebar-label" style="color: #D32F2F;">Logout</span></a></li>
       </ul>
     </aside>
 
@@ -183,7 +646,7 @@
         <div class="dashboard-welcome-box" style="margin-bottom: 24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
           <div class="welcome-text">
             <h1 style="font-size: 2rem;"><i class="fa-solid fa-feather-pointed" style="color: var(--primary-green);"></i> Natural Hatching Management</h1>
-            <p>Traditional mother hen brooding sessions, 21-day natural incubation lifecycle, chicks recording, and hatch completion.</p>
+            <p id="hatching-hero-subtitle">Traditional mother hen brooding sessions, 21-day natural incubation lifecycle, chicks recording, and hatch completion.</p>
           </div>
           <div style="display:flex; gap:12px;">
             <button class="btn btn-outline" id="btn-export-hatch-reports" style="background:#FFF; color:#334155; border:1px solid #CBD5E1;"><i class="fa-solid fa-file-export"></i> Export Reports</button>
@@ -246,7 +709,7 @@
                 <th>Paired Rooster</th>
                 <th>Eggs Kept</th>
                 <th>Start Date</th>
-                <th>Expected Hatch (+21d)</th>
+                <th id="th-expected-hatch">Expected Hatch (+21d)</th>
                 <th>Brooding Progress</th>
                 <th>Status</th>
                 <th style="text-align:right;">Actions</th>
@@ -486,7 +949,7 @@
                   <div style="display: flex; justify-content: space-between; align-items: center; background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 10px; padding: 12px 16px;">
                     <div>
                       <span style="font-size: 0.78rem; font-weight: 700; color: #065F46; display: block; text-transform: uppercase;">Expected Hatch Date</span>
-                      <span style="font-size: 0.72rem; color: #047857;">(Hatching Start Date + 21 Days)</span>
+                      <span id="label-expected-hatch-formula" style="font-size: 0.72rem; color: #047857;">(Hatching Start Date + 21 Days)</span>
                     </div>
                     <strong id="display-expected-date" style="font-size: 1.05rem; color: #059669; font-weight: 800;">-</strong>
                   </div>
@@ -542,7 +1005,7 @@
           <div class="welcome-text" style="margin-top: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap:16px;">
             <div>
               <h1 style="font-size: 1.8rem;" id="detail-batch-title">Natural Brooding Batch Details</h1>
-              <p>21-Day Traditional Mother Hen Natural Incubation, Chicks Born Record, and Completion.</p>
+              <p id="detail-batch-subtitle">Natural Incubation, Chicks Born Record, and Completion.</p>
             </div>
             <div style="display:flex; gap:10px;" id="detail-actions-bar">
               <!-- Rendered via JS -->
@@ -550,7 +1013,7 @@
           </div>
         </div>
 
-        <div class="detail-view-layout-wrapper" id="hatch-detail-layout-container">
+        <div class="hatch-detail-full-wrapper" id="hatch-detail-layout-container">
           <!-- JS dynamic binding -->
         </div>
       </div>
@@ -594,16 +1057,28 @@
 
   <!-- MODAL: HEN LEFT NEST CONFIRMATION -->
   <div class="modal-overlay" id="modal-hen-left-confirm" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:9999; justify-content:center; align-items:center; backdrop-filter:blur(4px);">
-    <div style="background:#FFF; width:100%; max-width:420px; border-radius:18px; padding:24px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.15); border:1px solid #E2E8F0;">
+    <div style="background:#FFF; width:100%; max-width:440px; border-radius:18px; padding:26px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.15); border:1px solid #E2E8F0;">
       <div style="text-align:center; margin-bottom:16px;">
         <div style="width:56px; height:56px; background:#FFF7ED; color:#C2410C; border-radius:50%; display:flex; justify-content:center; align-items:center; margin:0 auto 12px auto; font-size:1.5rem;"><i class="fa-solid fa-feather"></i></div>
-        <h3 style="font-size:1.2rem; font-weight:800; color:#0F172A;">Has the hen left the nest?</h3>
-        <p style="font-size:0.85rem; color:#64748B; margin-top:6px;">This action logs that the hen left the brooding nest. The hatching record will remain active and stored in history.</p>
+        <h3 style="font-size:1.25rem; font-weight:800; color:#0F172A; margin:0 0 6px 0;">Confirm Hen Left Nest</h3>
+        <p style="font-size:0.86rem; color:#64748B; margin:0; line-height:1.4;">
+          Are you sure the mother hen has left the nest? Confirming this will mark the brooding period as ended for this hen. Historical hatching information will be preserved.
+        </p>
       </div>
       <input type="hidden" id="hen-left-batch-id">
-      <div style="display:flex; justify-content:center; gap:12px; margin-top:20px;">
-        <button type="button" id="btn-cancel-hen-left" class="btn btn-outline" style="min-width:100px;">Cancel</button>
-        <button type="button" id="btn-confirm-hen-left" class="btn" style="background:#EA580C; color:#FFF; min-width:140px; font-weight:700;">Confirm Hen Left</button>
+      
+      <div style="margin-bottom:18px;">
+        <label for="input-hen-left-confirm" style="display:block; font-weight:700; font-size:0.84rem; color:#334155; margin-bottom:6px;">
+          To confirm, please type <span style="font-family:monospace; font-weight:900; color:#C2410C; background:#FFF7ED; padding:2px 6px; border-radius:4px;">LEFT NEST</span> below:
+        </label>
+        <input type="text" id="input-hen-left-confirm" placeholder="Type LEFT NEST to confirm" autocomplete="off" style="width:100%; padding:10px 14px; border:1.5px solid #CBD5E1; border-radius:10px; font-size:0.95rem; font-weight:800; color:#0F172A; outline:none; box-sizing:border-box;">
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:12px;">
+        <button type="button" id="btn-cancel-hen-left" class="btn btn-outline" style="min-width:90px;">Cancel</button>
+        <button type="button" id="btn-confirm-hen-left" class="btn" disabled style="background:#EA580C; color:#FFF; border:none; padding:10px 20px; border-radius:10px; font-weight:800; font-size:0.88rem; cursor:not-allowed; opacity:0.45; transition:all 0.2s ease;">
+          <i class="fa-solid fa-feather"></i> Confirm Hen Left Nest
+        </button>
       </div>
     </div>
   </div>
@@ -658,11 +1133,33 @@
   <script type="module">
 import { Api } from './api.js';
 import { AuthService } from './authService.js';
+import { LifecycleService } from './lifecycleService.js';
 
 document.addEventListener("DOMContentLoaded", () => {
   if (!AuthService.isAuthenticated()) {
     window.location.href = 'login.html';
   }
+
+  function updateDynamicLifecycleLabels() {
+    const incDays = LifecycleService.getEggIncubationDays();
+    const thExpected = document.getElementById("th-expected-hatch");
+    if (thExpected) thExpected.textContent = `Expected Hatch (+${incDays}d)`;
+    const lblFormula = document.getElementById("label-expected-hatch-formula");
+    if (lblFormula) lblFormula.textContent = `(Hatching Start Date + ${incDays} Days)`;
+    const heroSub = document.getElementById("hatching-hero-subtitle");
+    if (heroSub) heroSub.textContent = `Traditional mother hen brooding sessions, ${incDays}-day natural incubation lifecycle, chicks recording, and hatch completion.`;
+    const detailSub = document.getElementById("detail-batch-subtitle");
+    if (detailSub) detailSub.textContent = `${incDays}-Day Traditional Mother Hen Natural Incubation, Chicks Born Record, and Completion.`;
+  }
+
+  window.addEventListener('farm-lifecycle-rules-updated', () => {
+    updateDynamicLifecycleLabels();
+    renderTable();
+    loadDashboardStats();
+    if (currentEligibleHenData) {
+      updateCalculatedMetrics();
+    }
+  });
 
   let incubatorBatches = [];
   let currentEligibleHenData = null;
@@ -720,10 +1217,24 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  let historyBatches = [];
+
   async function initDatabase() {
+    await LifecycleService.fetchRules().catch(() => {});
+    updateDynamicLifecycleLabels();
     try {
-      const incRes = await Api.get('incubators?size=1000').catch(() => null);
-      incubatorBatches = incRes?.success ? (incRes.data.content || incRes.data) : [];
+      const activeRes = await Api.get('hatching/active').catch(() => null);
+      const historyRes = await Api.get('hatching/history').catch(() => null);
+      const activeList = activeRes?.success ? (activeRes.data || []) : [];
+      historyBatches = historyRes?.success ? (historyRes.data || []) : [];
+
+      if (activeRes?.success) {
+        incubatorBatches = activeList.filter(b => b.status === 'ACTIVE' || b.status === 'BROODING' || b.status === 'HATCHING');
+      } else {
+        const incRes = await Api.get('incubators?size=1000').catch(() => null);
+        const rawBatches = incRes?.success ? (incRes.data.content || incRes.data || []) : [];
+        incubatorBatches = rawBatches.filter(b => b.status === 'ACTIVE' || b.status === 'BROODING' || b.status === 'HATCHING');
+      }
     } catch (e) {
       console.error("Error loading batches:", e);
     }
@@ -733,20 +1244,27 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function renderTable() {
     tbody.innerHTML = "";
-    if (!incubatorBatches || incubatorBatches.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:var(--neutral-gray); font-style:italic; padding:32px;">No natural hatching batches found. Click 'Start Natural Hatching' or use 'Ready to Hatch' in Egg Tracking.</td></tr>`;
+    const activeBatchesToRender = (incubatorBatches || []).filter(x => 
+      x.status !== "COMPLETED" && x.status !== "CANCELLED" && x.status !== "FAILED" && x.status !== "ARCHIVED"
+    );
+
+    if (activeBatchesToRender.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:var(--neutral-gray); font-style:italic; padding:32px;">No active natural hatching batches found. Click 'Start Natural Hatching' or use 'Ready to Hatch' in Egg Tracking.</td></tr>`;
       return;
     }
 
-    incubatorBatches.forEach(x => {
+    const incubationDays = LifecycleService.getEggIncubationDays();
+    const autoDays = LifecycleService.getHatchingAutoCompletionDays();
+
+    activeBatchesToRender.forEach(x => {
       let badgeClass = x.status === "COMPLETED" ? "healthy" : (x.status === "ACTIVE" ? "breeding" : "treatment");
       let statusText = x.status === "ACTIVE" ? "Brooding / Active" : x.status;
 
       let dayNum = x.currentDay || 1;
-      let dayText = `Day ${dayNum} of 21`;
-      if (dayNum > 21 && dayNum <= 25) dayText = `Day ${dayNum} (Hatching Window)`;
-      if (dayNum > 25) dayText = `Day ${dayNum} (Overdue)`;
-      let pct = Math.min(100, Math.round((dayNum / 21) * 100));
+      let dayText = `Day ${dayNum} of ${incubationDays}`;
+      if (dayNum > incubationDays && dayNum <= autoDays) dayText = `Day ${dayNum} (Hatching Window)`;
+      if (dayNum > autoDays) dayText = `Day ${dayNum} (Overdue)`;
+      let pct = Math.min(100, Math.round((dayNum / incubationDays) * 100));
 
       const tr = document.createElement("tr");
       tr.className = "flock-table-row";
@@ -859,12 +1377,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // 5. Populate Dates (Right)
       const today = getTodayStr();
-      const next21 = new Date();
-      next21.setDate(next21.getDate() + 21);
-      const next21Str = next21.toISOString().split('T')[0];
+      const incDays = LifecycleService.getEggIncubationDays();
+      const nextHatch = new Date();
+      nextHatch.setDate(nextHatch.getDate() + incDays);
+      const nextHatchStr = nextHatch.toISOString().split('T')[0];
 
       document.getElementById("display-start-date").textContent = currentEligibleHenData.suggestedStartDate || today;
-      document.getElementById("display-expected-date").textContent = currentEligibleHenData.suggestedExpectedHatchDate || next21Str;
+      document.getElementById("display-expected-date").textContent = currentEligibleHenData.suggestedExpectedHatchDate || nextHatchStr;
 
       // 6. Setup ONLY USER INPUT field (Right 1)
       eggsKeptInput.max = eligible;
@@ -895,7 +1414,8 @@ document.addEventListener("DOMContentLoaded", () => {
     summaryHen.textContent = `${currentEligibleHenData.henName || 'Hen'} (${currentEligibleHenData.henCode})`;
     summaryRooster.textContent = currentEligibleHenData.pairedRoosterName ? `${currentEligibleHenData.pairedRoosterName} (${currentEligibleHenData.pairedRoosterCode})` : "Unpaired";
     summaryEggCounts.textContent = `${currentEligibleHenData.totalEggsCollected} Total / ${eligible} Eligible`;
-    summaryPeriod.textContent = `${currentEligibleHenData.suggestedStartDate} → ${currentEligibleHenData.suggestedExpectedHatchDate} (21 Days)`;
+    const incPeriodDays = LifecycleService.getEggIncubationDays();
+    summaryPeriod.textContent = `${currentEligibleHenData.suggestedStartDate} → ${currentEligibleHenData.suggestedExpectedHatchDate} (${incPeriodDays} Days)`;
 
     // Validation Rules
     if (!rawVal || isNaN(val)) {
@@ -981,10 +1501,11 @@ document.addEventListener("DOMContentLoaded", () => {
       (h.pairedRoosterName && h.pairedRoosterName.toLowerCase().includes(q))
     );
 
+    const naturalThresh = LifecycleService.getNaturalHatchingEggThreshold();
     if (filtered.length === 0) {
       menu.innerHTML = `
         <div style="padding: 14px 16px; font-size: 0.86rem; color: #64748B; text-align: center;">
-          ${hens.length === 0 ? 'No eligible hens found with &ge; 8 undamaged eggs.' : 'No matching hens found for "' + filterQuery + '"'}
+          ${hens.length === 0 ? `No eligible hens found with &ge; ${naturalThresh} undamaged eggs.` : 'No matching hens found for "' + filterQuery + '"'}
         </div>
       `;
       return;
@@ -992,7 +1513,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     menu.innerHTML = filtered.map(h => {
       const eggs = h.eligibleEggsAvailable || h.notDamagedEggs || h.totalEggsCollected || 0;
-      const isEligible = eggs >= 8;
+      const isEligible = eggs >= naturalThresh;
       return `
         <div class="dropdown-hen-item" data-hen-id="${h.henId}" style="padding: 10px 14px; border-radius: 8px; cursor: pointer; transition: background 0.15s ease; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid #F1F5F9;">
           <div style="display: flex; align-items: center; gap: 10px;">
@@ -1093,75 +1614,37 @@ document.addEventListener("DOMContentLoaded", () => {
       let hens = [];
       try {
         const [hatchingEligibleRes, eggEligibleRes, eggRecordsRes, incRes] = await Promise.all([
-          Api.get('hatching/eligible-hens').catch(() => null),
-          Api.get('egg-collections/eligible-hens').catch(() => null),
-          Api.get('egg-records?size=1000').catch(() => null),
-          Api.get('incubators?size=500').catch(() => null)
+          Api.get('hatching/eligible-hens', { suppressToast: true }).catch(() => null),
+          Api.get('egg-collections/eligible-hens', { suppressToast: true }).catch(() => null),
+          Api.get('egg-records?size=1000', { suppressToast: true }).catch(() => null),
+          Api.get('incubators?size=500', { suppressToast: true }).catch(() => null)
         ]);
 
-        if (hatchingEligibleRes?.success && Array.isArray(hatchingEligibleRes.data) && hatchingEligibleRes.data.length > 0) {
+        if (hatchingEligibleRes?.success && Array.isArray(hatchingEligibleRes.data)) {
           hens = hatchingEligibleRes.data;
-        }
-
-        // If backend hatching/eligible-hens didn't return hens, compute directly matching egg-tracking.html exactly
-        if (!hens || hens.length === 0) {
-          let layingHens = (eggEligibleRes?.success && Array.isArray(eggEligibleRes.data)) ? eggEligibleRes.data : [];
-          if (layingHens.length === 0) {
-            const chkRes = await Api.get('chickens?gender=FEMALE&status=ACTIVE&size=100').catch(() => null);
-            if (chkRes?.success && chkRes.data?.content) {
-              layingHens = chkRes.data.content.map(c => ({
-                henId: c.id,
-                henCode: c.chickenCode,
-                henName: c.name || 'Hen',
-                breed: c.breed || 'COUNTRY_CHICKEN',
-                roosterCode: c.pairedRoosterCode || "",
-                roosterName: ""
-              }));
-            }
-          }
-
-          let eggRecords = eggRecordsRes?.success && eggRecordsRes.data?.content ? eggRecordsRes.data.content : (Array.isArray(eggRecordsRes?.data) ? eggRecordsRes.data : []);
-          let activeIncubators = incRes?.success && incRes.data?.content ? incRes.data.content : (Array.isArray(incRes?.data) ? incRes.data : []);
-
-          hens = layingHens.map(item => {
-            const dbId = item.henId || item.id || item.dbId;
-            const henCode = item.henCode || item.id || `CHK-${dbId}`;
-            const henRecords = eggRecords.filter(r => 
-              String(r.henId) === String(dbId) || 
-              (r.henCode && String(r.henCode) === String(henCode)) ||
-              (r.hen && (String(r.hen.id) === String(dbId) || String(r.hen.chickenCode) === String(henCode)))
-            );
-            const totalEggsLaid = henRecords.reduce((sum, r) => sum + (r.numberOfEggs || 0), 0);
-            const damagedEggs = henRecords.reduce((sum, r) => sum + (r.damagedEggs || 0), 0);
-            const notDamagedEggs = Math.max(0, totalEggsLaid - damagedEggs);
-
-            const hasActive = activeIncubators.some(b => 
-              b.status === "ACTIVE" && (
-                String(b.sourceHenId) === String(dbId) || 
-                String(b.sourceHenCode) === String(henCode) || 
-                String(b.broodyHenId) === String(dbId) ||
-                (b.sourceHen && (String(b.sourceHen.id) === String(dbId) || String(b.sourceHen.chickenCode) === String(henCode)))
-              )
-            );
-
-            return {
-              henId: dbId,
-              henCode: henCode,
-              henName: item.henName || item.name || ("Hen " + henCode),
-              breed: item.breed || "COUNTRY_CHICKEN",
-              henStatus: "ACTIVE",
-              pairedRoosterId: item.roosterId || null,
-              pairedRoosterCode: item.roosterCode || "N/A",
-              pairedRoosterName: item.roosterName || (item.roosterCode ? `Rooster (${item.roosterCode})` : "Unpaired"),
-              pairedRoosterBreed: item.breed || "COUNTRY_CHICKEN",
+        } else if (eggEligibleRes?.success && Array.isArray(eggEligibleRes.data)) {
+          // Fallback only if hatchingEligibleRes was unavailable: filter active laying hens with >= 8 undamaged eggs
+          hens = eggEligibleRes.data
+            .filter(item => (item.undamagedEggCount || 0) >= 8 && (item.lifecycleState || "").toUpperCase() === "ACTIVE_EGG_COLLECTION")
+            .map(item => ({
+              henId: item.henId,
+              henCode: item.henCode,
+              henName: item.henName,
+              breed: item.breed,
+              henStatus: item.status,
+              pairedRoosterId: item.roosterId,
+              pairedRoosterCode: item.roosterCode,
+              pairedRoosterName: item.roosterName,
+              pairedRoosterBreed: item.roosterBreed,
               pairingStatus: item.pairCode ? "ACTIVE" : "UNPAIRED",
-              totalEggsCollected: totalEggsLaid,
-              damagedEggs: damagedEggs,
-              notDamagedEggs: notDamagedEggs,
-              eligibleEggsAvailable: notDamagedEggs,
-              hasActiveHatchingBatch: hasActive
-            };
-          }).filter(h => !h.hasActiveHatchingBatch && h.eligibleEggsAvailable >= 8);
+              totalEggsCollected: item.totalEggCount || 0,
+              damagedEggs: 0,
+              notDamagedEggs: item.undamagedEggCount || 0,
+              eligibleEggsAvailable: item.undamagedEggCount || 0,
+              hasActiveHatchingBatch: false
+            }));
+        } else {
+          hens = [];
         }
       } catch (err) {
         console.error("Error loading eligible hens:", err);
@@ -1241,111 +1724,437 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Open Detail View for Natural Hatching Batch
   function openDetailView(batch) {
-    const title = document.getElementById("detail-batch-title");
     const container = document.getElementById("hatch-detail-layout-container");
-    const actionsBar = document.getElementById("detail-actions-bar");
+    const welcomeBox = document.querySelector("#hatch-detail-workspace .dashboard-welcome-box");
+    if (welcomeBox) welcomeBox.style.display = "none";
 
-    title.innerHTML = `<i class="fa-solid fa-feather" style="color:#7C3AED;"></i> Batch: ${batch.batchCode}`;
+    const todayStr = getTodayStr();
+    let currentDay = 1;
+    if (batch.startDate) {
+      const start = new Date(batch.startDate + "T00:00:00");
+      const today = new Date(todayStr + "T00:00:00");
+      const diffDays = Math.floor((today - start) / (1000 * 60 * 60 * 24));
+      currentDay = Math.max(1, diffDays + 1);
+    }
+    const isCompleted = batch.status === 'COMPLETED';
+    const incubationDays = LifecycleService.getEggIncubationDays();
+    const autoDays = LifecycleService.getHatchingAutoCompletionDays();
+    const daysRemaining = isCompleted ? 0 : Math.max(0, incubationDays - currentDay);
+    const pct = isCompleted ? 100 : Math.min(100, Math.round((currentDay / incubationDays) * 100));
 
-    actionsBar.innerHTML = `
-      ${batch.status === 'ACTIVE' ? `
-        <button class="btn btn-primary" id="btn-detail-record-chicks" style="background:#059669; border-color:#059669;"><i class="fa-solid fa-baby"></i> Record Chicks Born</button>
-        <button class="btn btn-outline" id="btn-detail-hen-left" style="color:#EA580C; border-color:#FED7AA;"><i class="fa-solid fa-feather"></i> Hen Left Nest</button>
-        <button class="btn btn-primary" id="btn-detail-complete-batch" style="background:#7C3AED; border-color:#7C3AED;"><i class="fa-solid fa-flag-checkered"></i> Complete Hatching</button>
-      ` : `
-        <button class="btn btn-primary" id="btn-detail-view-report" style="background:#059669; border-color:#059669;"><i class="fa-solid fa-file-invoice"></i> View Report</button>
-      `}
-    `;
+    const totalCollected = batch.totalEggsCollected || batch.totalEggs || 0;
+    const eggsKept = batch.eggsKeptForHatching || batch.totalEggs || 0;
+    const eggsNotKept = (batch.remainingEggsSnapshot !== undefined && batch.remainingEggsSnapshot !== null)
+      ? batch.remainingEggsSnapshot
+      : ((batch.remainingEggs !== undefined && batch.remainingEggs !== null) ? batch.remainingEggs : Math.max(0, totalCollected - eggsKept));
 
-    const dayNum = batch.currentDay || 1;
-    let dayText = `Day ${dayNum} of 21`;
-    if (dayNum > 21 && dayNum <= 25) dayText = `Day ${dayNum} (Hatching Window)`;
-    if (dayNum > 25) dayText = `Day ${dayNum} (Overdue)`;
-    let pct = Math.min(100, Math.round((dayNum / 21) * 100));
+    const chicksBorn = batch.chicksBornCount || batch.hatchedChicks || 0;
 
-    container.innerHTML = `
-      <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px;">
-        
-        <!-- Left: Parentage & Egg Snapshot -->
-        <div style="display: flex; flex-direction: column; gap: 20px;">
-          <div class="natural-hatch-card">
-            <h3 style="margin:0 0 16px 0; font-size:1.1rem; color:#0F172A;"><i class="fa-solid fa-feather" style="color:#E91E63;"></i> Mother Hen & Paired Rooster</h3>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-              <div class="stat-pill-box">
-                <span>Mother Hen</span>
-                <strong style="font-size:1rem; color:#0F172A;">${batch.sourceHenName || 'Hen'} (${batch.sourceHenCode || ('ID: ' + batch.sourceHenId)})</strong>
-              </div>
-              <div class="stat-pill-box">
-                <span>Paired Rooster</span>
-                <strong style="font-size:1rem; color:#0F172A;">${batch.maleChickenName || 'Rooster'} (${batch.maleChickenCode || ('ID: ' + (batch.maleChickenId || 'N/A'))})</strong>
+    const currentStatusText = isCompleted 
+      ? 'COMPLETED' 
+      : (batch.henLeftAt ? 'HEN LEFT NEST' : (chicksBorn > 0 ? 'CHICKS RECORDED' : 'ACTIVE BROODING'));
+
+    const hatchedPercentage = eggsKept > 0 ? Math.round((chicksBorn / eggsKept) * 100) : 0;
+    const remainingEggsToRecord = Math.max(0, eggsKept - chicksBorn);
+
+    let recordChicksBtnHtml = '';
+    let progressHtml = '';
+    
+    if (eggsKept > 0) {
+      const remainingText = remainingEggsToRecord === 0 ? "All eggs accounted for" : `${remainingEggsToRecord} eggs not yet recorded`;
+      progressHtml = `
+        <div class="hatching-progress-block" style="display: flex; align-items: center; justify-content: space-between; background: #F8FAFC; padding: 16px 24px; border-radius: 12px; border: 1px solid #E2E8F0; flex: 1; min-width: 320px; gap: 24px;">
+          <div style="display: flex; align-items: center; gap: 16px;">
+            <div style="font-size: 2.2rem;">🥚</div>
+            <div style="display: flex; flex-direction: column;">
+              <div style="font-size: 0.75rem; font-weight: 800; color: #059669; letter-spacing: 0.05em; margin-bottom: 4px; text-transform: uppercase;">Eggs Hatched</div>
+              <div style="display: flex; align-items: baseline; gap: 8px;">
+                <div style="font-weight: 800; color: #0F172A; font-size: 1.8rem; line-height: 1;">${chicksBorn} <span style="color: #64748B; font-size: 1.4rem;">/ ${eggsKept}</span></div>
               </div>
             </div>
           </div>
+          <div style="display: flex; flex-direction: column; align-items: flex-end; justify-content: center; min-width: 140px;">
+            <div style="font-weight: 800; color: #059669; font-size: 1.1rem; margin-bottom: 6px; line-height: 1;">${hatchedPercentage}%</div>
+            <div style="width: 100%; height: 8px; background: #E2E8F0; border-radius: 4px; overflow: hidden;">
+               <div style="height: 100%; width: ${hatchedPercentage}%; background: #059669; border-radius: 4px;"></div>
+            </div>
+            <div style="font-size: 0.8rem; color: #64748B; margin-top: 8px; font-weight: 600; display: flex; align-items: center; gap: 4px;">${remainingText} <i class="fa-solid fa-circle-info" style="font-size: 0.75rem;"></i></div>
+          </div>
+        </div>
+      `;
+    }
 
-          <div class="natural-hatch-card">
-            <h3 style="margin:0 0 16px 0; font-size:1.1rem; color:#0F172A;"><i class="fa-solid fa-egg" style="color:#D97706;"></i> Egg Collection & Clutch Snapshot</h3>
-            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
-              <div class="stat-pill-box">
-                <span>Total Collected</span>
-                <strong style="font-size:1.2rem;">${batch.totalEggsCollected || batch.totalEggs || 0}</strong>
+    if (isCompleted) {
+      recordChicksBtnHtml = `
+        <div style="background:#ECFDF5; color:#059669; font-weight:800; font-size:0.9rem; padding:0 24px; height:46px; border-radius:10px; border:1px solid #A7F3D0; display:flex; align-items:center; justify-content:center; gap:8px;">
+          <i class="fa-solid fa-circle-check"></i> HATCHING COMPLETED
+        </div>
+      `;
+    } else {
+      if (currentDay < 18) {
+        recordChicksBtnHtml = `
+          <button type="button" class="btn" disabled style="background:#F1F5F9; color:#94A3B8; border:1px solid #CBD5E1; cursor:not-allowed; opacity:0.85; font-size:0.9rem; font-weight:700; border-radius:10px; padding:0 24px; height:46px; display:flex; align-items:center; justify-content:center; gap:8px;" title="Record Chicks Born becomes available starting from Day 18 of incubation.">
+            <i class="fa-solid fa-lock"></i> Available from Day 18
+          </button>
+        `;
+      } else {
+        if (remainingEggsToRecord > 0) {
+          recordChicksBtnHtml = `
+            <button type="button" class="btn btn-primary" id="btn-detail-record-chicks" style="background:#059669; border-color:#059669; font-weight:700; font-size:0.9rem; border-radius:10px; padding:0 24px; height:46px; display:flex; align-items:center; justify-content:center; gap:8px;">
+              <i class="fa-solid fa-baby"></i> ${chicksBorn > 0 ? 'Record More Chicks' : 'Record Chicks Born'}
+            </button>
+          `;
+        } else if (chicksBorn > 0) {
+          recordChicksBtnHtml = `
+            <div style="background:#ECFDF5; color:#059669; font-weight:800; font-size:0.9rem; padding:0 24px; height:46px; border-radius:10px; border:1px solid #A7F3D0; display:flex; align-items:center; justify-content:center; gap:8px;">
+              <i class="fa-solid fa-check-double"></i> All Chicks Recorded
+            </div>
+          `;
+        } else {
+          recordChicksBtnHtml = `
+            <button type="button" class="btn btn-primary" id="btn-detail-record-chicks" style="background:#059669; border-color:#059669; font-weight:700; font-size:0.9rem; border-radius:10px; padding:0 24px; height:46px; display:flex; align-items:center; justify-content:center; gap:8px;">
+              <i class="fa-solid fa-baby"></i> Record Chicks Born
+            </button>
+          `;
+        }
+      }
+    }
+
+    let henLeftBtnHtml = '';
+    if (batch.henLeftAt) {
+      const henLeftTimeStr = new Date(batch.henLeftAt).toLocaleDateString();
+      henLeftBtnHtml = `
+        <div style="background:#FFF7ED; color:#C2410C; font-weight:800; font-size:0.9rem; padding:0 24px; height:46px; border-radius:10px; border:1px solid #FFEDD5; display:flex; align-items:center; justify-content:center; gap:8px;" title="Recorded on ${henLeftTimeStr}">
+          <i class="fa-solid fa-feather"></i> Hen Left Nest
+        </div>
+      `;
+    } else {
+      henLeftBtnHtml = `
+        <button type="button" class="btn btn-outline" id="btn-detail-hen-left" style="color:#EA580C; border-color:#EA580C; font-weight:700; font-size:0.9rem; background:#FFF; border-radius:10px; padding:0 24px; height:46px; display:flex; align-items:center; justify-content:center; gap:8px;">
+          <i class="fa-solid fa-feather"></i> Hen Left Nest
+        </button>
+      `;
+    }
+
+    let completeBtnHtml = '';
+    if (isCompleted) {
+      completeBtnHtml = `
+        <button class="btn btn-primary" id="btn-detail-view-report" style="background:#7C3AED; border:none; font-weight:800; font-size:0.9rem; border-radius:10px; padding:0 24px; height:46px; display:flex; align-items:center; justify-content:center; gap:8px;">
+          <i class="fa-solid fa-file-invoice"></i> View Report
+        </button>
+      `;
+    } else {
+      completeBtnHtml = `
+        <button type="button" class="btn btn-primary" id="btn-detail-complete-batch" style="background:#7C3AED; border:none; font-weight:800; font-size:0.9rem; border-radius:10px; padding:0 24px; height:46px; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow: 0 4px 14px rgba(124, 58, 237, 0.28);">
+          <i class="fa-solid fa-flag-checkered"></i> Complete Hatching
+        </button>
+      `;
+    }
+
+    container.innerHTML = `
+      <!-- Back Navigation Link -->
+      <div style="margin-bottom: 14px;">
+        <button class="btn-back-link" id="btn-detail-back-custom" style="background: none; border: none; font-size: 0.9rem; font-weight: 700; color: #475569; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 0;">
+          <i class="fa-solid fa-arrow-left"></i> Back to Batches
+        </button>
+      </div>
+
+      <!-- 1. MAIN BATCH HEADER CARD -->
+      <div class="hatch-batch-header-card" style="display: block; padding: 32px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E2E8F0; margin-bottom: 24px;">
+        
+        <div class="batch-header-top" style="display: flex; gap: 24px; margin-bottom: 32px; align-items: center;">
+          <div class="batch-feather-avatar" style="width: 64px; height: 64px; border-radius: 16px; background: #F3E8FF; color: #7C3AED; display: flex; align-items: center; justify-content: center; font-size: 2rem; flex-shrink: 0;">🪶</div>
+          <div class="batch-title-meta" style="flex: 1;">
+            <div class="batch-kicker" style="font-size: 0.75rem; font-weight: 800; color: #7C3AED; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px;">NATURAL HATCHING BATCH</div>
+            <div class="batch-code-row" style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px;">
+              <h1 class="batch-code-title" style="margin: 0; font-size: 1.8rem; font-weight: 800; color: #0F172A; line-height: 1;">${batch.batchCode}</h1>
+              <span class="batch-status-badge" style="background: ${isCompleted ? '#ECFDF5' : '#FAF5FF'}; color: ${isCompleted ? '#059669' : '#7C3AED'}; border: 1px solid ${isCompleted ? '#A7F3D0' : '#E9D5FF'}; font-size: 0.75rem; font-weight: 800; padding: 4px 12px; border-radius: 20px; text-transform: uppercase;">${batch.status || 'ACTIVE'}</span>
+            </div>
+            <p class="batch-description" style="margin: 0 0 12px 0; font-size: 0.9rem; color: #64748B;">
+              ${incubationDays}-Day Traditional Mother Hen Natural Incubation, Chicks Born Record, and Completion.
+            </p>
+            <div class="batch-meta-pills" style="display: flex; gap: 12px; flex-wrap: wrap;">
+              <span class="meta-pill" style="font-size: 0.85rem; color: #334155; background: #F8FAFC; border: 1px solid #E2E8F0; padding: 6px 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 8px; font-weight: 600;">
+                🐔 Mother Hen: ${batch.sourceHenName || 'Hen'} (${batch.sourceHenCode || ('ID: ' + batch.sourceHenId)})
+              </span>
+              <span class="meta-pill" style="font-size: 0.85rem; color: #334155; background: #F8FAFC; border: 1px solid #E2E8F0; padding: 6px 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 8px; font-weight: 600;">
+                🥚 Status: <span style="color: ${isCompleted ? '#059669' : '#7C3AED'}; text-transform: uppercase;">${currentStatusText}</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="batch-header-bottom" style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #E2E8F0; padding-top: 24px; gap: 24px; flex-wrap: wrap;">
+          <div class="hatching-progress-container" style="flex: 1; min-width: 300px;">
+            ${progressHtml}
+          </div>
+          <div class="hatching-actions-container" style="display: flex; align-items: center; justify-content: flex-end; gap: 16px; flex-wrap: wrap;">
+            ${recordChicksBtnHtml}
+            ${henLeftBtnHtml}
+            ${completeBtnHtml}
+          </div>
+        </div>
+        
+      </div>
+
+      <!-- 2 & 3. BATCH OVERVIEW & 21-DAY BROODING LIFECYCLE CARDS -->
+      <div class="batch-profile-grid">
+        
+        <!-- BATCH OVERVIEW CARD -->
+        <div class="profile-card">
+          <div class="profile-card-header">
+            <h3><i class="fa-solid fa-folder-closed" style="color: #7C3AED;"></i> Batch Overview</h3>
+          </div>
+          <div style="display: flex; gap: 16px; align-items: stretch;">
+            <div class="overview-hen-photo-box" style="width: 90px; border-radius: 14px; background: #F8FAFC; border: 1px solid #E2E8F0; display: flex; align-items: center; justify-content: center; font-size: 2.6rem; flex-shrink: 0;">
+              🐔
+            </div>
+            <div class="overview-grid" style="flex: 1;">
+              <div class="overview-item">
+                <span class="item-label">Mother Hen</span>
+                <strong class="item-value">${batch.sourceHenName || 'Hen'} (${batch.sourceHenCode || ('ID: ' + batch.sourceHenId)})</strong>
               </div>
-              <div class="stat-pill-box" style="background:#FAF5FF; border-color:#E9D5FF;">
-                <span style="color:#7C3AED;">Eggs Kept for Hatch</span>
-                <strong style="color:#7C3AED; font-size:1.3rem;">${batch.eggsKeptForHatching || batch.totalEggs || 0}</strong>
+              <div class="overview-item">
+                <span class="item-label">Paired Rooster</span>
+                <strong class="item-value">${batch.maleChickenName ? (batch.maleChickenName + ' (' + batch.maleChickenCode + ')') : 'N/A'}</strong>
               </div>
-              <div class="stat-pill-box">
-                <span>Eggs Not Kept</span>
-                <strong style="color:#2563EB; font-size:1.2rem;">${batch.remainingEggs !== undefined ? batch.remainingEggs : 0}</strong>
+              <div class="overview-item purple-highlight">
+                <span class="item-label">Eggs Kept for Hatching</span>
+                <strong class="item-value purple-text">${eggsKept} Eggs</strong>
+              </div>
+              <div class="overview-item">
+                <span class="item-label">Eggs Not Kept</span>
+                <strong class="item-value blue-text">${eggsNotKept} Eggs</strong>
+              </div>
+              <div class="overview-item">
+                <span class="item-label">Hatching Start Date</span>
+                <strong class="item-value">${batch.startDate || '-'}</strong>
+              </div>
+              <div class="overview-item green-highlight">
+                <span class="item-label">Expected Hatch (+${incubationDays}D)</span>
+                <strong class="item-value green-text">${batch.expectedHatchDate || '-'}</strong>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Right: 21-Day Brooding Progress -->
-        <div style="display: flex; flex-direction: column; gap: 20px;">
-          <div class="natural-hatch-card">
-            <h3 style="margin:0 0 16px 0; font-size:1.1rem; color:#0F172A;"><i class="fa-solid fa-calendar-check" style="color:#059669;"></i> 21-Day Brooding Lifecycle</h3>
-            
-            <div style="margin-bottom:18px;">
-              <div style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:700; margin-bottom:6px;">
-                <span>Brooding Progress</span>
-                <span style="color:#059669;">${dayText}</span>
-              </div>
-              <div style="width:100%; height:10px; background:#E2E8F0; border-radius:6px; overflow:hidden;">
-                <div style="width:${pct}%; height:100%; background:linear-gradient(90deg, #10B981, #059669);"></div>
-              </div>
+        <!-- 21-DAY BROODING LIFECYCLE CARD -->
+        <div class="profile-card">
+          <div class="profile-card-header">
+            <h3><i class="fa-solid fa-calendar-days" style="color: #059669;"></i> ${incubationDays}-Day Brooding Lifecycle</h3>
+          </div>
+          
+          <div class="brooding-progress-box">
+            <div class="progress-header">
+              <span>Brooding Progress</span>
+              <strong class="day-count-text">${isCompleted ? 'COMPLETED' : `DAY ${currentDay} / ${incubationDays}`}</strong>
             </div>
+            <div class="progress-track">
+              <div class="progress-bar-fill" style="width: ${pct}%;"></div>
+            </div>
+            <div class="progress-dates-row">
+              <span>Start: ${batch.startDate || '-'}</span>
+              <span>Expected: ${batch.expectedHatchDate || '-'}</span>
+            </div>
+          </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-              <div class="stat-pill-box">
-                <span>Hatching Start Date</span>
-                <strong>${batch.startDate || '-'}</strong>
-              </div>
-              <div class="stat-pill-box">
-                <span>Expected Hatch (+21d)</span>
-                <strong style="color:#059669;">${batch.expectedHatchDate || '-'}</strong>
-              </div>
-              <div class="stat-pill-box">
-                <span>Chicks Hatched</span>
-                <strong style="color:#059669; font-size:1.3rem;">${batch.hatchedChicks || 0}</strong>
-              </div>
-              <div class="stat-pill-box">
-                <span>Status</span>
-                <strong style="color:#7C3AED;">${batch.status}</strong>
-              </div>
+          <div class="lifecycle-stats-grid">
+            <div class="lifecycle-stat-box">
+              <span class="stat-label">Days Remaining</span>
+              <strong class="stat-value blue-text">${daysRemaining} Days</strong>
+            </div>
+            <div class="lifecycle-stat-box">
+              <span class="stat-label">Chicks Hatched</span>
+              <strong class="stat-value green-text">${chicksBorn} Chicks</strong>
+            </div>
+            <div class="lifecycle-stat-box full-width purple-bg">
+              <span class="stat-label purple-label">Current Lifecycle Status</span>
+              <strong class="stat-value purple-text">${currentStatusText}</strong>
             </div>
           </div>
         </div>
 
       </div>
+
+      <!-- 4. LIFECYCLE TIMELINE -->
+      <div class="profile-card" style="margin-top: 24px;">
+        <div class="profile-card-header">
+          <h3><i class="fa-solid fa-diagram-project" style="color: #7C3AED;"></i> Lifecycle Timeline</h3>
+        </div>
+        <div class="timeline-progress-bar-container">
+          
+          <!-- Stage 1 -->
+          <div class="timeline-stage-item stage-completed">
+            <div class="stage-dot-icon">
+              <i class="fa-solid fa-calendar-check"></i>
+            </div>
+            <div class="stage-meta-date">${batch.startDate || '2026-08-20'}</div>
+            <div class="stage-title">Hatching Started</div>
+            <div class="stage-subtitle">Batch created and incubation began.</div>
+          </div>
+
+          <!-- Stage 2 -->
+          <div class="timeline-stage-item ${currentDay >= 18 || chicksBorn > 0 || isCompleted ? 'stage-completed' : (currentDay >= 15 ? 'stage-active' : '')}">
+            <div class="stage-dot-icon">
+              <i class="fa-solid ${currentDay >= 18 || chicksBorn > 0 || isCompleted ? 'fa-calendar-check' : (currentDay >= 15 ? 'fa-egg' : 'fa-calendar-days')}"></i>
+            </div>
+            <div class="stage-meta-date">Day 18 (Est.)</div>
+            <div class="stage-title">Available from Day 18</div>
+            <div class="stage-subtitle">Chicks may start hatching.</div>
+          </div>
+
+          <!-- Stage 3 -->
+          <div class="timeline-stage-item ${batch.henLeftAt || isCompleted ? 'stage-completed' : ''}">
+            <div class="stage-dot-icon">
+              <i class="fa-solid ${batch.henLeftAt || isCompleted ? 'fa-calendar-check' : 'fa-feather'}"></i>
+            </div>
+            <div class="stage-meta-date">Hen Left Nest</div>
+            <div class="stage-title">${batch.henLeftAt ? 'Hen Left Nest' : 'To be confirmed'}</div>
+            <div class="stage-subtitle">Hen leaves nest after hatching.</div>
+          </div>
+
+          <!-- Stage 4 -->
+          <div class="timeline-stage-item ${isCompleted ? 'stage-completed' : ''}">
+            <div class="stage-dot-icon">
+              <i class="fa-solid ${isCompleted ? 'fa-calendar-check' : 'fa-clipboard-check'}"></i>
+            </div>
+            <div class="stage-meta-date">Completion</div>
+            <div class="stage-title">By Day ${incubationDays}/${autoDays}</div>
+            <div class="stage-subtitle">Hatching completion recorded.</div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- 5. NEW CHICKS FROM THIS HATCHING -->
+      <div class="profile-card" style="margin-top: 24px; display: none; padding: 24px;" id="new-chicks-container">
+        <div class="profile-card-header" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px;">
+          <div>
+            <h3 style="margin: 0 0 8px 0; font-size: 1.25rem; font-weight: 800; color: #0F172A; display: flex; align-items: center; gap: 10px;">
+              🐣 New Chicks From This Hatching
+            </h3>
+            <p style="margin: 0; font-size: 0.9rem; color: #64748B;" id="new-chicks-subtitle">
+              Chicks born from this batch (${batch.batchCode}) under mother hen ${batch.sourceHenCode || batch.sourceHenId}.
+            </p>
+          </div>
+          <span class="meta-pill" style="margin: 0; background: #FAF5FF; color: #7C3AED; border: 1px solid #E9D5FF; font-weight: 800; font-size: 0.9rem; padding: 8px 16px; border-radius: 20px;" id="new-chicks-count-badge">🐣 0 New Chicks</span>
+        </div>
+        <div class="flock-grid-view" id="new-chicks-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px;">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+
+      <!-- 6. BATCH NOTES -->
+      <div class="profile-card" style="margin-top: 24px;">
+        <div class="profile-card-header" style="display: flex; justify-content: space-between; align-items: center;">
+          <h3><i class="fa-solid fa-pen-to-square" style="color: #7C3AED;"></i> Batch Notes</h3>
+          <button class="btn btn-outline" id="btn-add-batch-note" style="padding: 6px 14px; font-size: 0.82rem; font-weight: 700; border-color: #D8B4FE; color: #7C3AED; background: #FAF5FF; border-radius: 8px;">
+            <i class="fa-solid fa-plus"></i> Add Note
+          </button>
+        </div>
+        <div class="notes-content-box" id="notes-content-list">
+          ${batch.notes ? `
+            <div class="note-item">
+              <i class="fa-regular fa-comment-dots" style="color: #7C3AED; margin-top: 2px;"></i>
+              <span>${batch.notes}</span>
+            </div>
+          ` : `
+            <div class="no-notes-placeholder">No notes added yet.</div>
+          `}
+        </div>
+      </div>
     `;
 
+    document.getElementById("btn-detail-back-custom")?.addEventListener("click", () => switchView(listWorkspace));
     document.getElementById("btn-detail-record-chicks")?.addEventListener("click", () => openRecordChicksModal(batch));
     document.getElementById("btn-detail-hen-left")?.addEventListener("click", () => openHenLeftModal(batch));
     document.getElementById("btn-detail-complete-batch")?.addEventListener("click", () => openCompleteHatchingModal(batch));
     document.getElementById("btn-detail-view-report")?.addEventListener("click", () => openHatchingReportModal(batch.id));
 
+    document.getElementById("btn-add-batch-note")?.addEventListener("click", () => {
+      const existing = batch.notes || "";
+      const newNote = prompt("Add a note for this natural hatching batch:", existing);
+      if (newNote !== null && newNote.trim() !== "") {
+        batch.notes = newNote.trim();
+        const notesBox = document.getElementById("notes-content-list");
+        if (notesBox) {
+          notesBox.innerHTML = `
+            <div class="note-item">
+              <i class="fa-regular fa-comment-dots" style="color: #7C3AED; margin-top: 2px;"></i>
+              <span>${batch.notes}</span>
+            </div>
+          `;
+        }
+        showSuccessToast("✓ Note added to batch.");
+      }
+    });
+
     switchView(detailWorkspace);
+
+    // Fetch and render new chicks
+    fetchAPI(`/api/v1/hatching/${batch.id}/chicks`).then(chicksRes => {
+      const chicks = chicksRes.data || [];
+      const containerElem = document.getElementById('new-chicks-container');
+      const gridElem = document.getElementById('new-chicks-grid');
+      const badgeElem = document.getElementById('new-chicks-count-badge');
+      const subtitleElem = document.getElementById('new-chicks-subtitle');
+      
+      if (containerElem && gridElem && badgeElem) {
+        if (chicks.length > 0) {
+          containerElem.style.display = 'block';
+          badgeElem.innerHTML = `🐣 ${chicks.length} New Chick${chicks.length === 1 ? '' : 's'}`;
+          
+          gridElem.innerHTML = chicks.map(chick => {
+            const mID = chick.motherId ? chick.motherId : 'N/A';
+            return `
+              <div class="flock-card" style="padding: 16px !important; border-radius: 12px; background: #FFFFFF; border: 1px solid #E2E8F0; box-shadow: 0 2px 4px rgba(0,0,0,0.02); display: flex; flex-direction: column;">
+                <div class="flock-card-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                  <div style="display: flex; align-items: center; gap: 12px;">
+                    <div style="font-size: 1.8rem; background: #FFFBEB; width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center;">🐣</div>
+                    <div class="flock-id" style="font-size: 1.05rem; font-weight: 800; color: #0F172A;">${chick.chickenCode}</div>
+                  </div>
+                  <div class="flock-status status-active" style="background:#ECFDF5; color:#059669; padding: 4px 10px; font-size: 0.65rem; font-weight: 800; border-radius: 6px; letter-spacing: 0.05em; text-transform: uppercase;">${chick.status || 'ACTIVE'}</div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 0.85rem; line-height: 1.4;">
+                  <div>
+                    <div style="color: #64748B; font-weight: 600; display: flex; align-items: center; gap: 6px; margin-bottom: 2px;"><i class="fa-regular fa-calendar" style="font-size:0.85rem;"></i> DOB</div>
+                    <div style="font-weight: 700; color: #1E293B;">${chick.dateOfBirth || '-'}</div>
+                  </div>
+                  <div>
+                    <div style="color: #64748B; font-weight: 600; display: flex; align-items: center; gap: 6px; margin-bottom: 2px;"><i class="fa-solid fa-venus-mars" style="font-size:0.85rem;"></i> Gender</div>
+                    <div style="font-weight: 700; color: #1E293B;">${chick.gender || 'UNKNOWN'}</div>
+                  </div>
+                  <div>
+                    <div style="color: #64748B; font-weight: 600; display: flex; align-items: center; gap: 6px; margin-bottom: 2px;">🐔 Mother</div>
+                    <div style="font-weight: 700; color: #1E293B;">${mID}</div>
+                  </div>
+                  <div>
+                    <div style="color: #64748B; font-weight: 600; display: flex; align-items: center; gap: 6px; margin-bottom: 2px;"><i class="fa-solid fa-layer-group" style="font-size:0.85rem;"></i> Batch</div>
+                    <div style="font-weight: 700; color: #1E293B;">${batch.batchCode}</div>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('');
+          
+          gridElem.innerHTML += `
+             <div style="grid-column: 1 / -1; display: flex; justify-content: center; margin-top: 16px;">
+                <button type="button" onclick="switchView(listGrowthWorkspace)" class="btn btn-outline" style="background: #FAF5FF; color: #7C3AED; border: 1px solid #E9D5FF; padding: 10px 24px; font-weight: 700; border-radius: 20px; font-size: 0.85rem; cursor: pointer;">View All Chicks in Growth <i class="fa-solid fa-chevron-right" style="margin-left: 6px; font-size: 0.75rem;"></i></button>
+             </div>
+          `;
+        } else {
+          containerElem.style.display = 'block';
+          badgeElem.innerHTML = `🐣 0 New Chicks`;
+          gridElem.innerHTML = `
+            <div style="grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 16px; background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 12px;">
+               <div style="font-size: 2.5rem; margin-bottom: 12px; filter: grayscale(1); opacity: 0.5;">🐣</div>
+               <h4 style="margin: 0 0 4px 0; color: #334155; font-weight: 800; font-size: 1.1rem;">No chicks recorded yet</h4>
+               <p style="margin: 0; color: #64748B; font-size: 0.9rem;">Chicks recorded from this hatching batch will appear here.</p>
+            </div>
+          `;
+        }
+      }
+    }).catch(err => console.error("Error fetching chicks:", err));
   }
 
   // Modals Wiring
@@ -1357,14 +2166,29 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function openRecordChicksModal(batch) {
     document.getElementById("record-chicks-batch-id").value = batch.id;
-    document.getElementById("record-chicks-count").value = "1";
+    const eggsKept = batch.eggsKeptForHatching || batch.totalEggs || 8;
+    const countInput = document.getElementById("record-chicks-count");
+    countInput.value = "1";
+    countInput.max = eggsKept;
     document.getElementById("record-chicks-date").value = getTodayStr();
     document.getElementById("record-chicks-result-box").style.display = "none";
+    modalRecordChicks.classList.add("open");
     modalRecordChicks.style.display = "flex";
+    modalRecordChicks.style.opacity = "1";
+    modalRecordChicks.style.visibility = "visible";
+    modalRecordChicks.style.pointerEvents = "auto";
   }
 
-  document.getElementById("btn-close-record-chicks")?.addEventListener("click", () => modalRecordChicks.style.display = "none");
-  document.getElementById("btn-cancel-record-chicks")?.addEventListener("click", () => modalRecordChicks.style.display = "none");
+  function closeRecordChicksModal() {
+    modalRecordChicks.classList.remove("open");
+    modalRecordChicks.style.display = "none";
+    modalRecordChicks.style.opacity = "0";
+    modalRecordChicks.style.visibility = "hidden";
+    modalRecordChicks.style.pointerEvents = "none";
+  }
+
+  document.getElementById("btn-close-record-chicks")?.addEventListener("click", closeRecordChicksModal);
+  document.getElementById("btn-cancel-record-chicks")?.addEventListener("click", closeRecordChicksModal);
 
   formRecordChicks?.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1384,6 +2208,12 @@ document.addEventListener("DOMContentLoaded", () => {
         
         showSuccessToast(`✓ ${count} chicks recorded successfully!`);
         await initDatabase();
+        
+        // Re-fetch the batch to refresh the UI immediately
+        const freshBatchRes = await Api.get(`hatching/${batchId}`).catch(() => null);
+        if (freshBatchRes?.success && freshBatchRes.data) {
+          openDetailView(freshBatchRes.data);
+        }
       }
     } catch(err) {
       console.error(err);
@@ -1391,42 +2221,97 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  function openHenLeftModal(batch) {
-    document.getElementById("hen-left-batch-id").value = batch.id;
-    modalHenLeft.style.display = "flex";
+  const inputHenLeft = document.getElementById("input-hen-left-confirm");
+  const btnConfirmHenLeft = document.getElementById("btn-confirm-hen-left");
+  if (inputHenLeft && btnConfirmHenLeft) {
+    inputHenLeft.addEventListener("input", () => {
+      if (inputHenLeft.value.trim().toUpperCase() === "LEFT NEST") {
+        btnConfirmHenLeft.disabled = false;
+        btnConfirmHenLeft.style.opacity = "1";
+        btnConfirmHenLeft.style.cursor = "pointer";
+      } else {
+        btnConfirmHenLeft.disabled = true;
+        btnConfirmHenLeft.style.opacity = "0.45";
+        btnConfirmHenLeft.style.cursor = "not-allowed";
+      }
+    });
   }
 
-  document.getElementById("btn-cancel-hen-left")?.addEventListener("click", () => modalHenLeft.style.display = "none");
+  function openHenLeftModal(batch) {
+    document.getElementById("hen-left-batch-id").value = batch.id;
+    if (inputHenLeft) inputHenLeft.value = "";
+    if (btnConfirmHenLeft) {
+      btnConfirmHenLeft.disabled = true;
+      btnConfirmHenLeft.style.opacity = "0.45";
+      btnConfirmHenLeft.style.cursor = "not-allowed";
+    }
+    modalHenLeft.classList.add("open");
+    modalHenLeft.style.display = "flex";
+    modalHenLeft.style.opacity = "1";
+    modalHenLeft.style.visibility = "visible";
+    modalHenLeft.style.pointerEvents = "auto";
+  }
+
+  function closeHenLeftModal() {
+    modalHenLeft.classList.remove("open");
+    modalHenLeft.style.display = "none";
+    modalHenLeft.style.opacity = "0";
+    modalHenLeft.style.visibility = "hidden";
+    modalHenLeft.style.pointerEvents = "none";
+  }
+
+  document.getElementById("btn-cancel-hen-left")?.addEventListener("click", closeHenLeftModal);
   document.getElementById("btn-confirm-hen-left")?.addEventListener("click", async () => {
+    if (inputHenLeft && inputHenLeft.value.trim().toUpperCase() !== "LEFT NEST") return;
     const batchId = document.getElementById("hen-left-batch-id").value;
     try {
       const res = await Api.post(`hatching/${batchId}/hen-left`, {});
       if (res?.success) {
-        modalHenLeft.style.display = "none";
+        closeHenLeftModal();
         showSuccessToast("✓ Hen left nest event logged.");
         await initDatabase();
+        const updatedBatch = incubatorBatches.find(b => String(b.id) === String(batchId)) || res.data;
+        if (updatedBatch) {
+          openDetailView(updatedBatch);
+        }
       }
     } catch(err) {
-      alert("Error: " + (err.message || err));
+      alert("Error logging hen left nest: " + (err.message || err));
     }
   });
 
   function openCompleteHatchingModal(batch) {
     document.getElementById("complete-hatch-batch-id").value = batch.id;
     document.getElementById("complete-hatch-reason").value = "";
+    modalCompleteHatch.classList.add("open");
     modalCompleteHatch.style.display = "flex";
+    modalCompleteHatch.style.opacity = "1";
+    modalCompleteHatch.style.visibility = "visible";
+    modalCompleteHatch.style.pointerEvents = "auto";
   }
 
-  document.getElementById("btn-cancel-complete-hatch")?.addEventListener("click", () => modalCompleteHatch.style.display = "none");
+  function closeCompleteHatchingModal() {
+    modalCompleteHatch.classList.remove("open");
+    modalCompleteHatch.style.display = "none";
+    modalCompleteHatch.style.opacity = "0";
+    modalCompleteHatch.style.visibility = "hidden";
+    modalCompleteHatch.style.pointerEvents = "none";
+  }
+
+  document.getElementById("btn-cancel-complete-hatch")?.addEventListener("click", closeCompleteHatchingModal);
   document.getElementById("btn-confirm-complete-hatch")?.addEventListener("click", async () => {
     const batchId = document.getElementById("complete-hatch-batch-id").value;
     const reason = document.getElementById("complete-hatch-reason").value;
     try {
       const res = await Api.post(`hatching/${batchId}/complete`, { reason });
       if (res?.success) {
-        modalCompleteHatch.style.display = "none";
+        closeCompleteHatchingModal();
         showSuccessToast("✓ Natural hatching batch marked as completed.");
         await initDatabase();
+        const updatedBatch = incubatorBatches.find(b => String(b.id) === String(batchId)) || res.data;
+        if (updatedBatch) {
+          openDetailView(updatedBatch);
+        }
         openHatchingReportModal(batchId);
       }
     } catch(err) {
@@ -1482,7 +2367,11 @@ document.addEventListener("DOMContentLoaded", () => {
             </div>
           </div>
         `;
+        modalReport.classList.add("open");
         modalReport.style.display = "flex";
+        modalReport.style.opacity = "1";
+        modalReport.style.visibility = "visible";
+        modalReport.style.pointerEvents = "auto";
       }
     } catch(err) {
       console.error(err);
@@ -1490,7 +2379,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  document.getElementById("btn-close-modal-hatch-report")?.addEventListener("click", () => modalReport.style.display = "none");
+  function closeHatchingReportModal() {
+    modalReport.classList.remove("open");
+    modalReport.style.display = "none";
+    modalReport.style.opacity = "0";
+    modalReport.style.visibility = "hidden";
+    modalReport.style.pointerEvents = "none";
+  }
+
+  document.getElementById("btn-close-modal-hatch-report")?.addEventListener("click", closeHatchingReportModal);
   document.getElementById("btn-print-hatch-report")?.addEventListener("click", () => window.print());
 
   document.getElementById("btn-trigger-add-view").addEventListener("click", () => openNaturalHatchingWorkspace(null));

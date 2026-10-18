@@ -15,8 +15,13 @@ public class SalesOrderItemResponse {
     private ItemType itemType;
     private Long chickenId;
     private String chickenCode;
+    private String chickenName;
+    private String breed;
+    private String gender;
+    private Double weight;
     private Long eggBatchId;
     private String eggBatchCode;
+    private String eggSourceAllocation;
     private Double quantity;
     private Double unitPrice;
     private Double totalPrice;

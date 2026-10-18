@@ -32,6 +32,7 @@ public class AiIntentDispatcherImpl implements AiIntentDispatcher {
     private final ExpenseCategoryRepository expenseCategoryRepository;
     private final ChickenTimelineRepository chickenTimelineRepository;
     private final WorkerProductivityService workerProductivityService;
+    private final com.poultry.backend.service.FarmLifecycleRulesService farmLifecycleRulesService;
 
     private static final ZoneId FARM_ZONE = ZoneId.of("Asia/Kolkata");
 
@@ -109,7 +110,8 @@ public class AiIntentDispatcherImpl implements AiIntentDispatcher {
             data.put("separationDate", hen.getSeparationDate() != null ? hen.getSeparationDate().toString() : null);
             data.put("transferDate", hen.getTransferDate() != null ? hen.getTransferDate().toString() : null);
             data.put("transferReason", hen.getTransferReason());
-            data.put("isReadyForSeparation", chickAgeDays >= 35 && ("WITH_MOTHER".equalsIgnoreCase(hen.getChickStatus()) || hen.getChickStatus() == null));
+            int henSeparationDays = farmLifecycleRulesService.getChickSeparationDays(hen.getFarmId());
+            data.put("isReadyForSeparation", chickAgeDays >= henSeparationDays && ("WITH_MOTHER".equalsIgnoreCase(hen.getChickStatus()) || hen.getChickStatus() == null));
 
             String locationDesc;
             if (foster != null) {
@@ -175,12 +177,14 @@ public class AiIntentDispatcherImpl implements AiIntentDispatcher {
                 .filter(c -> ("PENDING".equalsIgnoreCase(c.getGenderStatus()) || c.getGender() == Gender.UNKNOWN) && c.getCategory() == ChickenCategory.CHICK && c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD)
                 .count();
         long readyForSeparationCount = allChickensList.stream()
-                .filter(c -> c.getCategory() == ChickenCategory.CHICK && ("WITH_MOTHER".equalsIgnoreCase(c.getChickStatus()) || c.getChickStatus() == null) && c.getDateOfBirth() != null && java.time.temporal.ChronoUnit.DAYS.between(c.getDateOfBirth(), today) >= 35 && c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD)
+                .filter(c -> c.getCategory() == ChickenCategory.CHICK && ("WITH_MOTHER".equalsIgnoreCase(c.getChickStatus()) || c.getChickStatus() == null) && c.getDateOfBirth() != null && java.time.temporal.ChronoUnit.DAYS.between(c.getDateOfBirth(), today) >= farmLifecycleRulesService.getChickSeparationDays(c.getFarmId()) && c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD)
                 .count();
         long chicksWithHenTotalCount = allChickensList.stream()
                 .filter(c -> c.getCategory() == ChickenCategory.CHICK && ("WITH_MOTHER".equalsIgnoreCase(c.getChickStatus()) || c.getChickStatus() == null) && c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD)
                 .count();
 
+        int sepDays = farmLifecycleRulesService.getChickSeparationDays(hen != null ? hen.getFarmId() : null);
+        data.put("configuredSeparationDays", sepDays);
         data.put("purchasedBirdsCount", purchasedBirdsCount);
         data.put("pendingGenderCount", pendingGenderCount);
         data.put("readyForSeparationCount", readyForSeparationCount);

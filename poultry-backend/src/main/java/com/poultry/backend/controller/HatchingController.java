@@ -65,7 +65,7 @@ public class HatchingController {
         return ResponseEntity.ok(ApiResponse.success(summary, "Chicks recorded successfully"));
     }
 
-    @PostMapping("/{batchId}/hen-left")
+    @PostMapping({"/{batchId}/hen-left-nest", "/{batchId}/hen-left"})
     @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'WORKER', 'SUPER_ADMIN', 'ADMIN', 'MANAGER')")
     @Operation(summary = "Mark hen left nest", description = "Record that the hen left the nest without terminating the active hatch lifecycle.")
     public ResponseEntity<ApiResponse<IncubatorResponse>> markHenLeft(
@@ -89,6 +89,24 @@ public class HatchingController {
         log.info("REST request by {} to complete hatching batch ID: {}", username, batchId);
         IncubatorResponse response = hatchingService.completeHatching(batchId, request, username);
         return ResponseEntity.ok(ApiResponse.success(response, "Hatching batch completed successfully"));
+    }
+
+    @GetMapping("/{batchId}")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get natural hatching batch details", description = "Retrieve natural hatching batch details by ID.")
+    public ResponseEntity<ApiResponse<IncubatorResponse>> getHatchingBatchById(@PathVariable Long batchId) {
+        log.info("REST request to get natural hatching batch ID: {}", batchId);
+        IncubatorResponse response = hatchingService.getIncubatorById(batchId);
+        return ResponseEntity.ok(ApiResponse.success(response, "Natural hatching batch details retrieved successfully"));
+    }
+
+    @GetMapping("/{batchId}/chicks")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get chicks for hatching batch", description = "Retrieve all chicks born from a specific natural hatching batch.")
+    public ResponseEntity<ApiResponse<List<ChickenSummaryResponse>>> getChicksForBatch(@PathVariable Long batchId) {
+        log.info("REST request to get chicks for hatching batch ID: {}", batchId);
+        List<ChickenSummaryResponse> responses = hatchingService.getChicksForBatch(batchId);
+        return ResponseEntity.ok(ApiResponse.success(responses, "Chicks retrieved successfully"));
     }
 
     @GetMapping("/eligible-hens")

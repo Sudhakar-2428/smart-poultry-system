@@ -45,7 +45,9 @@ public class EggServiceImpl implements EggService {
     private final EggCollectionNotificationRepository eggCollectionNotificationRepository;
     private final ChickenTimelineRepository chickenTimelineRepository;
     private final EggCollectionRepository eggCollectionRepository;
+    private final com.poultry.backend.repository.IncubatorBatchRepository incubatorBatchRepository;
     private final EggMapper eggMapper;
+    private final com.poultry.backend.service.FarmLifecycleRulesService farmLifecycleRulesService;
 
     @Override
     @Transactional
@@ -72,6 +74,14 @@ public class EggServiceImpl implements EggService {
         if (hen.getStatus() == ChickenStatus.DEAD || hen.getStatus() == ChickenStatus.SOLD) {
             throw new ValidationException("Dead or Sold chickens cannot record eggs.");
         }
+        boolean isBrooding = hen.getStatus() == ChickenStatus.BROODER ||
+                incubatorBatchRepository.findAll().stream().anyMatch(b -> b.getStatus() == IncubatorStatus.ACTIVE &&
+                        ((b.getBroodyHen() != null && b.getBroodyHen().getId().equals(hen.getId())) ||
+                         (b.getSourceHen() != null && b.getSourceHen().getId().equals(hen.getId()))));
+        if (isBrooding) {
+            throw new ValidationException("This hen is currently brooding and is not available for egg collection.");
+        }
+
         if (hen.getStatus() != ChickenStatus.ACTIVE) {
             throw new ValidationException("Only ACTIVE female chickens can record eggs.");
         }
@@ -329,16 +339,9 @@ public class EggServiceImpl implements EggService {
         EggBatch batch = eggMapper.toBatchEntity(request);
         batch.setSourceHen(sourceHen);
 
-        // Read incubation days from settings DB or default to 21
-        int incubationDays = 21;
-        try {
-            incubationDays = farmSettingRepository.findById("INCUBATION_DAYS")
-                    .map(setting -> Integer.parseInt(setting.getValue()))
-                    .orElse(21);
-        } catch (Exception e) {
-            log.warn("Failed lookup of INCUBATION_DAYS, defaulting to 21", e);
-        }
-
+        // Read incubation days from farm-scoped lifecycle rules
+        Long farmId = sourceHen != null ? sourceHen.getFarmId() : null;
+        int incubationDays = farmLifecycleRulesService.getEggIncubationDays(farmId);
         LocalDate expectedHatchDate = request.getBatchDate().plusDays(incubationDays);
         batch.setExpectedHatchDate(expectedHatchDate);
 
@@ -397,14 +400,8 @@ public class EggServiceImpl implements EggService {
         eggMapper.updateBatchEntityFromRequest(request, batch);
         batch.setSourceHen(sourceHen);
 
-        int incubationDays = 21;
-        try {
-            incubationDays = farmSettingRepository.findById("INCUBATION_DAYS")
-                    .map(setting -> Integer.parseInt(setting.getValue()))
-                    .orElse(21);
-        } catch (Exception e) {
-            log.warn("Failed lookup of INCUBATION_DAYS, defaulting to 21", e);
-        }
+        Long farmId = sourceHen != null ? sourceHen.getFarmId() : null;
+        int incubationDays = farmLifecycleRulesService.getEggIncubationDays(farmId);
         batch.setExpectedHatchDate(request.getBatchDate().plusDays(incubationDays));
 
         EggBatch updatedBatch = eggBatchRepository.save(batch);
@@ -465,11 +462,20 @@ public class EggServiceImpl implements EggService {
         Specification<EggBatch> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
+            // Require valid source hen (no orphan batches)
+            predicates.add(cb.isNotNull(root.get("sourceHen")));
+
+            // Require totalEggs > 0 (no zero-egg placeholder batches)
+            predicates.add(cb.gt(root.get("totalEggs"), 0));
+
             if (batchCode != null && !batchCode.trim().isEmpty()) {
                 predicates.add(cb.like(cb.lower(root.get("batchCode")), "%" + batchCode.toLowerCase().trim() + "%"));
             }
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
+            } else {
+                // Exclude Natural Hatching / Brooding batches from general Egg Collection Batch lists
+                predicates.add(root.get("status").in(EggBatchStatus.CREATED, EggBatchStatus.ACTIVE, EggBatchStatus.SOLD, EggBatchStatus.COMPLETED));
             }
             if (purpose != null) {
                 predicates.add(cb.equal(root.get("purpose"), purpose));
@@ -488,5 +494,20 @@ public class EggServiceImpl implements EggService {
         };
 
         return eggBatchRepository.findAll(spec, pageable).map(eggMapper::toBatchSummaryResponse);
+    }
+
+    @Override
+    @Transactional
+    public EggBatchResponse updateSaleEligibility(Long id, com.poultry.backend.entity.SaleEligibility eligibility, String reason) {
+        log.info("Updating sale eligibility for egg batch ID: {} to {}", id, eligibility);
+        com.poultry.backend.entity.EggBatch batch = eggBatchRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Egg batch not found with ID: " + id));
+
+        batch.setSaleEligibility(eligibility);
+        if (reason != null && !reason.isBlank()) {
+            batch.setSaleEligibilityReason(reason);
+        }
+        com.poultry.backend.entity.EggBatch saved = eggBatchRepository.save(batch);
+        return eggMapper.toBatchResponse(saved);
     }
 }

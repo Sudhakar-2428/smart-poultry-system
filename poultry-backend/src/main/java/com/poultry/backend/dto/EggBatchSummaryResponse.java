@@ -2,6 +2,7 @@ package com.poultry.backend.dto;
 
 import com.poultry.backend.entity.EggBatchStatus;
 import com.poultry.backend.entity.EggPurpose;
+import com.poultry.backend.entity.SaleEligibility;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -16,6 +17,9 @@ import java.time.LocalDate;
 public class EggBatchSummaryResponse {
     private Long id;
     private String batchCode;
+    private Long sourceHenId;
+    private String sourceHenCode;
+    private String sourceHenName;
     private LocalDate batchDate;
     private Integer totalEggs;
     private Integer goodEggs;
@@ -25,4 +29,6 @@ public class EggBatchSummaryResponse {
     private LocalDate expectedHatchDate;
     private Long daysRemaining;
     private Long batchAge;
+    private SaleEligibility saleEligibility;
+    private String saleEligibilityReason;
 }

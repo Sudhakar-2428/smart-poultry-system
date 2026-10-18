@@ -36,6 +36,8 @@ public class ChickGrowthServiceImpl implements ChickGrowthService {
     private final com.poultry.backend.repository.ChickenTimelineRepository chickenTimelineRepository;
     private final ChickGrowthMapper growthMapper;
     private final ChickenMapper chickenMapper;
+    private final com.poultry.backend.security.FarmSecurityContext farmSecurityContext;
+    private final com.poultry.backend.service.FarmLifecycleRulesService farmLifecycleRulesService;
 
     @Override
     @Transactional
@@ -71,6 +73,8 @@ public class ChickGrowthServiceImpl implements ChickGrowthService {
         record.setChicken(chicken);
         record.setAgeInDays(ageInDays);
         record.setGender(chicken.getGender());
+        record.setSaleEligibility(chicken.getSaleEligibility() != null ? chicken.getSaleEligibility() : SaleEligibility.AVAILABLE_FOR_SALE);
+        record.setSaleEligibilityReason(chicken.getSaleEligibilityReason());
 
         ChickGrowthRecord saved = growthRecordRepository.save(record);
 
@@ -169,8 +173,12 @@ public class ChickGrowthServiceImpl implements ChickGrowthService {
     ) {
         log.info("Searching growth records with filters");
 
+        Long farmId = farmSecurityContext.resolveAuthorizedFarmId(null);
         Specification<ChickGrowthRecord> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            if (farmId != null) {
+                predicates.add(cb.equal(root.get("chicken").get("farmId"), farmId));
+            }
 
             if (growthStage != null) {
                 predicates.add(cb.equal(root.get("growthStage"), growthStage));
@@ -249,6 +257,15 @@ public class ChickGrowthServiceImpl implements ChickGrowthService {
             throw new ValidationException("Chicken is not in CHICK category.");
         }
 
+        // Validate adult transition age against farm-scoped lifecycle rules
+        int adultTransitionDays = farmLifecycleRulesService.getAdultTransitionDays(chicken.getFarmId());
+        long ageInDays = chicken.getDateOfBirth() != null ?
+                Math.max(0, ChronoUnit.DAYS.between(chicken.getDateOfBirth(), LocalDate.now(IST_ZONE))) : 0;
+        if (ageInDays < adultTransitionDays) {
+            throw new ValidationException("Chicken " + chicken.getChickenCode() + " is only " + ageInDays + 
+                    " days old. Adult transition becomes eligible at Day " + adultTransitionDays + ".");
+        }
+
         ChickenCategory oldCategory = chicken.getCategory();
         ChickenStatus oldStatus = chicken.getStatus();
 
@@ -256,8 +273,9 @@ public class ChickGrowthServiceImpl implements ChickGrowthService {
         if (request.getCategory() != ChickenCategory.BROILER &&
             request.getCategory() != ChickenCategory.LAYER &&
             request.getCategory() != ChickenCategory.BREEDER &&
-            request.getCategory() != ChickenCategory.ROOSTER) {
-            throw new ValidationException("Invalid transition category. Permitted: BROILER, LAYER, BREEDER, ROOSTER.");
+            request.getCategory() != ChickenCategory.ROOSTER &&
+            request.getCategory() != ChickenCategory.COUNTRY_CHICKEN) {
+            throw new ValidationException("Invalid transition category. Permitted: BROILER, LAYER, BREEDER, ROOSTER, COUNTRY_CHICKEN.");
         }
 
         chicken.setCategory(request.getCategory());
@@ -296,8 +314,12 @@ public class ChickGrowthServiceImpl implements ChickGrowthService {
 
         LocalDate todayIST = LocalDate.now(IST_ZONE);
 
-        // Fetch all chickens for lookup
-        List<Chicken> allChickens = chickenRepository.findAll();
+        Long currentFarmId = farmSecurityContext.resolveAuthorizedFarmId(null);
+        int chickGrowthDays = farmLifecycleRulesService.getChickGrowthDays(currentFarmId);
+        int chickSeparationDays = farmLifecycleRulesService.getChickSeparationDays(currentFarmId);
+        int genderIdDays = farmLifecycleRulesService.getGenderIdentificationDays(currentFarmId);
+
+        List<Chicken> allChickens = currentFarmId != null ? chickenRepository.findByFarmId(currentFarmId) : chickenRepository.findAll();
         java.util.Map<Long, Chicken> chickenMap = allChickens.stream()
                 .filter(c -> c.getId() != null)
                 .collect(java.util.stream.Collectors.toMap(Chicken::getId, c -> c, (a, b) -> a));
@@ -331,7 +353,7 @@ public class ChickGrowthServiceImpl implements ChickGrowthService {
                 age30To60++;
             } else if (ageInDays <= 90) {
                 age60To90++;
-            } else if (ageInDays <= 120) {
+            } else if (ageInDays <= chickGrowthDays) {
                 age90To120++;
             }
 
@@ -339,17 +361,21 @@ public class ChickGrowthServiceImpl implements ChickGrowthService {
                 totalGrowing++;
             }
 
-            boolean isWithMother = "WITH_MOTHER".equalsIgnoreCase(chick.getChickStatus());
+            boolean isSeparated = "SEPARATED".equalsIgnoreCase(chick.getChickStatus()) || chick.getSeparationDate() != null;
+            boolean isTransferred = chick.getCurrentFosterHenId() != null || "WITH_FOSTER_HEN".equalsIgnoreCase(chick.getChickStatus());
+            boolean isWithMother = !isSeparated && !isTransferred;
             if (isWithMother) {
                 chicksWithHen++;
             }
 
-            boolean isSeparated = "SEPARATED".equalsIgnoreCase(chick.getChickStatus()) || chick.getSeparationDate() != null;
-            boolean isReadyForSeparation = isWithMother && ageInDays >= 35;
+            int chickSep = chick.getFarmId() != null ? farmLifecycleRulesService.getChickSeparationDays(chick.getFarmId()) : chickSeparationDays;
+            int chickGender = chick.getFarmId() != null ? farmLifecycleRulesService.getGenderIdentificationDays(chick.getFarmId()) : genderIdDays;
+
+            boolean isReadyForSeparation = isWithMother && ageInDays >= chickSep;
             boolean isPendingGender = "PENDING".equalsIgnoreCase(chick.getGenderStatus()) || chick.getGender() == Gender.UNKNOWN;
 
-            // Ready for gender ID: pending gender and separated (or reached separation age)
-            boolean isReadyForGender = isPendingGender && (isSeparated || ageInDays >= 35);
+            // Ready for gender ID: pending gender and separated (or reached configured gender ID age)
+            boolean isReadyForGender = isPendingGender && (isSeparated || ageInDays >= chickGender);
             if (isReadyForGender) {
                 readyForGenderId++;
             }
@@ -383,7 +409,7 @@ public class ChickGrowthServiceImpl implements ChickGrowthService {
                     .breed(chick.getBreed() != null ? chick.getBreed().name() : "COUNTRY_CHICKEN")
                     .gender(chick.getGender() != null ? chick.getGender().name() : "UNKNOWN")
                     .genderStatus(chick.getGenderStatus() != null ? chick.getGenderStatus() : (chick.getGender() != Gender.UNKNOWN ? "IDENTIFIED" : "PENDING"))
-                    .chickStatus(chick.getChickStatus() != null ? chick.getChickStatus() : (isSeparated ? "SEPARATED" : (isReadyForSeparation ? "READY_FOR_SEPARATION" : "WITH_MOTHER")))
+                    .chickStatus(isSeparated ? "SEPARATED" : (isTransferred ? "WITH_FOSTER_HEN" : "WITH_MOTHER"))
                     .currentFosterHenId(chick.getCurrentFosterHenId())
                     .currentFosterHenCode(foster != null ? foster.getChickenCode() : null)
                     .currentFosterHenName(foster != null ? foster.getName() : null)
@@ -423,7 +449,7 @@ public class ChickGrowthServiceImpl implements ChickGrowthService {
             String breed = mother != null && mother.getBreed() != null ? mother.getBreed().name() : "COUNTRY_CHICKEN";
 
             int totalMotherChicks = motherChicks.size();
-            int withHenCount = (int) motherChicks.stream().filter(c -> "WITH_MOTHER".equalsIgnoreCase(c.getChickStatus())).count();
+            int withHenCount = (int) motherChicks.stream().filter(c -> !Boolean.TRUE.equals(c.getIsSeparated()) && !"SEPARATED".equalsIgnoreCase(c.getChickStatus()) && c.getCurrentFosterHenId() == null).count();
             int sepCount = (int) motherChicks.stream().filter(c -> Boolean.TRUE.equals(c.getIsSeparated()) || "SEPARATED".equalsIgnoreCase(c.getChickStatus())).count();
             int transferredCount = (int) motherChicks.stream().filter(c -> c.getCurrentFosterHenId() != null || c.getTransferDate() != null || "WITH_FOSTER_HEN".equalsIgnoreCase(c.getChickStatus())).count();
             int genderPendingCount = (int) motherChicks.stream().filter(c -> "PENDING".equalsIgnoreCase(c.getGenderStatus()) || "UNKNOWN".equalsIgnoreCase(c.getGender())).count();
@@ -444,8 +470,11 @@ public class ChickGrowthServiceImpl implements ChickGrowthService {
                     .build());
         }
 
-        // Sort mother groups by henCode
-        motherGroups.sort(java.util.Comparator.comparing(ChickGrowthDTOs.MotherHenGroupDTO::getHenCode));
+        // Keep only active broods (mothers raising chicks with them) and sort by henCode
+        motherGroups = motherGroups.stream()
+                .filter(g -> g.getChicksWithHen() > 0)
+                .sorted(java.util.Comparator.comparing(ChickGrowthDTOs.MotherHenGroupDTO::getHenCode))
+                .toList();
 
         ChickGrowthDTOs.ChickGrowthDashboardStats stats = ChickGrowthDTOs.ChickGrowthDashboardStats.builder()
                 .totalChicks(totalChicks)

@@ -18,4 +18,5 @@ public interface IncubatorBatchRepository extends JpaRepository<IncubatorBatch, 
     @org.springframework.data.jpa.repository.Query("SELECT COUNT(i) FROM IncubatorBatch i WHERE i.status = com.poultry.backend.entity.IncubatorStatus.COMPLETED")
     long countCompletedBatches();
 
+    java.util.List<IncubatorBatch> findByStatus(com.poultry.backend.entity.IncubatorStatus status);
 }

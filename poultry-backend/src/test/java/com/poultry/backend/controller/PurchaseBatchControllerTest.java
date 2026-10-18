@@ -55,7 +55,7 @@ class PurchaseBatchControllerTest {
     void testCreatePurchaseBatch_AutoSequence_PB01() throws Exception {
         PurchaseBatchDTOs.CreatePurchaseBatchRequest req1 = PurchaseBatchDTOs.CreatePurchaseBatchRequest.builder()
                 .supplierName("Apex Poultry Farm")
-                .supplierContact("+91 98765 43210")
+                .supplierContact("9876543210")
                 .purchaseDate(LocalDate.now())
                 .purchaseCost(BigDecimal.valueOf(1500))
                 .totalChickensCount(3)
@@ -78,7 +78,7 @@ class PurchaseBatchControllerTest {
         // Verify second batch increments sequence safely under monthly sequence
         PurchaseBatchDTOs.CreatePurchaseBatchRequest req2 = PurchaseBatchDTOs.CreatePurchaseBatchRequest.builder()
                 .supplierName("Royal Hatchery")
-                .supplierContact("+91 91234 56789")
+                .supplierContact("9123456789")
                 .purchaseDate(LocalDate.now())
                 .purchaseCost(BigDecimal.valueOf(2000))
                 .totalChickensCount(2)

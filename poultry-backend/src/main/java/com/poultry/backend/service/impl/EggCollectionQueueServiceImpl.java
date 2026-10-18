@@ -3,6 +3,7 @@ package com.poultry.backend.service.impl;
 import com.poultry.backend.dto.EggCollectionQueueDTOs;
 import com.poultry.backend.entity.*;
 import com.poultry.backend.exception.NotFoundException;
+import com.poultry.backend.exception.ValidationException;
 import com.poultry.backend.repository.*;
 import com.poultry.backend.service.EggCollectionQueueService;
 import com.poultry.backend.service.ReminderHistoryService;
@@ -35,6 +36,9 @@ public class EggCollectionQueueServiceImpl implements EggCollectionQueueService 
     private final ReminderHistoryService reminderHistoryService;
     private final EggRecordRepository eggRecordRepository;
     private final BreedingPairRepository breedingPairRepository;
+    private final IncubatorBatchRepository incubatorBatchRepository;
+    private final com.poultry.backend.service.PoultryLifecycleService poultryLifecycleService;
+    private final com.poultry.backend.service.FarmLifecycleRulesService farmLifecycleRulesService;
 
     @Override
     @Transactional
@@ -43,6 +47,8 @@ public class EggCollectionQueueServiceImpl implements EggCollectionQueueService 
 
         // Ensure today's queue is generated & synchronized with eligible laying hens
         generateTodayQueue();
+
+        purgeIneligibleBroodingHensFromQueue(today);
 
         List<EggCollectionQueueItem> items = eggCollectionQueueRepository.findByQueueDate(today);
 
@@ -66,16 +72,41 @@ public class EggCollectionQueueServiceImpl implements EggCollectionQueueService 
         return buildSummaryResponse(today, eggCollectionQueueRepository.findByQueueDate(today));
     }
 
-    private List<Chicken> getEligibleLayingHens(LocalDate today) {
-        // 1. Hens from active EggCollections
-        List<EggCollection> activeCollections = eggCollectionRepository.findByStatus(EggCollectionStatus.ACTIVE);
+    private void purgeIneligibleBroodingHensFromQueue(LocalDate date) {
+        List<EggCollectionQueueItem> queueItems = eggCollectionQueueRepository.findByQueueDate(date);
+        List<IncubatorBatch> activeIncubators = incubatorBatchRepository.findAll().stream()
+                .filter(b -> b.getStatus() == IncubatorStatus.ACTIVE)
+                .toList();
 
-        // 2. Hens from active BreedingPairs in TRANSFERRED, READY_FOR_EGG_LAYING, or ACTIVE (> 3 days)
-        List<BreedingPair> activePairs = breedingPairRepository.findByStatusIn(List.of(
-                PairStatus.TRANSFERRED,
-                PairStatus.READY_FOR_EGG_LAYING,
-                PairStatus.ACTIVE
-        ));
+        for (EggCollectionQueueItem item : queueItems) {
+            Long henId = item.getChickenId();
+            if (henId == null) continue;
+            Chicken hen = chickenRepository.findById(henId).orElse(null);
+            if (hen == null) {
+                eggCollectionQueueRepository.delete(item);
+                continue;
+            }
+
+            HenLifecycleStage stage = poultryLifecycleService.deriveLifecycleStage(hen);
+            boolean isBroodingOrGrowing = stage == HenLifecycleStage.HATCHING || stage == HenLifecycleStage.CHICK_GROWTH ||
+                    hen.getStatus() == ChickenStatus.BROODER ||
+                    activeIncubators.stream().anyMatch(b ->
+                            (b.getBroodyHen() != null && b.getBroodyHen().getId().equals(henId)) ||
+                            (b.getSourceHen() != null && b.getSourceHen().getId().equals(henId)) ||
+                            (b.getEggBatch() != null && b.getEggBatch().getSourceHen() != null && b.getEggBatch().getSourceHen().getId().equals(henId))
+                    );
+
+            if (isBroodingOrGrowing || stage != HenLifecycleStage.EGG_COLLECTION) {
+                eggCollectionQueueRepository.delete(item);
+                eggCollectionNotificationRepository.findFirstByChickenIdAndNotificationDate(henId, date)
+                        .ifPresent(eggCollectionNotificationRepository::delete);
+            }
+        }
+    }
+
+    private List<Chicken> getEligibleLayingHens(LocalDate today) {
+        // Only hens in genuine active EGG_COLLECTION lifecycle stage
+        List<EggCollection> activeCollections = eggCollectionRepository.findByStatus(EggCollectionStatus.ACTIVE);
 
         java.util.Map<Long, Chicken> eligibleMap = new java.util.LinkedHashMap<>();
 
@@ -83,39 +114,10 @@ public class EggCollectionQueueServiceImpl implements EggCollectionQueueService 
             Chicken hen = ec.getFemaleChicken();
             if (hen != null && hen.getStatus() == ChickenStatus.ACTIVE && hen.getGender() == Gender.FEMALE
                     && hen.getCategory() != ChickenCategory.CHICK && hen.getCategory() != ChickenCategory.ROOSTER) {
-                eligibleMap.put(hen.getId(), hen);
-            }
-        }
-
-        for (BreedingPair pair : activePairs) {
-            if (pair.getStatus() == PairStatus.COMPLETED || pair.getStatus() == PairStatus.CANCELLED 
-                    || pair.getStatus() == PairStatus.ARCHIVED || pair.getStatus() == PairStatus.INACTIVE) {
-                continue;
-            }
-            if (pair.getStatus() == PairStatus.ACTIVE) {
-                boolean isAfterWaiting = pair.getStartDate() != null && !pair.getStartDate().plusDays(3).isAfter(today);
-                if (!isAfterWaiting && pair.getEggLayingStartedAt() == null) {
-                    continue;
+                HenLifecycleStage stage = poultryLifecycleService.deriveLifecycleStage(hen);
+                if (stage == HenLifecycleStage.EGG_COLLECTION) {
+                    eligibleMap.put(hen.getId(), hen);
                 }
-            }
-            Chicken female = pair.getFemaleChicken();
-            if (female != null && female.getStatus() == ChickenStatus.ACTIVE && female.getGender() == Gender.FEMALE
-                    && female.getCategory() != ChickenCategory.CHICK && female.getCategory() != ChickenCategory.ROOSTER) {
-                eligibleMap.put(female.getId(), female);
-            }
-        }
-
-        // Fallback for standalone test suites if neither collections nor pairs are populated in test DB
-        if (eligibleMap.isEmpty() && activeCollections.isEmpty() && activePairs.isEmpty()
-                && eggCollectionRepository.count() == 0 && breedingPairRepository.count() == 0) {
-            List<Chicken> fallbackHens = chickenRepository.findAll().stream()
-                    .filter(c -> c.getGender() == Gender.FEMALE 
-                            && c.getStatus() == ChickenStatus.ACTIVE 
-                            && c.getCategory() != ChickenCategory.CHICK 
-                            && c.getCategory() != ChickenCategory.ROOSTER)
-                    .toList();
-            for (Chicken h : fallbackHens) {
-                eligibleMap.put(h.getId(), h);
             }
         }
 
@@ -128,11 +130,15 @@ public class EggCollectionQueueServiceImpl implements EggCollectionQueueService 
         LocalDate today = LocalDate.now(IST_ZONE);
         log.info("Generating Daily Egg Collection Queue & Notifications for date: {}", today);
 
+        purgeIneligibleBroodingHensFromQueue(today);
+
         List<Chicken> hens = getEligibleLayingHens(today);
 
         for (Chicken hen : hens) {
             syncHenQueueAndNotification(hen, today);
         }
+
+        purgeIneligibleBroodingHensFromQueue(today);
 
         List<EggCollectionQueueItem> all = eggCollectionQueueRepository.findByQueueDate(today);
         return buildSummaryResponse(today, all);
@@ -144,8 +150,26 @@ public class EggCollectionQueueServiceImpl implements EggCollectionQueueService 
         if (henId == null) return;
         LocalDate today = LocalDate.now(IST_ZONE);
         Chicken hen = chickenRepository.findById(henId).orElse(null);
-        if (hen == null || hen.getStatus() != ChickenStatus.ACTIVE || hen.getGender() != Gender.FEMALE
+        if (hen == null || hen.getStatus() == ChickenStatus.BROODER || hen.getStatus() != ChickenStatus.ACTIVE || hen.getGender() != Gender.FEMALE
                 || hen.getCategory() == ChickenCategory.CHICK || hen.getCategory() == ChickenCategory.ROOSTER) {
+            eggCollectionQueueRepository.findFirstByQueueDateAndChickenId(today, henId).ifPresent(eggCollectionQueueRepository::delete);
+            eggCollectionNotificationRepository.findFirstByChickenIdAndNotificationDate(henId, today).ifPresent(eggCollectionNotificationRepository::delete);
+            return;
+        }
+
+        List<IncubatorBatch> activeIncubators = incubatorBatchRepository.findAll().stream()
+                .filter(b -> b.getStatus() == IncubatorStatus.ACTIVE)
+                .toList();
+
+        boolean isBrooding = activeIncubators.stream().anyMatch(b ->
+                (b.getBroodyHen() != null && b.getBroodyHen().getId().equals(henId)) ||
+                (b.getSourceHen() != null && b.getSourceHen().getId().equals(henId)) ||
+                (b.getEggBatch() != null && b.getEggBatch().getSourceHen() != null && b.getEggBatch().getSourceHen().getId().equals(henId))
+        );
+
+        if (isBrooding) {
+            eggCollectionQueueRepository.findFirstByQueueDateAndChickenId(today, henId).ifPresent(eggCollectionQueueRepository::delete);
+            eggCollectionNotificationRepository.findFirstByChickenIdAndNotificationDate(henId, today).ifPresent(eggCollectionNotificationRepository::delete);
             return;
         }
 
@@ -182,7 +206,11 @@ public class EggCollectionQueueServiceImpl implements EggCollectionQueueService 
         String pairingCode = pair != null ? pair.getPairCode() : "PAIR-" + henCodeStr;
         LocalDate layingStartDate = pair != null && pair.getEggLayingStartedAt() != null 
                 ? pair.getEggLayingStartedAt().toLocalDate() 
-                : (pair != null && pair.getStartDate() != null ? pair.getStartDate().plusDays(3) : today);
+                : (pair != null && pair.getExpectedEggLayingDate() != null
+                        ? pair.getExpectedEggLayingDate()
+                        : (pair != null && pair.getStartDate() != null
+                                ? pair.getStartDate().plusDays(farmLifecycleRulesService.getPairingToEggLayingDays(hen.getFarmId()))
+                                : today));
         int totalHenEggs = (int) eggRecordRepository.sumTotalEggsByHenId(hen.getId());
 
         java.util.Optional<EggRecord> todayRecordOpt = eggRecordRepository.findByHenIdAndRecordDate(hen.getId(), today);
@@ -372,6 +400,17 @@ public class EggCollectionQueueServiceImpl implements EggCollectionQueueService 
     public EggCollectionQueueDTOs.EggQueueItemResponse confirmQueueItem(Long itemId, EggCollectionQueueDTOs.ConfirmQueueItemRequest request, String currentUser) {
         EggCollectionQueueItem item = findOrResolveQueueItem(itemId);
 
+        Chicken henCheck = chickenRepository.findById(item.getChickenId()).orElse(null);
+        if (henCheck != null) {
+            boolean isBrooding = henCheck.getStatus() == ChickenStatus.BROODER ||
+                    incubatorBatchRepository.findAll().stream().anyMatch(b -> b.getStatus() == IncubatorStatus.ACTIVE &&
+                            ((b.getBroodyHen() != null && b.getBroodyHen().getId().equals(henCheck.getId())) ||
+                             (b.getSourceHen() != null && b.getSourceHen().getId().equals(henCheck.getId()))));
+            if (isBrooding) {
+                throw new ValidationException("This hen is currently brooding and is not available for egg collection.");
+            }
+        }
+
         LocalDateTime now = LocalDateTime.now(IST_ZONE);
 
         item.setStatus("COMPLETED");
@@ -454,6 +493,17 @@ public class EggCollectionQueueServiceImpl implements EggCollectionQueueService 
     @Transactional
     public EggCollectionQueueDTOs.EggQueueItemResponse noEggQueueItem(Long itemId, EggCollectionQueueDTOs.NoEggQueueItemRequest request, String currentUser) {
         EggCollectionQueueItem item = findOrResolveQueueItem(itemId);
+
+        Chicken henCheck = chickenRepository.findById(item.getChickenId()).orElse(null);
+        if (henCheck != null) {
+            boolean isBrooding = henCheck.getStatus() == ChickenStatus.BROODER ||
+                    incubatorBatchRepository.findAll().stream().anyMatch(b -> b.getStatus() == IncubatorStatus.ACTIVE &&
+                            ((b.getBroodyHen() != null && b.getBroodyHen().getId().equals(henCheck.getId())) ||
+                             (b.getSourceHen() != null && b.getSourceHen().getId().equals(henCheck.getId()))));
+            if (isBrooding) {
+                throw new ValidationException("This hen is currently brooding and is not available for egg collection.");
+            }
+        }
 
         LocalDateTime now = LocalDateTime.now(IST_ZONE);
 

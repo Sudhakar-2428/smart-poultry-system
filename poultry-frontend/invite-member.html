@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
   <link rel="stylesheet" href="style.css">
+  <script src="theme-manager.js"></script>
+  <script src="i18n.js"></script>
 </head>
 <body class="dashboard-page">
 
@@ -29,29 +31,37 @@
       <a href="index.html" class="logo">
         <div class="logo-icon" style="width:36px; height:36px;">
           <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect cx="20" cy="20" width="60" height="60" rx="10" fill="url(#memGrad)"/>
-            <circle cx="50" cy="45" r="12" fill="#ffffff"/>
-            <path d="M30 75 C30 60 40 60 50 60 C60 60 70 60 70 75" stroke="#ffffff" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <path d="M50 15C50 15 53 23 57 23C61 23 65 18 65 18C65 18 64 26 69 29C74 32 79 31 79 31C79 31 73 37 73 43C73 49 76 56 70 63C64 70 52 72 45 72C35 72 25 65 22 55C19 45 22 35 29 27C36 19 45 15 50 15Z" fill="url(#poultryGradientInvite)"/>
+            <path d="M52 10C52 10 50 5 47 7C44 9 45 14 45 14L41 12C39 13.5 40 18 40 18L35 17C34 19 36 22 38 23L50 20V10Z" fill="#E65100"/>
+            <circle cx="42" cy="35" r="3.5" fill="#1B5E20"/>
             <defs>
-              <linearGradient id="memGrad" x1="20" y1="20" x2="80" y2="80" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#4CAF50"/>
-                <stop offset="100%" stop-color="#1B5E20"/>
+              <linearGradient id="poultryGradientInvite" x1="20" y1="20" x2="80" y2="80" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FBC02D"/>
+                <stop offset="100%" stop-color="#E65100"/>
               </linearGradient>
             </defs>
           </svg>
         </div>
         <span class="logo-text" style="font-size:1.2rem;">Smart<span class="highlight">Poultry</span></span>
       </a>
-      <div class="farm-badge-pill" id="farm-badge-pill-el"><i class="fa-solid fa-tractor"></i><span>Greenfield Hatchery</span></div>
+      <div class="farm-badge-pill" id="farm-badge-pill-el"><i class="fa-solid fa-tractor"></i><span id="active-farm-display-name">Greenfield Hatchery</span></div>
+      <div class="weather-date-pill">
+        <span id="nav-weather-info"><i class="fa-solid fa-cloud-sun"></i> 24°C Sunny</span>
+        <span>•</span>
+        <span id="nav-date-info">July 16, 2026</span>
+      </div>
     </div>
     <div class="top-nav-right">
-      <button class="nav-action-btn" onclick="window.location.href='notifications.html'"><i class="fa-regular fa-bell"></i></button>
-      <div class="profile-avatar-wrapper" onclick="window.location.href='settings.html'">
+      <button class="nav-action-btn" aria-label="Notifications" onclick="window.location.href='notifications.html';">
+        <i class="fa-regular fa-bell"></i>
+        <span class="btn-badge"></span>
+      </button>
+      <div class="profile-avatar-wrapper">
         <span class="fm-meta-details-text" style="text-align: right; margin-right: 2px;">
-          <strong style="font-size: 0.88rem; display: block; color: var(--neutral-dark);" id="nav-user-name">Owner</strong>
-          <span style="font-size: 0.72rem; color: var(--neutral-gray);" id="nav-user-role">Primary Owner</span>
+          <strong style="font-size: 0.88rem; display: block; color: var(--neutral-dark);">Sudhakar</strong>
+          <span style="font-size: 0.72rem; color: var(--neutral-gray);">Owner</span>
         </span>
-        <div class="profile-img" id="nav-user-avatar">O</div>
+        <div class="profile-img">S</div>
       </div>
     </div>
   </header>
@@ -72,6 +82,17 @@
         <li><a href="reports.html"><i class="fa-solid fa-file-invoice"></i> <span class="sidebar-label">Reports & Analytics</span></a></li>
         <li class="active"><a href="invite-member.html"><i class="fa-solid fa-users-gear"></i> <span class="sidebar-label">Worker Management</span></a></li>
         <li><a href="settings.html"><i class="fa-solid fa-gears"></i> <span class="sidebar-label">Farm Settings</span></a></li>
+      </ul>
+
+      <div class="sidebar-toggle-btn">
+        <a class="sidebar-toggle-link" id="sidebar-collapse-toggle">
+          <i class="fa-solid fa-chevron-left" id="sidebar-toggle-icon"></i>
+          <span class="sidebar-label">Collapse Menu</span>
+        </a>
+      </div>
+
+      <ul class="sidebar-menu" style="margin-top: 10px; border-top: 1px solid rgba(0,0,0,0.06); padding-top: 10px;">
+        <li><a href="login.html" id="sidebar-logout-link"><i class="fa-solid fa-right-from-bracket color-red"></i> <span class="sidebar-label" style="color: #D32F2F;">Logout</span></a></li>
       </ul>
     </aside>
 
@@ -139,24 +160,26 @@
         </div>
 
         <div class="worker-filters-group">
-          <select id="filter-role" class="worker-filter-select">
+          <select id="filter-role" class="worker-filter-select" aria-label="Filter workers by role">
             <option value="ALL">All Roles</option>
-            <option value="Farm Manager">Farm Manager</option>
-            <option value="Worker">Worker</option>
-            <option value="Egg Collector">Egg Collector</option>
-            <option value="Feed Manager">Feed Manager</option>
-            <option value="Health Supervisor">Health Supervisor</option>
-            <option value="Finance Manager">Finance Manager</option>
-            <option value="Hatchery Operator">Hatchery Operator</option>
+            <option value="FARM_MANAGER">Farm Manager</option>
+            <option value="FARM_OPERATIONS_MANAGER">Farm Operations Manager</option>
+            <option value="SUPERVISOR">Supervisor</option>
+            <option value="WORKER">Worker</option>
+            <option value="EGG_COLLECTOR">Egg Collector</option>
+            <option value="FEED_MANAGER">Feed Manager</option>
+            <option value="HEALTH_SUPERVISOR">Health Supervisor</option>
+            <option value="FINANCE_MANAGER">Finance Manager</option>
+            <option value="HATCHERY_OPERATOR">Hatchery Operator</option>
           </select>
 
-          <select id="filter-status" class="worker-filter-select">
+          <select id="filter-status" class="worker-filter-select" aria-label="Filter workers by status">
             <option value="ALL">All Statuses</option>
             <option value="Active">Active</option>
             <option value="Pending Invite">Pending Invite</option>
           </select>
 
-          <select id="filter-sort" class="worker-filter-select">
+          <select id="filter-sort" class="worker-filter-select" aria-label="Sort workers">
             <option value="NEWEST">Newest First</option>
             <option value="OLDEST">Oldest First</option>
           </select>
@@ -256,8 +279,15 @@
 
           <!-- Worker Phone Number -->
           <div class="worker-input-group">
-            <label for="modal-worker-phone">Worker Phone Number *</label>
-            <input type="tel" id="modal-worker-phone" placeholder="+1 (555) 000-0000" required>
+            <div style="display: flex; justify-content: space-between; align-items: baseline;">
+              <label for="modal-worker-phone">Worker Phone Number *</label>
+              <span id="modal-worker-phone-warning" class="phone-warning-badge" style="display: none; background: #FEF3C7; color: #B45309; padding: 2px 6px; border-radius: 4px; font-size: 0.72rem; font-weight: 600;">
+                <i class="fa-solid fa-triangle-exclamation"></i> Invalid phone format stored in system
+              </span>
+            </div>
+            <input type="tel" id="modal-worker-phone" placeholder="xxxxxxxxxx" maxlength="10" inputmode="numeric" autocomplete="tel" pattern="[0-9]{10}" title="Enter a valid 10-digit Indian mobile number" required>
+            <div id="modal-worker-phone-error" class="phone-inline-error" style="display: none; color: #DC2626; font-size: 0.8rem; margin-top: 4px; font-weight: 500;"></div>
+            <small class="phone-helper-text" style="color: #6B7280; font-size: 0.78rem; display: block; margin-top: 4px;">Enter a valid 10-digit Indian mobile number.</small>
           </div>
 
           <!-- Worker Role -->
@@ -266,6 +296,8 @@
             <select id="modal-worker-role" required>
               <option value="" disabled selected>Select a role...</option>
               <option value="Farm Manager">Farm Manager</option>
+              <option value="Farm Operations Manager">Farm Operations Manager</option>
+              <option value="Supervisor">Supervisor</option>
               <option value="Worker">Worker</option>
               <option value="Egg Collector">Egg Collector</option>
               <option value="Feed Manager">Feed Manager</option>
@@ -273,6 +305,7 @@
               <option value="Finance Manager">Finance Manager</option>
               <option value="Hatchery Operator">Hatchery Operator</option>
             </select>
+            <div id="modal-role-hint" class="worker-role-hint" style="display: none;"></div>
           </div>
 
         </div>
@@ -309,16 +342,16 @@
           <strong style="color: #1E293B; font-size: 0.88rem;" id="success-farm-id">-</strong>
         </div>
         <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #CBD5E1;">
-          <span style="color: #64748B; font-weight: 500; font-size: 0.88rem;">Temporary Password:</span>
-          <strong style="color: #D97706; font-size: 0.95rem; font-family: monospace; letter-spacing: 1px;" id="success-temp-password">-</strong>
-        </div>
-        <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #CBD5E1;">
           <span style="color: #64748B; font-weight: 500; font-size: 0.88rem;">Role:</span>
           <strong style="color: #1E293B; font-size: 0.88rem;" id="success-role">-</strong>
         </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px dashed #CBD5E1;" id="row-invitation-link">
+          <span style="color: #64748B; font-weight: 500; font-size: 0.88rem;">Registration Link:</span>
+          <a href="#" target="_blank" style="color: #2563EB; font-size: 0.82rem; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600;" id="success-invitation-link">-</a>
+        </div>
         <div style="display: flex; justify-content: space-between; padding: 8px 0;">
           <span style="color: #64748B; font-weight: 500; font-size: 0.88rem;">Status:</span>
-          <span class="badge" style="background: #FEF3C7; color: #D97706; font-weight: 600; font-size: 0.75rem; padding: 3px 8px; border-radius: 6px;" id="success-status">Pending</span>
+          <span class="badge" style="background: #FEF3C7; color: #D97706; font-weight: 600; font-size: 0.75rem; padding: 3px 8px; border-radius: 6px;" id="success-status">Pending Registration</span>
         </div>
       </div>
 
@@ -336,6 +369,7 @@
     </div>
   </div>
 
+  <script type="module" src="phone-utils.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module">
     import { WorkerService } from './workerService.js';
@@ -372,6 +406,14 @@
       const formWorker = document.getElementById('form-worker-modal');
 
       const btnTopAdd = document.getElementById('btn-top-add-worker');
+
+      if (window.PhoneUtils) {
+        window.PhoneUtils.attachIndianPhoneInput('modal-worker-phone', {
+          errorElementId: 'modal-worker-phone-error',
+          warningBadgeId: 'modal-worker-phone-warning',
+          required: true
+        });
+      }
 
       // Metric elements
       const statTotal = document.getElementById('stat-total-workers');
@@ -446,8 +488,51 @@
           );
         }
 
+        // Role normalization & display formatting helpers
+        function normalizeRole(role) {
+          if (!role) return 'WORKER';
+          const clean = role.toString().trim().toUpperCase().replace(/\s+/g, '_');
+          if (clean === 'FARM_OPERATIONS_MANAGER' || clean === 'OPERATIONS_MANAGER') return 'FARM_OPERATIONS_MANAGER';
+          if (clean === 'FARM_MANAGER' || clean === 'MANAGER') return 'FARM_MANAGER';
+          if (clean === 'SUPERVISOR') return 'SUPERVISOR';
+          if (clean === 'WORKER') return 'WORKER';
+          if (clean === 'EGG_COLLECTOR') return 'EGG_COLLECTOR';
+          if (clean === 'FEED_MANAGER') return 'FEED_MANAGER';
+          if (clean === 'HEALTH_SUPERVISOR') return 'HEALTH_SUPERVISOR';
+          if (clean === 'FINANCE_MANAGER' || clean === 'ACCOUNTANT') return 'FINANCE_MANAGER';
+          if (clean === 'HATCHERY_OPERATOR') return 'HATCHERY_OPERATOR';
+          return clean;
+        }
+
+        function formatRoleLabel(role) {
+          if (!role) return 'Worker';
+          const norm = normalizeRole(role);
+          const labels = {
+            'FARM_OPERATIONS_MANAGER': 'Farm Operations Manager',
+            'FARM_MANAGER': 'Farm Manager',
+            'SUPERVISOR': 'Supervisor',
+            'WORKER': 'Worker',
+            'EGG_COLLECTOR': 'Egg Collector',
+            'FEED_MANAGER': 'Feed Manager',
+            'HEALTH_SUPERVISOR': 'Health Supervisor',
+            'FINANCE_MANAGER': 'Finance Manager',
+            'HATCHERY_OPERATOR': 'Hatchery Operator',
+            'PRIMARY_OWNER': 'Primary Owner',
+            'CO_OWNER': 'Co-Owner',
+            'VETERINARIAN': 'Veterinarian',
+            'ACCOUNTANT': 'Accountant',
+            'INVENTORY_MANAGER': 'Inventory Manager',
+            'SALES_MANAGER': 'Sales Manager',
+            'VIEWER': 'Viewer'
+          };
+          return labels[norm] || role.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase());
+        }
+
         if (roleVal !== 'ALL') {
-          filtered = filtered.filter(w => w.role === roleVal);
+          filtered = filtered.filter(w => {
+            const wNorm = normalizeRole(w.role);
+            return wNorm === roleVal;
+          });
         }
 
         if (statusVal !== 'ALL') {
@@ -483,7 +568,7 @@
               </div>
               <div class="worker-detail-item">
                 <i class="fa-solid fa-phone"></i>
-                <span>${currentUser.phone || '+1 (555) 019-2831'}</span>
+                <span>${(window.PhoneUtils ? window.PhoneUtils.formatDisplay(currentUser.phone || currentUser.phoneNumber) : (currentUser.phone || currentUser.phoneNumber)) || '9876543210'}</span>
               </div>
               <div class="worker-detail-item">
                 <i class="fa-solid fa-calendar-day"></i>
@@ -536,7 +621,7 @@
                 <div class="worker-avatar">${initials}</div>
                 <div class="worker-info">
                   <h4 class="worker-name">${worker.name}</h4>
-                  <span class="worker-role-pill">${worker.role}</span>
+                  <span class="worker-role-pill">${formatRoleLabel(worker.role)}</span>
                 </div>
                 <div class="card-menu-dropdown">
                   <button class="btn-three-dots" title="Worker Options"><i class="fa-solid fa-ellipsis-vertical"></i></button>
@@ -554,7 +639,7 @@
                 </div>
                 <div class="worker-detail-item">
                   <i class="fa-solid fa-phone"></i>
-                  <span>${worker.phone || 'N/A'}</span>
+                  <span>${(window.PhoneUtils ? window.PhoneUtils.formatDisplay(worker.phone || worker.phoneNumber) : (worker.phone || worker.phoneNumber)) || 'N/A'}</span>
                 </div>
                 <div class="worker-detail-item">
                   <i class="fa-solid fa-calendar-day"></i>
@@ -600,22 +685,82 @@
         document.querySelectorAll('.dropdown-menu-panel').forEach(p => p.classList.remove('open'));
       });
 
+      const roleHints = {
+        'Farm Operations Manager': 'Manages day-to-day farm operations across poultry, production, health, feed, sales, and other assigned farm functions.',
+        'FARM_OPERATIONS_MANAGER': 'Manages day-to-day farm operations across poultry, production, health, feed, sales, and other assigned farm functions.',
+        'Farm Manager': 'Supervises overall farm team, allocations, and daily production targets.',
+        'FARM_MANAGER': 'Supervises overall farm team, allocations, and daily production targets.',
+        'Supervisor': 'Oversees routine farm floor activities, pen monitoring, and flock health logs.',
+        'SUPERVISOR': 'Oversees routine farm floor activities, pen monitoring, and flock health logs.',
+        'Worker': 'Handles everyday farm labor, daily collections, feeding logs, and cleaning routines.',
+        'WORKER': 'Handles everyday farm labor, daily collections, feeding logs, and cleaning routines.'
+      };
+
+      const modalRoleSelect = document.getElementById('modal-worker-role');
+      const modalRoleHint = document.getElementById('modal-role-hint');
+
+      function updateRoleHint() {
+        if (!modalRoleHint || !modalRoleSelect) return;
+        const val = modalRoleSelect.value;
+        const hintText = roleHints[val] || (val ? `Assigned operational duties for ${val}.` : '');
+        if (hintText) {
+          modalRoleHint.textContent = hintText;
+          modalRoleHint.style.display = 'block';
+        } else {
+          modalRoleHint.textContent = '';
+          modalRoleHint.style.display = 'none';
+        }
+      }
+
+      if (modalRoleSelect) {
+        modalRoleSelect.addEventListener('change', updateRoleHint);
+      }
+
       function openAddWorkerModal() {
         formWorker.reset();
+        if (window.PhoneUtils) {
+          window.PhoneUtils.clearErrors('modal-worker-phone', 'modal-worker-phone-error', 'modal-worker-phone-warning');
+        }
         document.getElementById('modal-worker-id').value = '';
         document.getElementById('modal-farm-id').value = currentFarmId;
+        updateRoleHint();
         document.getElementById('modal-worker-title').innerHTML = '<i class="fa-solid fa-user-plus"></i> Add Worker';
         document.getElementById('modal-worker-submit-btn').innerHTML = '<i class="fa-solid fa-check"></i> Add Worker';
         modalBackdrop.classList.add('active');
       }
 
       function openEditWorkerModal(worker) {
+        if (window.PhoneUtils) {
+          window.PhoneUtils.clearErrors('modal-worker-phone', 'modal-worker-phone-error', 'modal-worker-phone-warning');
+        }
         document.getElementById('modal-worker-id').value = worker.id;
         document.getElementById('modal-farm-id').value = currentFarmId;
-        document.getElementById('modal-worker-name').value = worker.name;
-        document.getElementById('modal-worker-email').value = worker.email;
-        document.getElementById('modal-worker-phone').value = worker.phone || '';
-        document.getElementById('modal-worker-role').value = worker.role;
+        document.getElementById('modal-worker-name').value = worker.name || worker.fullName || '';
+        document.getElementById('modal-worker-email').value = worker.email || '';
+        const phoneVal = worker.phone || worker.phoneNumber || '';
+        const phoneInput = document.getElementById('modal-worker-phone');
+        if (phoneInput) {
+          phoneInput.value = phoneVal;
+          if (window.PhoneUtils) {
+            window.PhoneUtils.checkStoredPhoneWarning('modal-worker-phone', 'modal-worker-phone-warning');
+          }
+        }
+        
+        const formattedRole = formatRoleLabel(worker.role);
+        let found = false;
+        for (let i = 0; i < modalRoleSelect.options.length; i++) {
+          const opt = modalRoleSelect.options[i];
+          if (opt.value === worker.role || opt.text === formattedRole || opt.value === formattedRole || normalizeRole(opt.value) === normalizeRole(worker.role)) {
+            modalRoleSelect.selectedIndex = i;
+            found = true;
+            break;
+          }
+        }
+        if (!found) {
+          modalRoleSelect.value = 'Worker';
+        }
+        updateRoleHint();
+
         document.getElementById('modal-worker-title').innerHTML = '<i class="fa-solid fa-user-pen"></i> Edit Worker';
         document.getElementById('modal-worker-submit-btn').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Update Worker';
         modalBackdrop.classList.add('active');
@@ -658,21 +803,37 @@
       let currentCreatedWorker = null;
 
       function openSuccessModal(createdData, fallbackWorkerData) {
+        const inviteLink = createdData.invitationLink || (createdData.invitationToken ? `${window.location.origin}/register-worker.html?token=${createdData.invitationToken}` : `${window.location.origin}/register-worker.html`);
+        const rawId = createdData.workerId || createdData.userId || createdData.id || fallbackWorkerData?.id || '101';
+        const cleanWorkerId = String(rawId).startsWith('WRK-')
+          ? String(rawId).replace(/^(WRK-)+/i, 'WRK-')
+          : `WRK-${rawId}`;
+
         currentCreatedWorker = {
           name: createdData.fullName || fallbackWorkerData.name,
-          workerId: createdData.workerId || `WRK-${createdData.userId || createdData.id || '101'}`,
+          workerId: cleanWorkerId,
           farmId: createdData.farmUniqueId || createdData.farmId || currentFarmId,
-          tempPassword: createdData.temporaryPassword || 'TempPass123',
-          role: createdData.role || fallbackWorkerData.role,
-          status: 'Pending'
+          role: formatRoleLabel(createdData.role || fallbackWorkerData.role),
+          registrationLink: inviteLink,
+          status: 'Pending Registration'
         };
 
-        document.getElementById('success-worker-name').textContent = currentCreatedWorker.name;
-        document.getElementById('success-worker-id').textContent = currentCreatedWorker.workerId;
-        document.getElementById('success-farm-id').textContent = currentCreatedWorker.farmId;
-        document.getElementById('success-temp-password').textContent = currentCreatedWorker.tempPassword;
-        document.getElementById('success-role').textContent = currentCreatedWorker.role;
-        document.getElementById('success-status').textContent = 'Pending';
+        const nameEl = document.getElementById('success-worker-name');
+        if (nameEl) nameEl.textContent = currentCreatedWorker.name;
+        const idEl = document.getElementById('success-worker-id');
+        if (idEl) idEl.textContent = currentCreatedWorker.workerId;
+        const farmEl = document.getElementById('success-farm-id');
+        if (farmEl) farmEl.textContent = currentCreatedWorker.farmId;
+        const roleEl = document.getElementById('success-role');
+        if (roleEl) roleEl.textContent = currentCreatedWorker.role;
+        const statusEl = document.getElementById('success-status');
+        if (statusEl) statusEl.textContent = 'Pending Registration';
+        
+        const inviteLinkEl = document.getElementById('success-invitation-link');
+        if (inviteLinkEl) {
+          inviteLinkEl.textContent = inviteLink;
+          inviteLinkEl.href = inviteLink;
+        }
 
         if (successModalBackdrop) successModalBackdrop.style.display = 'flex';
       }
@@ -684,9 +845,9 @@
       if (btnCopyDetails) {
         btnCopyDetails.addEventListener('click', () => {
           if (!currentCreatedWorker) return;
-          const text = `Worker Invitation Details:\nWorker Name: ${currentCreatedWorker.name}\nWorker ID: ${currentCreatedWorker.workerId}\nFarm ID: ${currentCreatedWorker.farmId}\nTemporary Password: ${currentCreatedWorker.tempPassword}\nRole: ${currentCreatedWorker.role}\nStatus: Pending\nJoin Page: join-farm.html`;
+          const text = `Worker Invitation Details:\nWorker Name: ${currentCreatedWorker.name}\nWorker ID: ${currentCreatedWorker.workerId}\nFarm ID: ${currentCreatedWorker.farmId}\nRole: ${currentCreatedWorker.role}\nStatus: ${currentCreatedWorker.status}\nRegistration Link: ${currentCreatedWorker.registrationLink}`;
           navigator.clipboard.writeText(text).then(() => {
-            showToast('Worker details copied to clipboard!', 'success');
+            showToast('Worker details and invitation link copied to clipboard!', 'success');
           }).catch(err => {
             console.error('Clipboard copy failed:', err);
             showToast('Failed to copy. Please copy text manually.', 'error');
@@ -716,6 +877,24 @@
           phone: document.getElementById('modal-worker-phone').value.trim(),
           role: document.getElementById('modal-worker-role').value
         };
+
+        if (window.PhoneUtils) {
+          const pRes = window.PhoneUtils.validate(workerData.phone, { required: true });
+          if (!pRes.valid) {
+            const errEl = document.getElementById('modal-worker-phone-error');
+            if (errEl) {
+              errEl.textContent = pRes.error;
+              errEl.style.display = 'block';
+            }
+            const phoneInput = document.getElementById('modal-worker-phone');
+            if (phoneInput) {
+              phoneInput.classList.add('input-invalid');
+              phoneInput.focus();
+            }
+            showToast(pRes.error, 'error');
+            return;
+          }
+        }
 
         if (id) {
           await WorkerService.updateWorker(currentFarmId, id, workerData);

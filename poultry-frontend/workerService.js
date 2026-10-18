@@ -4,9 +4,26 @@ import { Storage } from './storage.js';
 /**
  * WorkerService
  * Handles frontend worker management logic.
- * Connects to backend API endpoints when available, with fallback to local session state.
+ * Standardized to canonical relative endpoints matching backend controller.
  */
 export const WorkerService = {
+  /**
+   * Helper to extract clean numeric farm ID
+   */
+  cleanFarmId(farmId) {
+    if (!farmId) return '1';
+    const cleaned = String(farmId).replace(/^FARM-/i, '').trim();
+    return cleaned && !isNaN(parseInt(cleaned, 10)) ? cleaned : '1';
+  },
+
+  /**
+   * Helper to extract clean numeric worker ID without repeated WRK- prefixes
+   */
+  cleanWorkerId(workerId) {
+    if (!workerId) return '';
+    return String(workerId).replace(/^(WRK-)+/i, '').trim();
+  },
+
   /**
    * Retrieve current active Farm ID automatically.
    * Owner never needs to manually enter Farm ID.
@@ -18,10 +35,20 @@ export const WorkerService = {
     }
 
     try {
-      // TODO: Connect to backend API endpoint GET api/v2/farms/my-farm
-      const res = await Api.get('api/v2/farms/my-farm');
-      if (res && res.data && (res.data.farmUniqueId || res.data.id)) {
-        return res.data.farmUniqueId || `FARM-${res.data.id}`;
+      const rawFarm = localStorage.getItem('poultry_active_farm');
+      if (rawFarm) {
+        const farmObj = JSON.parse(rawFarm);
+        if (farmObj && (farmObj.farmUniqueId || farmObj.id)) {
+          return farmObj.farmUniqueId || farmObj.id;
+        }
+      }
+    } catch (e) {}
+
+    try {
+      const res = await Api.get('farms/my-farm');
+      const farm = Array.isArray(res?.data) ? res.data[0] : res?.data;
+      if (farm && (farm.farmUniqueId || farm.id)) {
+        return farm.farmUniqueId || farm.id;
       }
     } catch (e) {
       console.warn('[WorkerService] Unable to fetch farm details from API, using fallback ID');
@@ -29,23 +56,23 @@ export const WorkerService = {
 
     // Fallback generated or cached Farm ID
     const cachedFarmId = localStorage.getItem('poultry_active_farm_id');
-    if (cachedFarmId) return cachedFarmId;
+    if (cachedFarmId && !cachedFarmId.startsWith('FARM-') && !isNaN(parseInt(cachedFarmId, 10)) && cachedFarmId !== '3') {
+      return cachedFarmId;
+    }
 
-    const newFarmId = `FARM-${Math.floor(10000 + Math.random() * 90000)}`;
-    localStorage.setItem('poultry_active_farm_id', newFarmId);
-    return newFarmId;
+    localStorage.setItem('poultry_active_farm_id', '1');
+    return '1';
   },
 
   /**
    * Fetch workers list for given farm.
-   * TODO: Connect to backend API endpoint GET api/v2/farms/{farmId}/workers
+   * Canonical endpoint: GET /api/v1/farms/{farmId}/workers
    */
   async getWorkers(farmId) {
-    if (!farmId) farmId = await this.getFarmId();
+    const targetFarmId = this.cleanFarmId(farmId || await this.getFarmId());
 
     try {
-      // TODO: Connect to backend endpoint GET api/v2/farms/{farmId}/workers
-      const response = await Api.get(`api/v2/farms/${farmId}/workers`);
+      const response = await Api.get(`farms/${targetFarmId}/workers`);
       if (response && Array.isArray(response.data)) {
         return response.data;
       }
@@ -54,7 +81,7 @@ export const WorkerService = {
     }
 
     // Fallback: LocalStorage state
-    const stored = localStorage.getItem(`poultry_workers_${farmId}`);
+    const stored = localStorage.getItem(`poultry_workers_${targetFarmId}`);
     if (stored) {
       try {
         return JSON.parse(stored);
@@ -68,25 +95,24 @@ export const WorkerService = {
 
   /**
    * Add a new worker.
-   * TODO: Connect to backend API endpoint POST api/v2/farms/{farmId}/workers
+   * Canonical endpoint: POST /api/v1/farms/{farmId}/workers
    */
   async addWorker(farmId, workerData) {
-    if (!farmId) farmId = await this.getFarmId();
+    const targetFarmId = this.cleanFarmId(farmId || await this.getFarmId());
 
     const newWorker = {
       id: `WRK-${Date.now().toString().slice(-5)}`,
-      farmId: farmId,
+      farmId: targetFarmId,
       name: workerData.name,
       email: workerData.email,
       phone: workerData.phone,
       role: workerData.role,
-      status: workerData.status || 'Active',
+      status: workerData.status || 'PENDING',
       createdAt: new Date().toISOString()
     };
 
     try {
-      // TODO: Connect to backend endpoint POST api/v2/farms/{farmId}/workers
-      const response = await Api.post(`api/v2/farms/${farmId}/workers`, newWorker);
+      const response = await Api.post(`farms/${targetFarmId}/workers`, newWorker);
       if (response && response.success && response.data) {
         return response.data;
       }
@@ -95,22 +121,44 @@ export const WorkerService = {
     }
 
     // Fallback local save
-    const workers = await this.getWorkers(farmId);
+    const workers = await this.getWorkers(targetFarmId);
     workers.unshift(newWorker);
-    localStorage.setItem(`poultry_workers_${farmId}`, JSON.stringify(workers));
+    localStorage.setItem(`poultry_workers_${targetFarmId}`, JSON.stringify(workers));
     return newWorker;
   },
 
   /**
    * Update existing worker details.
-   * TODO: Connect to backend API endpoint PUT api/v2/farms/{farmId}/workers/{workerId}
+   * Canonical endpoint: PUT /api/v1/farms/{farmId}/workers/{workerId}
    */
   async updateWorker(farmId, workerId, workerData) {
-    if (!farmId) farmId = await this.getFarmId();
+    const targetFarmId = this.cleanFarmId(farmId || await this.getFarmId());
+    const targetWorkerId = this.cleanWorkerId(workerId);
+
+    const roleMapping = {
+      'Farm Manager': 'FARM_MANAGER',
+      'Farm Operations Manager': 'FARM_OPERATIONS_MANAGER',
+      'FARM_OPERATIONS_MANAGER': 'FARM_OPERATIONS_MANAGER',
+      'Supervisor': 'SUPERVISOR',
+      'Worker': 'WORKER',
+      'Egg Collector': 'WORKER',
+      'Feed Manager': 'WORKER',
+      'Health Supervisor': 'WORKER',
+      'Finance Manager': 'ACCOUNTANT',
+      'Hatchery Operator': 'WORKER'
+    };
+
+    const targetRole = workerData.role ? (roleMapping[workerData.role] || workerData.role.toUpperCase().replace(/\s+/g, '_')) : undefined;
+    const payload = {
+      fullName: workerData.name || workerData.fullName,
+      email: workerData.email,
+      phoneNumber: workerData.phone || workerData.phoneNumber,
+      role: targetRole,
+      status: workerData.status
+    };
 
     try {
-      // TODO: Connect to backend endpoint PUT api/v2/farms/{farmId}/workers/{workerId}
-      const response = await Api.put(`api/v2/farms/${farmId}/workers/${workerId}`, workerData);
+      const response = await Api.put(`farms/${targetFarmId}/workers/${targetWorkerId}`, payload);
       if (response && response.success && response.data) {
         return response.data;
       }
@@ -119,58 +167,56 @@ export const WorkerService = {
     }
 
     // Fallback local update
-    let workers = await this.getWorkers(farmId);
+    let workers = await this.getWorkers(targetFarmId);
     workers = workers.map(w => {
-      if (w.id === workerId) {
+      if (String(w.id) === String(workerId) || String(w.workerId) === String(targetWorkerId)) {
         return { ...w, ...workerData };
       }
       return w;
     });
-    localStorage.setItem(`poultry_workers_${farmId}`, JSON.stringify(workers));
-    return workers.find(w => w.id === workerId);
+    localStorage.setItem(`poultry_workers_${targetFarmId}`, JSON.stringify(workers));
+    return workers.find(w => String(w.id) === String(workerId) || String(w.workerId) === String(targetWorkerId));
   },
 
   /**
    * Remove a worker.
-   * TODO: Connect to backend API endpoint DELETE api/v2/farms/{farmId}/workers/{workerId}
+   * Canonical endpoint: DELETE /api/v1/farms/{farmId}/workers/{workerId}
    */
   async deleteWorker(farmId, workerId) {
-    if (!farmId) farmId = await this.getFarmId();
+    const targetFarmId = this.cleanFarmId(farmId || await this.getFarmId());
+    const targetWorkerId = this.cleanWorkerId(workerId);
 
     try {
-      // TODO: Connect to backend endpoint DELETE api/v2/farms/{farmId}/workers/{workerId}
-      await Api.delete(`api/v2/farms/${farmId}/workers/${workerId}`);
+      await Api.delete(`farms/${targetFarmId}/workers/${targetWorkerId}`);
     } catch (e) {
       console.info('[WorkerService] Backend delete worker API offline, removing from local state');
     }
 
     // Fallback local delete
-    let workers = await this.getWorkers(farmId);
-    workers = workers.filter(w => w.id !== workerId);
-    localStorage.setItem(`poultry_workers_${farmId}`, JSON.stringify(workers));
+    let workers = await this.getWorkers(targetFarmId);
+    workers = workers.filter(w => String(w.id) !== String(workerId) && String(w.workerId) !== String(targetWorkerId));
+    localStorage.setItem(`poultry_workers_${targetFarmId}`, JSON.stringify(workers));
     return true;
   },
 
   /**
-   * Invite worker with auto-generated temporary password.
+   * Invite worker with auto-generated pending credentials.
+   * Canonical endpoint: POST /api/v1/farms/{farmId}/workers/invite
    */
   async inviteWorker(farmId, inviteData) {
-    let numericFarmId = 1;
-    try {
-      const activeFarmIdStr = localStorage.getItem('poultry_active_farm_id');
-      if (activeFarmIdStr && !isNaN(parseInt(activeFarmIdStr, 10))) {
-        numericFarmId = parseInt(activeFarmIdStr, 10);
-      }
-    } catch (err) {}
+    const numericFarmId = parseInt(this.cleanFarmId(farmId), 10);
 
     const roleMapping = {
-      'Farm Manager': 'MANAGER',
+      'Farm Manager': 'FARM_MANAGER',
+      'Farm Operations Manager': 'FARM_OPERATIONS_MANAGER',
+      'FARM_OPERATIONS_MANAGER': 'FARM_OPERATIONS_MANAGER',
+      'Supervisor': 'SUPERVISOR',
       'Worker': 'WORKER',
-      'Egg Collector': 'EGG_COLLECTOR',
-      'Feed Manager': 'FEED_MANAGER',
-      'Health Supervisor': 'HEALTH_SUPERVISOR',
-      'Finance Manager': 'FINANCE_MANAGER',
-      'Hatchery Operator': 'HATCHERY_OPERATOR'
+      'Egg Collector': 'WORKER',
+      'Feed Manager': 'WORKER',
+      'Health Supervisor': 'WORKER',
+      'Finance Manager': 'ACCOUNTANT',
+      'Hatchery Operator': 'WORKER'
     };
 
     const targetRole = roleMapping[inviteData.role] || (inviteData.role || 'WORKER').toUpperCase().replace(/\s+/g, '_');
@@ -206,6 +252,43 @@ export const WorkerService = {
       throw new Error(response ? response.message : 'Joining farm failed');
     } catch (err) {
       console.warn('[WorkerService] joinFarmWithTempPassword API error:', err);
+      throw err;
+    }
+  },
+
+  /**
+   * Fetch worker elevated configuration permissions.
+   * Canonical endpoint: GET /api/v1/farms/{farmId}/workers/{workerId}/permissions
+   */
+  async getPermissions(farmId, workerId) {
+    const targetFarmId = this.cleanFarmId(farmId || await this.getFarmId());
+    const targetWorkerId = this.cleanWorkerId(workerId);
+    try {
+      const response = await Api.get(`farms/${targetFarmId}/workers/${targetWorkerId}/permissions`);
+      if (response && response.success) {
+        return response.data;
+      }
+    } catch (err) {
+      console.warn('[WorkerService] getPermissions error:', err);
+      throw err;
+    }
+  },
+
+  /**
+   * Update worker elevated configuration permissions (Primary Owner only).
+   * Canonical endpoint: PUT /api/v1/farms/{farmId}/workers/{workerId}/permissions
+   */
+  async updatePermissions(farmId, workerId, permissions) {
+    const targetFarmId = this.cleanFarmId(farmId || await this.getFarmId());
+    const targetWorkerId = this.cleanWorkerId(workerId);
+    try {
+      const response = await Api.put(`farms/${targetFarmId}/workers/${targetWorkerId}/permissions`, permissions);
+      if (response && response.success) {
+        return response.data;
+      }
+      throw new Error(response ? response.message : 'Updating permissions failed');
+    } catch (err) {
+      console.warn('[WorkerService] updatePermissions error:', err);
       throw err;
     }
   }

@@ -59,7 +59,7 @@ class AuthControllerTest {
         RegisterRequest request = new RegisterRequest(
                 "John Doe",
                 "john.doe@example.com",
-                "+1234567890",
+                "9876543210",
                 "Secure123!",
                 Role.USER
         );
@@ -72,7 +72,7 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.message", containsString("User account successfully registered")))
                 .andExpect(jsonPath("$.data.fullName", is("John Doe")))
                 .andExpect(jsonPath("$.data.email", is("john.doe@example.com")))
-                .andExpect(jsonPath("$.data.phoneNumber", is("+1234567890")))
+                .andExpect(jsonPath("$.data.phoneNumber", is("9876543210")))
                 .andExpect(jsonPath("$.data.role", is("USER")))
                 .andExpect(jsonPath("$.data.active", is(true)));
     }
@@ -83,7 +83,7 @@ class AuthControllerTest {
         RegisterRequest request = new RegisterRequest(
                 "Jane Manager",
                 "jane.manager@example.com",
-                "+1112223333",
+                "9111222333",
                 "Password123!",
                 Role.USER
         );
@@ -101,7 +101,7 @@ class AuthControllerTest {
         RegisterRequest request = new RegisterRequest(
                 "Alex AdminCustom",
                 "custom.admin@example.com",
-                "+1444555666",
+                "9444555666",
                 "AdminSecure123!",
                 Role.USER
         );
@@ -119,7 +119,7 @@ class AuthControllerTest {
         User user = User.builder()
                 .fullName("Existing User")
                 .email("duplicate@example.com")
-                .phoneNumber("+1234567899")
+                .phoneNumber("9876543299")
                 .password(passwordEncoder.encode("Password123!"))
                 .role(Role.USER)
                 .isActive(true)
@@ -129,7 +129,7 @@ class AuthControllerTest {
         RegisterRequest request = new RegisterRequest(
                 "New User",
                 "duplicate@example.com",
-                "+1987654321",
+                "9876543222",
                 "Password123!",
                 Role.USER
         );
@@ -148,7 +148,7 @@ class AuthControllerTest {
         User user = User.builder()
                 .fullName("Existing User")
                 .email("one@example.com")
-                .phoneNumber("+9999999999")
+                .phoneNumber("9999999999")
                 .password(passwordEncoder.encode("Password123!"))
                 .role(Role.USER)
                 .isActive(true)
@@ -158,7 +158,7 @@ class AuthControllerTest {
         RegisterRequest request = new RegisterRequest(
                 "New User",
                 "two@example.com",
-                "+9999999999", // Duplicate phone number
+                "9999999999", // Duplicate phone number
                 "Password123!",
                 Role.USER
         );
@@ -172,12 +172,41 @@ class AuthControllerTest {
     }
 
     @Test
+    void testRegisterUser_InvalidPhone_Rejected() throws Exception {
+        String[] invalidPhones = {
+                "1234567890",       // invalid starting digit
+                "987654321",        // 9 digits
+                "98765432100",      // 11 digits
+                "987654321000000",  // 15 digits
+                "+919876543210",    // with country code
+                "98765abc10",       // letters
+                "abcdefghij"        // all letters
+        };
+
+        for (String invalidPhone : invalidPhones) {
+            RegisterRequest request = new RegisterRequest(
+                    "Bad Phone User",
+                    "badphone_" + System.nanoTime() + "@example.com",
+                    invalidPhone,
+                    "Password123!",
+                    Role.USER
+            );
+
+            mockMvc.perform(post("/auth/register")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.success", is(false)));
+        }
+    }
+
+    @Test
     void testLogin_Success() throws Exception {
         // Create user
         User user = User.builder()
                 .fullName("Login User")
                 .email("login@example.com")
-                .phoneNumber("+1234567890")
+                .phoneNumber("9876543210")
                 .password(passwordEncoder.encode("SecretPassword123!"))
                 .role(Role.USER)
                 .isActive(true)
@@ -207,7 +236,7 @@ class AuthControllerTest {
         User user = User.builder()
                 .fullName("Login User")
                 .email("login@example.com")
-                .phoneNumber("+1234567890")
+                .phoneNumber("9876543210")
                 .password(passwordEncoder.encode("SecretPassword123!"))
                 .role(Role.USER)
                 .isActive(true)
@@ -230,7 +259,7 @@ class AuthControllerTest {
         User user = User.builder()
                 .fullName("Password User")
                 .email("pass.change@example.com")
-                .phoneNumber("+1234567890")
+                .phoneNumber("9876543210")
                 .password(passwordEncoder.encode("OldPassword123!"))
                 .role(Role.USER)
                 .isActive(true)
@@ -260,7 +289,7 @@ class AuthControllerTest {
         User user = User.builder()
                 .fullName("Password User")
                 .email("pass.change2@example.com")
-                .phoneNumber("+1234567890")
+                .phoneNumber("9876543210")
                 .password(passwordEncoder.encode("OldPassword123!"))
                 .role(Role.USER)
                 .isActive(true)
@@ -292,7 +321,7 @@ class AuthControllerTest {
         User user = User.builder()
                 .fullName("Profile User")
                 .email("profile@example.com")
-                .phoneNumber("+1234567890")
+                .phoneNumber("9876543210")
                 .password(passwordEncoder.encode("Password123!"))
                 .role(Role.USER)
                 .isActive(true)
@@ -324,7 +353,7 @@ class AuthControllerTest {
         User user = User.builder()
                 .fullName("Random Worker")
                 .email("worker@example.com")
-                .phoneNumber("+1234567890")
+                .phoneNumber("9876543210")
                 .password(passwordEncoder.encode("Password123!"))
                 .role(Role.USER)
                 .isActive(true)
@@ -345,7 +374,7 @@ class AuthControllerTest {
         User user = User.builder()
                 .fullName("Manage Target")
                 .email("target@example.com")
-                .phoneNumber("+1234567890")
+                .phoneNumber("9876543210")
                 .password(passwordEncoder.encode("Password123!"))
                 .role(Role.USER)
                 .isActive(true)
@@ -358,7 +387,7 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.data.fullName", is("Manage Target")));
 
         // 2. Put Update Details
-        UserUpdateRequest update = new UserUpdateRequest("Updated Target", "target.new@example.com", "+1234567891", Role.USER);
+        UserUpdateRequest update = new UserUpdateRequest("Updated Target", "target.new@example.com", "9876543211", Role.USER);
         mockMvc.perform(put("/users/" + user.getId())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(update)))

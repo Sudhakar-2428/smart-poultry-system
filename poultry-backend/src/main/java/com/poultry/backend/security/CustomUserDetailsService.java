@@ -28,12 +28,14 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + email));
 
         List<FarmMember> memberships = farmMemberRepository.findByUserId(user.getId());
-        String currentFarmRole = memberships.stream()
+        FarmMember approvedMember = memberships.stream()
                 .filter(fm -> fm.getStatus() == MembershipStatus.APPROVED)
-                .map(fm -> fm.getRole().name())
                 .findFirst()
                 .orElse(null);
 
-        return new CustomUserDetails(user, currentFarmRole);
+        String currentFarmRole = approvedMember != null && approvedMember.getRole() != null ? approvedMember.getRole().name() : null;
+        Long currentFarmId = approvedMember != null && approvedMember.getFarm() != null ? approvedMember.getFarm().getId() : null;
+
+        return new CustomUserDetails(user, currentFarmRole, currentFarmId);
     }
 }

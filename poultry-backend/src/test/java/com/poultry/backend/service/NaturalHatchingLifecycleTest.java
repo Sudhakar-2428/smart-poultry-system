@@ -36,6 +36,12 @@ class NaturalHatchingLifecycleTest {
     @Autowired
     private IncubatorBatchRepository incubatorBatchRepository;
 
+    @Autowired
+    private EggService eggService;
+
+    @Autowired
+    private EggCollectionQueueService eggCollectionQueueService;
+
     private Chicken motherHen213;
     private EggBatch eggBatch;
     private IncubatorBatch activeBatch;
@@ -199,6 +205,86 @@ class NaturalHatchingLifecycleTest {
     }
 
     @Test
+    void test_Day1_CannotRecordChicks() {
+        IncubatorBatch day1Batch = incubatorBatchRepository.save(IncubatorBatch.builder()
+                .batchCode("INC-DAY1-TEST")
+                .eggBatch(eggBatch)
+                .sourceHen(motherHen213)
+                .startDate(LocalDate.now(IST_ZONE)) // Day 1
+                .expectedHatchDate(LocalDate.now(IST_ZONE).plusDays(21))
+                .status(IncubatorStatus.ACTIVE)
+                .eggsKeptForHatching(8)
+                .build());
+
+        assertThrows(com.poultry.backend.exception.ValidationException.class, () -> {
+            hatchingService.recordChicksBorn(day1Batch.getId(), NaturalHatchingDTOs.RecordChicksBornRequest.builder().count(1).build());
+        });
+    }
+
+    @Test
+    void test_Day17_CannotRecordChicks() {
+        IncubatorBatch day17Batch = incubatorBatchRepository.save(IncubatorBatch.builder()
+                .batchCode("INC-DAY17-TEST")
+                .eggBatch(eggBatch)
+                .sourceHen(motherHen213)
+                .startDate(LocalDate.now(IST_ZONE).minusDays(16)) // Day 17
+                .expectedHatchDate(LocalDate.now(IST_ZONE).minusDays(16).plusDays(21))
+                .status(IncubatorStatus.ACTIVE)
+                .eggsKeptForHatching(8)
+                .build());
+
+        assertThrows(com.poultry.backend.exception.ValidationException.class, () -> {
+            hatchingService.recordChicksBorn(day17Batch.getId(), NaturalHatchingDTOs.RecordChicksBornRequest.builder().count(1).build());
+        });
+    }
+
+    @Test
+    void test_Day18_CanRecordChicks() {
+        IncubatorBatch day18Batch = incubatorBatchRepository.save(IncubatorBatch.builder()
+                .batchCode("INC-DAY18-TEST")
+                .eggBatch(eggBatch)
+                .sourceHen(motherHen213)
+                .startDate(LocalDate.now(IST_ZONE).minusDays(17)) // Day 18
+                .expectedHatchDate(LocalDate.now(IST_ZONE).minusDays(17).plusDays(21))
+                .status(IncubatorStatus.ACTIVE)
+                .eggsKeptForHatching(8)
+                .build());
+
+        ChickRegistrationDTOs.ChickRegistrationSummaryResponse res = hatchingService.recordChicksBorn(
+                day18Batch.getId(),
+                NaturalHatchingDTOs.RecordChicksBornRequest.builder().count(2).build()
+        );
+        assertNotNull(res);
+        assertEquals(2, res.getTotalRegisteredChicks());
+    }
+
+    @Test
+    void test_ChicksCountCannotExceedEggsKept() {
+        IncubatorBatch batch = incubatorBatchRepository.save(IncubatorBatch.builder()
+                .batchCode("INC-EXCEED-TEST")
+                .eggBatch(eggBatch)
+                .sourceHen(motherHen213)
+                .startDate(LocalDate.now(IST_ZONE).minusDays(18)) // Day 19
+                .expectedHatchDate(LocalDate.now(IST_ZONE).minusDays(18).plusDays(21))
+                .status(IncubatorStatus.ACTIVE)
+                .eggsKeptForHatching(5)
+                .build());
+
+        assertThrows(com.poultry.backend.exception.ValidationException.class, () -> {
+            hatchingService.recordChicksBorn(batch.getId(), NaturalHatchingDTOs.RecordChicksBornRequest.builder().count(6).build());
+        });
+    }
+
+    @Test
+    void test_DuplicateHenLeftNest_Rejected() {
+        hatchingService.markHenLeft(activeBatch.getId(), NaturalHatchingDTOs.MarkHenLeftRequest.builder().build(), "Worker1");
+
+        assertThrows(com.poultry.backend.exception.ValidationException.class, () -> {
+            hatchingService.markHenLeft(activeBatch.getId(), NaturalHatchingDTOs.MarkHenLeftRequest.builder().build(), "Worker1");
+        });
+    }
+
+    @Test
     void test14_NewChicksDoNotIncreaseMainFlockCount() {
         long adultFlockBefore = chickenRepository.countByStatusAndCategoryNot(ChickenStatus.ACTIVE, ChickenCategory.CHICK);
 
@@ -235,5 +321,79 @@ class NaturalHatchingLifecycleTest {
                 .orElseThrow();
 
         assertEquals(21, item.getCurrentDay());
+    }
+
+    @Test
+    void test21_FullBroodingWorkflowAndQueueProtection() {
+        // 1. Create a fresh hen for brooding test
+        Chicken testHen = chickenRepository.save(Chicken.builder()
+                .chickenCode("CHK-000999")
+                .name("Test Broody Hen")
+                .gender(Gender.FEMALE)
+                .category(ChickenCategory.LAYER)
+                .breed(Breed.COUNTRY_CHICKEN)
+                .origin(ChickenOrigin.FARM_BORN)
+                .dateOfBirth(LocalDate.of(2025, 2, 1))
+                .status(ChickenStatus.ACTIVE)
+                .healthStatus(HealthStatus.HEALTHY)
+                .build());
+
+        // 2. Record 10 daily egg collection records (9 undamaged, 1 damaged)
+        LocalDate today = LocalDate.now(IST_ZONE);
+        for (int i = 0; i < 10; i++) {
+            eggService.recordDailyEggs(EggRecordRequest.builder()
+                    .henId(testHen.getId())
+                    .recordDate(today.minusDays(10 - i))
+                    .numberOfEggs(1)
+                    .damagedEggs(i == 0 ? 1 : 0)
+                    .remarks("Daily collection day " + i)
+                    .build());
+        }
+
+        // 3. Verify natural hatching eligibility (8 undamaged eggs)
+        List<NaturalHatchingDTOs.EligibleHenHatchingResponse> eligibleHens = hatchingService.getEligibleHensForNaturalHatching();
+        boolean isEligible = eligibleHens.stream().anyMatch(h -> h.getHenId().equals(testHen.getId()) && h.getEligibleEggsAvailable() >= 8);
+        assertTrue(isEligible, "Hen should be eligible for natural hatching with >= 8 undamaged eggs");
+
+        // 4. User starts natural hatching keeping 8 eggs
+        NaturalHatchingDTOs.StartNaturalHatchingRequest startReq = NaturalHatchingDTOs.StartNaturalHatchingRequest.builder()
+                .henId(testHen.getId())
+                .eggsKeptForHatching(8)
+                .notes("Test natural brooding batch")
+                .build();
+
+        IncubatorResponse batchRes = hatchingService.startNaturalHatchingWorkflow(startReq);
+        assertNotNull(batchRes);
+        assertEquals(8, batchRes.getEggsKeptForHatching());
+        assertEquals(1, batchRes.getRemainingEggsSnapshot());
+
+        // 5. Verify hen state transition to BROODER
+        Chicken updatedHen = chickenRepository.findById(testHen.getId()).orElseThrow();
+        assertEquals(ChickenStatus.BROODER, updatedHen.getStatus(), "Hen status should transition to BROODER");
+
+        // 6. Verify hen is excluded from active egg collection queue
+        EggCollectionQueueDTOs.EggQueueSummaryResponse queueSummary = eggCollectionQueueService.getTodayQueue("Worker");
+        boolean inQueue = queueSummary.getItems() != null && queueSummary.getItems().stream().anyMatch(item -> item.getChickenId().equals(testHen.getId()));
+        assertFalse(inQueue, "Brooding hen must be excluded from active egg collection queue");
+
+        // 7. Verify next-day daily egg collection attempt is rejected by backend
+        assertThrows(com.poultry.backend.exception.ValidationException.class, () -> {
+            eggService.recordDailyEggs(EggRecordRequest.builder()
+                    .henId(testHen.getId())
+                    .recordDate(today.plusDays(1))
+                    .numberOfEggs(1)
+                    .damagedEggs(0)
+                    .remarks("Collection attempt while brooding")
+                    .build());
+        }, "Backend must reject daily egg collection for brooding hen");
+
+        // 8. Verify hatching batch remains exactly 8 eggs
+        IncubatorBatch reloadedBatch = incubatorBatchRepository.findById(batchRes.getId()).orElseThrow();
+        assertEquals(8, reloadedBatch.getEggsKeptForHatching());
+
+        // 9. Complete hatching batch and verify hen is released back to ACTIVE
+        hatchingService.completeHatching(batchRes.getId(), NaturalHatchingDTOs.CompleteHatchingRequest.builder().reason("Completed hatch test").build(), "Worker");
+        Chicken releasedHen = chickenRepository.findById(testHen.getId()).orElseThrow();
+        assertEquals(ChickenStatus.ACTIVE, releasedHen.getStatus(), "Hen status should be released back to ACTIVE upon hatch completion");
     }
 }

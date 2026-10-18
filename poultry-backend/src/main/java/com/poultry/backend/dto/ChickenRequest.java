@@ -81,4 +81,10 @@ public class ChickenRequest {
     private String photoUrl;
 
     private String remarks;
+
+    private com.poultry.backend.entity.SaleEligibility saleEligibility;
+
+    private String saleEligibilityReason;
+
+    private Long farmId;
 }

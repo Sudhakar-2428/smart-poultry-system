@@ -28,8 +28,8 @@ public class LedgerAccountController {
     private final FinanceService financeService;
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Create ledger account", description = "Registers a new financial account. Requires ADMIN.")
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT')")
+    @Operation(summary = "Create ledger account", description = "Registers a new financial account.")
     public ResponseEntity<ApiResponse<LedgerAccountResponse>> createLedgerAccount(@Valid @RequestBody LedgerAccountRequest request) {
         log.info("REST request to create ledger account. Code: {}", request.getAccountCode());
         LedgerAccountResponse response = financeService.createLedgerAccount(request);
@@ -37,8 +37,8 @@ public class LedgerAccountController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    @Operation(summary = "Get list of ledger accounts", description = "Retrieves all ledger accounts in the system. Requires ADMIN or MANAGER.")
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SUPER_ADMIN', 'ADMIN', 'MANAGER', 'USER', 'ACCOUNTANT')")
+    @Operation(summary = "Get list of ledger accounts", description = "Retrieves all ledger accounts in the system.")
     public ResponseEntity<ApiResponse<List<LedgerAccountResponse>>> getAllLedgerAccounts() {
         log.info("REST request to get all ledger accounts");
         List<LedgerAccountResponse> response = financeService.getAllLedgerAccounts();
@@ -46,8 +46,8 @@ public class LedgerAccountController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    @Operation(summary = "Get ledger account by ID", description = "Retrieves specific ledger account details by ID. Requires ADMIN or MANAGER.")
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SUPER_ADMIN', 'ADMIN', 'MANAGER', 'USER', 'ACCOUNTANT')")
+    @Operation(summary = "Get ledger account by ID", description = "Retrieves specific ledger account details by ID.")
     public ResponseEntity<ApiResponse<LedgerAccountResponse>> getLedgerAccountById(@PathVariable Long id) {
         log.info("REST request to get ledger account ID: {}", id);
         LedgerAccountResponse response = financeService.getLedgerAccountById(id);
@@ -55,8 +55,8 @@ public class LedgerAccountController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Update ledger account by ID", description = "Updates details of an existing ledger account. Requires ADMIN.")
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT')")
+    @Operation(summary = "Update ledger account by ID", description = "Updates details of an existing ledger account.")
     public ResponseEntity<ApiResponse<LedgerAccountResponse>> updateLedgerAccount(
             @PathVariable Long id,
             @Valid @RequestBody LedgerAccountRequest request) {

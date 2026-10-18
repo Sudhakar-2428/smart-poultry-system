@@ -43,11 +43,13 @@ public class BreedingPairServiceImpl implements BreedingPairService {
     private final EggCollectionService eggCollectionService;
     private final EggCollectionQueueService eggCollectionQueueService;
     private final BreedingPairMapper pairMapper;
+    private final com.poultry.backend.service.PoultryLifecycleService poultryLifecycleService;
+    private final com.poultry.backend.service.FarmLifecycleRulesService farmLifecycleRulesService;
+    private final com.poultry.backend.mapper.ChickenMapper chickenMapper;
 
     private static final List<PairStatus> ACTIVE_PAIR_STATUSES = List.of(
             PairStatus.WAITING,
             PairStatus.READY_FOR_EGG_LAYING,
-            PairStatus.TRANSFERRED,
             PairStatus.ACTIVE
     );
 
@@ -99,15 +101,40 @@ public class BreedingPairServiceImpl implements BreedingPairService {
 
         // Active pair validations
         PairStatus targetStatus = PairStatus.ACTIVE;
-        if (breedingPairRepository.existsByMaleChickenIdAndStatusIn(male.getId(), List.of(PairStatus.ACTIVE))) {
+        if (breedingPairRepository.existsByMaleChickenIdAndStatusIn(male.getId(), ACTIVE_PAIR_STATUSES)) {
             throw new ValidationException("Male chicken is already assigned to an active pair.");
         }
-        if (breedingPairRepository.existsByFemaleChickenIdAndStatusIn(female.getId(), List.of(PairStatus.ACTIVE))) {
+        if (breedingPairRepository.existsByFemaleChickenIdAndStatusIn(female.getId(), ACTIVE_PAIR_STATUSES)) {
             throw new ValidationException("Female chicken is already assigned to an active pair.");
         }
 
-        LocalDate startDate = request.getStartDate() != null ? request.getStartDate() : LocalDate.now();
-        LocalDate expectedLayingDate = startDate.plusDays(3);
+        // Biological Lifecycle Validation: Hen MUST be AVAILABLE_FOR_PAIRING
+        if (!poultryLifecycleService.isHenEligibleForPairing(female.getId())) {
+            HenLifecycleStage currentStage = female.getLifecycleStage() != null ? female.getLifecycleStage() : poultryLifecycleService.deriveLifecycleStage(female);
+            throw new ValidationException("Hen " + female.getChickenCode() + " is not eligible for pairing. Current operational stage: " + currentStage);
+        }
+
+        Long farmId = male.getFarmId() != null ? male.getFarmId() : female.getFarmId();
+        LocalDate startDate = request.getStartDate() != null ? request.getStartDate() : LocalDate.now(IST_ZONE);
+
+        // Setting 10: Minimum Pairing Age Validation
+        int minPairingAgeDays = farmLifecycleRulesService.getMinimumPairingAgeDays(farmId);
+        if (male.getDateOfBirth() != null) {
+            long maleAgeDays = java.time.temporal.ChronoUnit.DAYS.between(male.getDateOfBirth(), startDate);
+            if (maleAgeDays < minPairingAgeDays) {
+                throw new ValidationException("Male chicken " + male.getChickenCode() + " is " + maleAgeDays + " days old, below minimum pairing age of " + minPairingAgeDays + " days.");
+            }
+        }
+        if (female.getDateOfBirth() != null) {
+            long femaleAgeDays = java.time.temporal.ChronoUnit.DAYS.between(female.getDateOfBirth(), startDate);
+            if (femaleAgeDays < minPairingAgeDays) {
+                throw new ValidationException("Female chicken " + female.getChickenCode() + " is " + femaleAgeDays + " days old, below minimum pairing age of " + minPairingAgeDays + " days.");
+            }
+        }
+
+        // Setting 5: Pairing to Egg Laying Days
+        int waitingDays = farmLifecycleRulesService.getPairingToEggLayingDays(farmId);
+        LocalDate expectedLayingDate = startDate.plusDays(waitingDays);
 
         BreedingPair pair = pairMapper.toEntity(request);
         pair.setMaleChicken(male);
@@ -120,6 +147,10 @@ public class BreedingPairServiceImpl implements BreedingPairService {
         }
 
         BreedingPair saved = breedingPairRepository.save(pair);
+
+        // Update female lifecycle stage to PAIRED
+        female.setLifecycleStage(HenLifecycleStage.PAIRED);
+        chickenRepository.save(female);
 
         // Sync pairId on both chickens
         syncChickenPairIds(saved);
@@ -262,13 +293,15 @@ public class BreedingPairServiceImpl implements BreedingPairService {
             }
         }
 
+        Long farmId = pair.getFemaleChicken() != null ? pair.getFemaleChicken().getFarmId() : (pair.getMaleChicken() != null ? pair.getMaleChicken().getFarmId() : null);
+        int waitingDays = farmLifecycleRulesService.getPairingToEggLayingDays(farmId);
         LocalDate today = LocalDate.now(IST_ZONE);
         LocalDate startDate = pair.getStartDate() != null ? pair.getStartDate() : today;
-        boolean isAfterWaitingPeriod = !startDate.plusDays(3).isAfter(today);
+        boolean isAfterWaitingPeriod = !startDate.plusDays(waitingDays).isAfter(today);
         boolean isAlreadyReadyOrTransferred = pair.getStatus() == PairStatus.READY_FOR_EGG_LAYING || pair.getStatus() == PairStatus.TRANSFERRED;
 
         if (!isAfterWaitingPeriod && !isAlreadyReadyOrTransferred) {
-            throw new ValidationException("Pairing is not yet eligible for egg laying. Waiting period of 3 days required.");
+            throw new ValidationException("Pairing is not yet eligible for egg laying. Waiting period of " + waitingDays + " days required.");
         }
 
         // Idempotency: If already transferred / activated, return existing state safely
@@ -287,6 +320,10 @@ public class BreedingPairServiceImpl implements BreedingPairService {
             pair.setEggLayingStartedAt(LocalDateTime.now(IST_ZONE));
         }
         BreedingPair savedPair = breedingPairRepository.save(pair);
+
+        // Transition female lifecycle stage to EGG_COLLECTION
+        female.setLifecycleStage(HenLifecycleStage.EGG_COLLECTION);
+        chickenRepository.save(female);
 
         // 3. Immediately sync hen to today's Egg Collection Queue & Notifications
         if (female.getId() != null) {
@@ -359,7 +396,13 @@ public class BreedingPairServiceImpl implements BreedingPairService {
                 predicates.add(cb.equal(root.get("femaleChicken").get("id"), femaleChickenId));
             }
             if (status != null) {
-                predicates.add(cb.equal(root.get("status"), status));
+                if (status == PairStatus.ACTIVE) {
+                    predicates.add(root.get("status").in(ACTIVE_PAIR_STATUSES));
+                } else {
+                    predicates.add(cb.equal(root.get("status"), status));
+                }
+            } else {
+                predicates.add(root.get("status").in(ACTIVE_PAIR_STATUSES));
             }
             if (purpose != null) {
                 predicates.add(cb.equal(root.get("breedingPurpose"), purpose));
@@ -463,18 +506,22 @@ public class BreedingPairServiceImpl implements BreedingPairService {
     public void checkAndUpdatePairingStatuses() {
         LocalDate today = LocalDate.now();
 
-        // 1. Check WAITING -> READY_FOR_EGG_LAYING (after 3 days)
+        // 1. Check WAITING -> READY_FOR_EGG_LAYING (after configured waiting days)
         List<BreedingPair> activePairs = breedingPairRepository.findByStatus(PairStatus.ACTIVE);
         activePairs.addAll(breedingPairRepository.findByStatus(PairStatus.WAITING));
         for (BreedingPair pair : activePairs) {
-            if (pair.getStartDate() != null && !pair.getStartDate().plusDays(3).isAfter(today) && pair.getEggLayingStartedAt() == null) {
+            Long farmId = pair.getFemaleChicken() != null ? pair.getFemaleChicken().getFarmId() : (pair.getMaleChicken() != null ? pair.getMaleChicken().getFarmId() : null);
+            int waitingDays = farmLifecycleRulesService.getPairingToEggLayingDays(farmId);
+            if (pair.getStartDate() != null && !pair.getStartDate().plusDays(waitingDays).isAfter(today) && pair.getEggLayingStartedAt() == null) {
                 if (pair.getStatus() != PairStatus.READY_FOR_EGG_LAYING) {
                     pair.setStatus(PairStatus.READY_FOR_EGG_LAYING);
                     breedingPairRepository.save(pair);
                 }
                 if (pair.getFemaleChicken() != null) {
+                    pair.getFemaleChicken().setLifecycleStage(HenLifecycleStage.READY_FOR_EGG_LAYING);
+                    chickenRepository.save(pair.getFemaleChicken());
                     recordTimelineEvent(pair.getFemaleChicken(), "PAIR_READY", "Ready for Egg Laying",
-                            "Waiting period of 3 days completed. Hen is ready for Egg Laying.");
+                            "Waiting period of " + waitingDays + " days completed. Hen is ready for Egg Laying.");
                 }
             }
         }
@@ -570,5 +617,13 @@ public class BreedingPairServiceImpl implements BreedingPairService {
                 .referenceId(refId)
                 .build();
         notificationRepository.save(notification);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ChickenSummaryResponse> getEligibleHensForPairing() {
+        return poultryLifecycleService.getHensEligibleForPairing().stream()
+                .map(chickenMapper::toSummaryResponse)
+                .toList();
     }
 }

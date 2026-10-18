@@ -43,6 +43,12 @@ public class WorkerServiceImplTest {
     @Mock
     private PasswordEncoder passwordEncoder;
 
+    @Mock
+    private com.poultry.backend.repository.WorkerInvitationRepository workerInvitationRepository;
+
+    @Mock
+    private com.poultry.backend.service.EmailService emailService;
+
     @InjectMocks
     private WorkerServiceImpl workerService;
 
@@ -65,7 +71,7 @@ public class WorkerServiceImplTest {
                 .id(10L)
                 .fullName("Owner Bob")
                 .email("owner.bob@example.com")
-                .phoneNumber("+1111111111")
+                .phoneNumber("9111111111")
                 .role(Role.USER)
                 .password("encoded")
                 .isActive(true)
@@ -83,7 +89,7 @@ public class WorkerServiceImplTest {
                 .id(20L)
                 .fullName("Worker Alice")
                 .email("alice@example.com")
-                .phoneNumber("+2222222222")
+                .phoneNumber("9222222222")
                 .role(Role.USER)
                 .password("encoded")
                 .isActive(true)
@@ -137,7 +143,7 @@ public class WorkerServiceImplTest {
         WorkerRequest request = WorkerRequest.builder()
                 .fullName("New Worker")
                 .email("new.worker@example.com")
-                .phoneNumber("+3333333333")
+                .phoneNumber("9333333333")
                 .password("tempPass123")
                 .role(FarmRole.WORKER)
                 .build();
@@ -185,7 +191,7 @@ public class WorkerServiceImplTest {
         WorkerRequest request = WorkerRequest.builder()
                 .fullName("New Worker")
                 .email("existing@example.com")
-                .phoneNumber("+3333333333")
+                .phoneNumber("9333333333")
                 .password("tempPass123")
                 .build();
 
@@ -204,7 +210,7 @@ public class WorkerServiceImplTest {
         WorkerRequest request = WorkerRequest.builder()
                 .fullName("New Worker")
                 .email("unique@example.com")
-                .phoneNumber("+1111111111")
+                .phoneNumber("9111111111")
                 .password("tempPass123")
                 .build();
 
@@ -223,7 +229,7 @@ public class WorkerServiceImplTest {
     void updateWorker_Success() {
         WorkerUpdateRequest updateRequest = WorkerUpdateRequest.builder()
                 .fullName("Updated Alice")
-                .phoneNumber("+9999999999")
+                .phoneNumber("9999999999")
                 .role(FarmRole.MANAGER)
                 .build();
 
@@ -286,5 +292,76 @@ public class WorkerServiceImplTest {
         assertThrows(ValidationException.class, () ->
                 workerService.deleteWorker(1L, 101L, ownerUser.getEmail())
         );
+    }
+
+    @Test
+    void createWorker_FarmOperationsManager_Success() {
+        WorkerRequest request = WorkerRequest.builder()
+                .fullName("Operations Manager Sam")
+                .email("sam.ops@example.com")
+                .phoneNumber("9444444444")
+                .password("tempPassOps123")
+                .role(FarmRole.FARM_OPERATIONS_MANAGER)
+                .build();
+
+        when(farmRepository.findById(1L)).thenReturn(Optional.of(farm));
+        when(userRepository.findByEmail(ownerUser.getEmail())).thenReturn(Optional.of(ownerUser));
+        when(farmMemberRepository.findByFarmIdAndUserId(1L, 10L)).thenReturn(Optional.of(ownerMember));
+
+        when(userRepository.existsByEmail(request.getEmail())).thenReturn(false);
+        when(userRepository.existsByPhoneNumber(request.getPhoneNumber())).thenReturn(false);
+        when(passwordEncoder.encode(request.getPassword())).thenReturn("encodedTempPassOps");
+
+        User savedUser = User.builder()
+                .id(50L)
+                .fullName(request.getFullName())
+                .email(request.getEmail())
+                .phoneNumber(request.getPhoneNumber())
+                .role(Role.USER)
+                .password("encodedTempPassOps")
+                .isActive(true)
+                .build();
+
+        FarmMember savedMember = FarmMember.builder()
+                .id(500L)
+                .farm(farm)
+                .user(savedUser)
+                .role(FarmRole.FARM_OPERATIONS_MANAGER)
+                .status(MembershipStatus.APPROVED)
+                .build();
+
+        when(userRepository.save(any(User.class))).thenReturn(savedUser);
+        when(farmMemberRepository.save(any(FarmMember.class))).thenReturn(savedMember);
+
+        WorkerResponse response = workerService.createWorker(1L, request, ownerUser.getEmail());
+
+        assertNotNull(response);
+        assertEquals("Operations Manager Sam", response.getFullName());
+        assertEquals("sam.ops@example.com", response.getEmail());
+        assertEquals(FarmRole.FARM_OPERATIONS_MANAGER, response.getRole());
+        assertEquals(MembershipStatus.APPROVED, response.getStatus());
+    }
+
+    @Test
+    void updateWorker_RoleToFarmOperationsManager_Success() {
+        WorkerUpdateRequest updateRequest = WorkerUpdateRequest.builder()
+                .fullName("Updated Alice")
+                .phoneNumber("9999999999")
+                .role(FarmRole.FARM_OPERATIONS_MANAGER)
+                .build();
+
+        when(farmRepository.findById(1L)).thenReturn(Optional.of(farm));
+        when(userRepository.findByEmail(ownerUser.getEmail())).thenReturn(Optional.of(ownerUser));
+        when(farmMemberRepository.findByFarmIdAndUserId(1L, 10L)).thenReturn(Optional.of(ownerMember));
+
+        when(farmMemberRepository.findById(200L)).thenReturn(Optional.of(workerMember));
+        when(userRepository.save(any(User.class))).thenReturn(workerUser);
+        when(farmMemberRepository.save(any(FarmMember.class))).thenReturn(workerMember);
+
+        WorkerResponse response = workerService.updateWorker(1L, 200L, updateRequest, ownerUser.getEmail());
+
+        assertNotNull(response);
+        assertEquals(FarmRole.FARM_OPERATIONS_MANAGER, workerMember.getRole());
+        verify(farmMemberRepository).save(workerMember);
     }
 }

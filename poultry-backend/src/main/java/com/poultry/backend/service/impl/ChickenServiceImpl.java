@@ -10,6 +10,9 @@ import com.poultry.backend.entity.ChickenOrigin;
 import com.poultry.backend.entity.ChickenStatus;
 import com.poultry.backend.entity.Gender;
 import com.poultry.backend.entity.HealthStatus;
+import com.poultry.backend.entity.SaleApprovalRequest;
+import com.poultry.backend.entity.SaleApprovalStatus;
+import com.poultry.backend.entity.SaleEligibility;
 import com.poultry.backend.exception.DuplicateRecordException;
 import com.poultry.backend.exception.NotFoundException;
 import com.poultry.backend.exception.ValidationException;
@@ -45,6 +48,8 @@ public class ChickenServiceImpl implements ChickenService {
     private final com.poultry.backend.repository.BreedingPairRepository breedingPairRepository;
     private final com.poultry.backend.repository.EggRecordRepository eggRecordRepository;
     private final com.poultry.backend.repository.FarmRepository farmRepository;
+    private final com.poultry.backend.security.FarmSecurityContext farmSecurityContext;
+    private final com.poultry.backend.repository.SaleApprovalRequestRepository approvalRequestRepository;
 
     private void recordTimelineEvent(Chicken chicken, String eventType, String title, String description) {
         try {
@@ -182,6 +187,9 @@ public class ChickenServiceImpl implements ChickenService {
         }
 
         Chicken chicken = chickenMapper.toEntity(request);
+        if (chicken.getFarmId() == null) {
+            chicken.setFarmId(farmSecurityContext.resolveAuthorizedFarmId(request.getFarmId()));
+        }
         Chicken savedChicken = chickenRepository.save(chicken);
 
         if (savedChicken.getOrigin() == ChickenOrigin.PURCHASED) {
@@ -198,17 +206,139 @@ public class ChickenServiceImpl implements ChickenService {
         return getChickenById(savedChicken.getId());
     }
 
+    private void refreshProtectionStatus(Chicken chicken) {
+        if (chicken == null) return;
+
+        // If SOLD or DEAD or INACTIVE
+        if (chicken.getStatus() == ChickenStatus.SOLD) {
+            chicken.setSaleEligibility(SaleEligibility.SOLD);
+            return;
+        }
+        if (chicken.getStatus() == ChickenStatus.DEAD || chicken.getStatus() == ChickenStatus.INACTIVE) {
+            chicken.setSaleEligibility(SaleEligibility.NOT_FOR_SALE);
+            return;
+        }
+
+        // Check if there is an existing Sale Approval Request for this chicken on the farm
+        if (chicken.getFarmId() != null) {
+            List<SaleApprovalRequest> requests = approvalRequestRepository.findByFarmIdOrderByRequestedAtDesc(chicken.getFarmId());
+            boolean isApproved = requests.stream().anyMatch(r ->
+                    r.getStatus() == SaleApprovalStatus.APPROVED &&
+                    (chicken.getId().equals(r.getItemId()) || (chicken.getChickenCode() != null && chicken.getChickenCode().equalsIgnoreCase(r.getItemCode())))
+            );
+            if (isApproved) {
+                chicken.setSaleEligibility(SaleEligibility.RESERVED);
+                chicken.setSaleEligibilityReason("Approved for sale via Sale Approval Request");
+                return;
+            }
+
+            boolean isPending = requests.stream().anyMatch(r ->
+                    r.getStatus() == SaleApprovalStatus.PENDING &&
+                    (chicken.getId().equals(r.getItemId()) || (chicken.getChickenCode() != null && chicken.getChickenCode().equalsIgnoreCase(r.getItemCode())))
+            );
+            if (isPending) {
+                chicken.setSaleEligibility(SaleEligibility.APPROVAL_REQUIRED);
+                chicken.setSaleEligibilityReason("Sale approval request pending review");
+                return;
+            }
+        }
+
+        // Chicks: check if with mother or unseparated
+        if (chicken.getCategory() == ChickenCategory.CHICK) {
+            boolean isSeparated = "SEPARATED".equalsIgnoreCase(chicken.getChickStatus()) || chicken.getSeparationDate() != null;
+            if (!isSeparated) {
+                chicken.setSaleEligibility(SaleEligibility.APPROVAL_REQUIRED);
+                chicken.setSaleEligibilityReason("Chicks are currently linked to mother hen's active brood");
+                return;
+            } else {
+                chicken.setSaleEligibility(SaleEligibility.AVAILABLE_FOR_SALE);
+                chicken.setSaleEligibilityReason(null);
+                return;
+            }
+        }
+
+        // Mother Hen protection: check if female and has active unseparated chicks
+        if (chicken.getGender() == Gender.FEMALE) {
+            List<Chicken> children = chickenRepository.findByMotherId(chicken.getId());
+            long activeChicksWithMother = children.stream()
+                    .filter(c -> c.getStatus() != ChickenStatus.DEAD && c.getStatus() != ChickenStatus.SOLD)
+                    .filter(c -> !"SEPARATED".equalsIgnoreCase(c.getChickStatus()) && c.getSeparationDate() == null)
+                    .count();
+
+            if (activeChicksWithMother > 0) {
+                chicken.setSaleEligibility(SaleEligibility.APPROVAL_REQUIRED);
+                chicken.setSaleEligibilityReason(activeChicksWithMother + " chicks currently linked to active brood");
+                return;
+            }
+
+            // Check if brooding in natural hatching
+            if (chicken.getStatus() == ChickenStatus.BROODER) {
+                chicken.setSaleEligibility(SaleEligibility.APPROVAL_REQUIRED);
+                chicken.setSaleEligibilityReason("Currently brooding in active hatching batch");
+                return;
+            }
+        }
+
+        // Normal sellable chicken / rooster:
+        // Rooster logic is kept separate and traceable; not restricted by mother hen chick brood rules.
+        if (chicken.getSaleEligibility() == SaleEligibility.APPROVAL_REQUIRED) {
+            chicken.setSaleEligibility(SaleEligibility.AVAILABLE_FOR_SALE);
+            chicken.setSaleEligibilityReason(null);
+        }
+    }
+
     @Override
     @Transactional(readOnly = true)
     public ChickenResponse getChickenById(Long id) {
-        log.info("Retrieving details of chicken for ID: {}", id);
-        Chicken chicken = chickenRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Chicken not found with ID: " + id));
+        return getChickenById(id, null);
+    }
 
+    @Override
+    @Transactional(readOnly = true)
+    public ChickenResponse getChickenById(Long id, Long farmId) {
+        log.info("Retrieving details of chicken for ID: {}, farmId: {}", id, farmId);
+        Long resolvedFarmId = farmSecurityContext.resolveAuthorizedFarmId(farmId);
+        Chicken chicken;
+        if (resolvedFarmId != null) {
+            chicken = chickenRepository.findByIdAndFarmId(id, resolvedFarmId)
+                    .orElseThrow(() -> new NotFoundException("Chicken not found with ID: " + id + " for farm: " + resolvedFarmId));
+        } else {
+            chicken = chickenRepository.findById(id)
+                    .orElseThrow(() -> new NotFoundException("Chicken not found with ID: " + id));
+        }
+
+        refreshProtectionStatus(chicken);
         ChickenResponse response = chickenMapper.toResponse(chicken);
 
         // Map timeline events
-        List<com.poultry.backend.entity.ChickenTimelineEvent> events = chickenTimelineRepository.findByChickenIdOrderByTimestampDesc(id);
+        List<com.poultry.backend.entity.ChickenTimelineEvent> events = chickenTimelineRepository.findByChickenIdOrderByTimestampDesc(chicken.getId());
+        List<com.poultry.backend.dto.ChickenTimelineEventDTO> timelineDtos = events.stream()
+                .map(chickenMapper::toTimelineDTO)
+                .toList();
+        response.setTimeline(timelineDtos);
+
+        return response;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ChickenResponse getChickenByCode(String code, Long farmId) {
+        log.info("Retrieving details of chicken for Code: {}, farmId: {}", code, farmId);
+        Long resolvedFarmId = farmSecurityContext.resolveAuthorizedFarmId(farmId);
+        Chicken chicken;
+        if (resolvedFarmId != null) {
+            chicken = chickenRepository.findByChickenCodeAndFarmId(code, resolvedFarmId)
+                    .orElseThrow(() -> new NotFoundException("Chicken not found with code: " + code + " for farm: " + resolvedFarmId));
+        } else {
+            chicken = chickenRepository.findByChickenCode(code)
+                    .orElseThrow(() -> new NotFoundException("Chicken not found with code: " + code));
+        }
+
+        refreshProtectionStatus(chicken);
+        ChickenResponse response = chickenMapper.toResponse(chicken);
+
+        // Map timeline events
+        List<com.poultry.backend.entity.ChickenTimelineEvent> events = chickenTimelineRepository.findByChickenIdOrderByTimestampDesc(chicken.getId());
         List<com.poultry.backend.dto.ChickenTimelineEventDTO> timelineDtos = events.stream()
                 .map(chickenMapper::toTimelineDTO)
                 .toList();
@@ -484,10 +614,17 @@ public class ChickenServiceImpl implements ChickenService {
     @Override
     @Transactional(readOnly = true)
     public com.poultry.backend.dto.ChickenDashboardStatsResponse getDashboardStats() {
-        log.info("Computing dashboard statistics metrics for chicken flock registry");
+        return getDashboardStats(null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public com.poultry.backend.dto.ChickenDashboardStatsResponse getDashboardStats(Long farmId) {
+        Long resolvedFarmId = farmSecurityContext.resolveAuthorizedFarmId(farmId);
+        log.info("Computing dashboard statistics metrics for chicken flock registry, farmId: {}", resolvedFarmId);
 
         try {
-            List<Chicken> allBirds = chickenRepository.findAll();
+            List<Chicken> allBirds = resolvedFarmId != null ? chickenRepository.findByFarmId(resolvedFarmId) : chickenRepository.findAll();
             LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
             LocalDate startOfMonth = today.withDayOfMonth(1);
             LocalDate endOfMonth = today.withDayOfMonth(today.lengthOfMonth());
@@ -680,7 +817,32 @@ public class ChickenServiceImpl implements ChickenService {
             String name,
             Pageable pageable
     ) {
-        log.info("Searching chickens with dynamic filters. Search: {}, Sort: {}", search, pageable.getSort());
+        return searchChickens(search, breed, gender, category, status, healthStatus, origin, ageGroup,
+                minAgeDays, maxAgeDays, minWeight, maxWeight, chickenCode, name, null, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<ChickenSummaryResponse> searchChickens(
+            String search,
+            Breed breed,
+            Gender gender,
+            ChickenCategory category,
+            ChickenStatus status,
+            com.poultry.backend.entity.HealthStatus healthStatus,
+            com.poultry.backend.entity.ChickenOrigin origin,
+            String ageGroup,
+            Integer minAgeDays,
+            Integer maxAgeDays,
+            Double minWeight,
+            Double maxWeight,
+            String chickenCode,
+            String name,
+            Long farmId,
+            Pageable pageable
+    ) {
+        Long resolvedFarmId = farmSecurityContext.resolveAuthorizedFarmId(farmId);
+        log.info("Searching chickens with dynamic filters. Search: {}, farmId: {}, Sort: {}", search, resolvedFarmId, pageable.getSort());
 
         Integer calcMinAge = minAgeDays;
         Integer calcMaxAge = maxAgeDays;
@@ -701,9 +863,14 @@ public class ChickenServiceImpl implements ChickenService {
         Specification<Chicken> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
+            if (resolvedFarmId != null) {
+                predicates.add(cb.equal(root.get("farmId"), resolvedFarmId));
+            }
+
             // Unified search query over Chicken ID, Breed, Wing Tag, Leg Band, Name
             if (search != null && !search.trim().isEmpty()) {
-                String term = "%" + search.toLowerCase().trim() + "%";
+                String cleanTerm = search.toLowerCase().trim();
+                String term = "%" + cleanTerm + "%";
                 Predicate matchCode = cb.like(cb.lower(root.get("chickenCode")), term);
                 Predicate matchName = cb.like(cb.lower(root.get("name")), term);
                 Predicate matchWingTag = cb.like(cb.lower(root.get("wingTagNumber")), term);
@@ -711,12 +878,21 @@ public class ChickenServiceImpl implements ChickenService {
                 
                 // Match breed enum string name
                 Predicate matchBreed = cb.like(cb.lower(root.get("breed").as(String.class)), term);
+                if (cleanTerm.contains("siruvidai") || cleanTerm.contains("siruvedai")) {
+                    Predicate alt1 = cb.like(cb.lower(root.get("breed").as(String.class)), "%siruvidai%");
+                    Predicate alt2 = cb.like(cb.lower(root.get("breed").as(String.class)), "%siruvedai%");
+                    matchBreed = cb.or(matchBreed, alt1, alt2);
+                }
 
                 predicates.add(cb.or(matchCode, matchName, matchWingTag, matchLegBand, matchBreed));
             }
 
             if (breed != null) {
-                predicates.add(cb.equal(root.get("breed"), breed));
+                if (breed == Breed.SIRUVIDAI || breed == Breed.SIRUVEDAI) {
+                    predicates.add(root.get("breed").in(Breed.SIRUVIDAI, Breed.SIRUVEDAI));
+                } else {
+                    predicates.add(cb.equal(root.get("breed"), breed));
+                }
             }
             if (gender != null) {
                 predicates.add(cb.equal(root.get("gender"), gender));
@@ -775,7 +951,10 @@ public class ChickenServiceImpl implements ChickenService {
             return cb.and(predicates.toArray(new Predicate[0]));
         };
 
-        return chickenRepository.findAll(spec, pageable).map(chickenMapper::toSummaryResponse);
+        return chickenRepository.findAll(spec, pageable).map(chicken -> {
+            refreshProtectionStatus(chicken);
+            return chickenMapper.toSummaryResponse(chicken);
+        });
     }
 
     @Override
@@ -827,7 +1006,15 @@ public class ChickenServiceImpl implements ChickenService {
         Chicken chicken = chickenRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Chicken not found with ID: " + id));
 
+        refreshProtectionStatus(chicken);
+        if (chicken.getSaleEligibility() == SaleEligibility.APPROVAL_REQUIRED) {
+            String reasonText = chicken.getSaleEligibilityReason() != null ? chicken.getSaleEligibilityReason() : "Approval Required";
+            throw new ValidationException("Cannot directly sell " + chicken.getChickenCode() + ": This poultry is protected (" 
+                    + reasonText + "). Approval is required before sale. Please submit a Sale Approval Request.");
+        }
+
         chicken.setStatus(ChickenStatus.SOLD);
+        chicken.setSaleEligibility(SaleEligibility.SOLD);
         if (chicken.getSaleDate() == null) {
             chicken.setSaleDate(LocalDate.now(ZoneId.of("Asia/Kolkata")));
         }
@@ -883,7 +1070,7 @@ public class ChickenServiceImpl implements ChickenService {
                 .farmName(farm != null ? farm.getName() : "Smart Poultry Farm")
                 .ownerName("Farm Owner")
                 .address(farm != null && farm.getFarmAddress() != null ? farm.getFarmAddress() : "Poultry Operational Facility")
-                .phone(farm != null && farm.getPhone() != null ? farm.getPhone() : "+1 (555) 019-2831")
+                .phone(farm != null && farm.getPhone() != null ? com.poultry.backend.util.PhoneValidator.safelyNormalize(farm.getPhone()) : "9876543210")
                 .generatedDate(LocalDate.now().toString())
                 .build();
 
@@ -1301,5 +1488,25 @@ public class ChickenServiceImpl implements ChickenService {
                         .modifiedBy("Veterinarian")
                         .build()
         );
+    }
+
+    @Override
+    @Transactional
+    public ChickenResponse updateSaleEligibility(Long id, com.poultry.backend.entity.SaleEligibility eligibility, String reason) {
+        log.info("Updating sale eligibility for chicken ID: {} to {}", id, eligibility);
+        Chicken chicken = chickenRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Chicken not found with ID: " + id));
+
+        chicken.setSaleEligibility(eligibility);
+        if (reason != null && !reason.isBlank()) {
+            chicken.setSaleEligibilityReason(reason);
+        }
+        Chicken saved = chickenRepository.save(chicken);
+
+        recordTimelineEvent(saved, "ELIGIBILITY_UPDATED",
+                "Sale Eligibility set to " + eligibility,
+                "Eligibility updated to " + eligibility + (reason != null ? ". Reason: " + reason : ""));
+
+        return chickenMapper.toResponse(saved);
     }
 }

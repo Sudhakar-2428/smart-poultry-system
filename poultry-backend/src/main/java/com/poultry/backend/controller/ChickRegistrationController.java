@@ -23,7 +23,7 @@ public class ChickRegistrationController {
     private final ChickRegistrationService chickRegistrationService;
 
     @PostMapping("/register")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SUPER_ADMIN')")
     @Operation(summary = "Register newly born chicks", description = "Register N newly born chicks with permanent registration IDs (MOTHER-BATCH-YEAR-CHICK).")
     public ResponseEntity<ApiResponse<ChickRegistrationDTOs.ChickRegistrationSummaryResponse>> registerChicks(@RequestBody ChickRegistrationDTOs.RegisterChicksRequest request) {
         log.info("REST request to register chicks for mother hen ID: {}", request != null ? request.getMotherId() : null);
@@ -32,7 +32,7 @@ public class ChickRegistrationController {
     }
 
     @PostMapping("/hatch-batch/{incubatorBatchId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SUPER_ADMIN')")
     @Operation(summary = "Process automatic chick registration", description = "Automatically create chick records and intelligent IDs for all healthy chicks in a hatch batch.")
     public ResponseEntity<ApiResponse<ChickRegistrationDTOs.ChickRegistrationSummaryResponse>> registerChicksForHatchBatch(@PathVariable Long incubatorBatchId) {
         log.info("REST request to process automatic chick registration for hatch batch ID: {}", incubatorBatchId);
@@ -71,7 +71,7 @@ public class ChickRegistrationController {
     }
 
     @PostMapping("/separate")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SUPER_ADMIN')")
     @Operation(summary = "Separate selected chicks from mother", description = "Separate selected chicks from mother hen on or after Day 35, integrating them into main flock count.")
     public ResponseEntity<ApiResponse<ChickRegistrationDTOs.SeparateChicksResponse>> separateChicks(
             @RequestBody ChickRegistrationDTOs.SeparateChicksRequest request,
@@ -92,7 +92,7 @@ public class ChickRegistrationController {
     }
 
     @PostMapping("/gender")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SUPER_ADMIN')")
     @Operation(summary = "Identify or update chick gender", description = "Explicitly assign MALE or FEMALE gender to a chick, or mark as PENDING.")
     public ResponseEntity<ApiResponse<ChickRegistrationDTOs.IdentifyChickGenderResponse>> identifyGender(
             @RequestBody ChickRegistrationDTOs.IdentifyChickGenderRequest request,
@@ -113,7 +113,7 @@ public class ChickRegistrationController {
     }
 
     @PostMapping("/transfer")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SUPER_ADMIN')")
     @Operation(summary = "Transfer separated chick to another foster hen", description = "Transfer a separated chick or batch of separated chicks to an eligible adult foster hen.")
     public ResponseEntity<ApiResponse<ChickRegistrationDTOs.TransferChickResponse>> transferChicks(
             @RequestBody ChickRegistrationDTOs.TransferChickRequest request,

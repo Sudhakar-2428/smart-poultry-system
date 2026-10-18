@@ -32,6 +32,13 @@ public class SalesOrder {
     @JoinColumn(name = "customer_id", nullable = false)
     private Customer customer;
 
+    @Column(name = "farm_id")
+    private Long farmId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "farm_id", insertable = false, updatable = false)
+    private Farm farm;
+
     @NotNull(message = "Order date is required")
     @Column(name = "order_date", nullable = false)
     private LocalDate orderDate;

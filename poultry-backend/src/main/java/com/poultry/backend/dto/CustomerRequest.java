@@ -16,7 +16,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class CustomerRequest {
 
-    @NotNull(message = "Customer code is required")
     @Size(min = 2, max = 50, message = "Customer code length must be between 2 and 50 characters")
     private String customerCode;
 
@@ -24,17 +23,20 @@ public class CustomerRequest {
     @Size(min = 2, max = 100, message = "Customer name length must be between 2 and 100 characters")
     private String customerName;
 
+    @jakarta.validation.constraints.Pattern(regexp = "^$|^[0-9]{10}$", message = "Enter a valid 10-digit Indian mobile number.")
     private String phoneNumber;
+
+    private String areaOrVillage;
+
+    private Long farmId;
 
     @Email(message = "Invalid email format")
     private String email;
 
     private String address;
 
-    @NotNull(message = "Customer type is required")
     private CustomerType customerType;
 
-    @NotNull(message = "Customer status is required")
     private CustomerStatus status;
 
     private String remarks;

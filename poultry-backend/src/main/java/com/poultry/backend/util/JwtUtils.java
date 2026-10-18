@@ -179,4 +179,44 @@ public class JwtUtils {
 
         return Keys.hmacShaKeyFor(keyBytes);
     }
+
+    /**
+     * Generates a tamper-proof short-lived token (15 mins) for Google Sign-Up profile completion.
+     */
+    public String generateGoogleSignupToken(String email, String googleSub, String fullName) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("type", "GOOGLE_SIGNUP");
+        claims.put("googleSub", googleSub);
+        claims.put("fullName", fullName != null ? fullName : "");
+
+        return Jwts.builder()
+                .claims(claims)
+                .subject(email)
+                .issuedAt(new Date(System.currentTimeMillis()))
+                .expiration(new Date(System.currentTimeMillis() + 15 * 60 * 1000))
+                .signWith(getSigningKey())
+                .compact();
+    }
+
+    /**
+     * Validates Google signup token signature, expiration, and matched identity.
+     */
+    public boolean validateGoogleSignupToken(String token, String email, String googleSub) {
+        try {
+            Claims claims = extractAllClaims(token);
+            if (!"GOOGLE_SIGNUP".equals(claims.get("type"))) {
+                return false;
+            }
+            if (!claims.getSubject().equalsIgnoreCase(email)) {
+                return false;
+            }
+            if (googleSub != null && !googleSub.equals(claims.get("googleSub"))) {
+                return false;
+            }
+            return !isTokenExpired(token);
+        } catch (Exception e) {
+            log.warn("Invalid Google signup token: {}", e.getMessage());
+            return false;
+        }
+    }
 }

@@ -64,7 +64,7 @@ public class NotificationController {
     }
 
     @PatchMapping("/{id}/read")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'WORKER', 'VETERINARIAN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'MANAGER', 'WORKER', 'VETERINARIAN', 'USER')")
     @Operation(summary = "Mark a notification as read",
                description = "Marks a specific notification as read and records the read time. Archived notifications cannot be marked read.")
     public ResponseEntity<ApiResponse<NotificationResponse>> markAsRead(@PathVariable Long id) {
@@ -74,7 +74,7 @@ public class NotificationController {
     }
 
     @PatchMapping("/{id}/archive")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'WORKER', 'VETERINARIAN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'MANAGER', 'WORKER', 'VETERINARIAN', 'USER')")
     @Operation(summary = "Archive an active notification",
                description = "Archives a specific notification. Already archived notifications cannot be re-archived.")
     public ResponseEntity<ApiResponse<NotificationResponse>> archiveNotification(@PathVariable Long id) {
@@ -84,7 +84,7 @@ public class NotificationController {
     }
 
     @PatchMapping("/read-all")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'WORKER', 'VETERINARIAN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'MANAGER', 'WORKER', 'VETERINARIAN', 'USER')")
     @Operation(summary = "Bulk mark active notifications as read",
                description = "Marks all unarchived, active notifications intended for the current user's role as read in bulk.")
     public ResponseEntity<ApiResponse<Integer>> readAll() {
@@ -94,7 +94,7 @@ public class NotificationController {
     }
 
     @GetMapping("/unread-count")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'WORKER', 'VETERINARIAN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'MANAGER', 'WORKER', 'VETERINARIAN', 'USER')")
     @Operation(summary = "Get unread notifications count",
                description = "Retrieves the total count of unread, active notifications intended for the current user's role.")
     public ResponseEntity<ApiResponse<Long>> getUnreadCount() {

@@ -46,6 +46,14 @@ public class FarmMember {
     @Column(nullable = false, length = 20)
     private MembershipStatus status;
 
+    @Builder.Default
+    @Column(name = "can_manage_master_data", nullable = false)
+    private Boolean canManageMasterData = false;
+
+    @Builder.Default
+    @Column(name = "can_manage_lifecycle_settings", nullable = false)
+    private Boolean canManageLifecycleSettings = false;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

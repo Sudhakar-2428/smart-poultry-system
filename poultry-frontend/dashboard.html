@@ -18,6 +18,8 @@
 
   <!-- Core Stylesheet -->
   <link rel="stylesheet" href="style.css">
+  <script src="theme-manager.js"></script>
+  <script src="i18n.js"></script>
 </head>
 
 <body class="dashboard-page">
@@ -42,17 +44,13 @@
       <a href="index.html" class="logo">
         <div class="logo-icon" style="width: 36px; height: 36px;">
           <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path
-              d="M50 15C50 15 53 23 57 23C61 23 65 18 65 18C65 18 64 26 69 29C74 32 79 31 79 31C79 31 73 37 73 43C73 49 76 56 70 63C64 70 52 72 45 72C35 72 25 65 22 55C19 45 22 35 29 27C36 19 45 15 50 15Z"
-              fill="url(#poultryGradientDash)" />
-            <path
-              d="M52 10C52 10 50 5 47 7C44 9 45 14 45 14L41 12C39 13.5 40 18 40 18L35 17C34 19 36 22 38 23L50 20V10Z"
-              fill="#E65100" />
-            <circle cx="42" cy="35" r="3.5" fill="#1B5E20" />
+            <path d="M50 15C50 15 53 23 57 23C61 23 65 18 65 18C65 18 64 26 69 29C74 32 79 31 79 31C79 31 73 37 73 43C73 49 76 56 70 63C64 70 52 72 45 72C35 72 25 65 22 55C19 45 22 35 29 27C36 19 45 15 50 15Z" fill="url(#poultryGradientDash)"/>
+            <path d="M52 10C52 10 50 5 47 7C44 9 45 14 45 14L41 12C39 13.5 40 18 40 18L35 17C34 19 36 22 38 23L50 20V10Z" fill="#E65100"/>
+            <circle cx="42" cy="35" r="3.5" fill="#1B5E20"/>
             <defs>
               <linearGradient id="poultryGradientDash" x1="20" y1="20" x2="80" y2="80" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#FBC02D" />
-                <stop offset="100%" stop-color="#E65100" />
+                <stop offset="0%" stop-color="#FBC02D"/>
+                <stop offset="100%" stop-color="#E65100"/>
               </linearGradient>
             </defs>
           </svg>
@@ -73,33 +71,14 @@
       </div>
     </div>
 
-    <!-- Hub Central Search -->
-    <div class="top-nav-center">
-      <div class="global-search-container">
-        <input type="text" id="dashboard-search-input" placeholder="Search Chicken ID, member, egg record...">
-        <i class="fa-solid fa-magnifying-glass"></i>
-      </div>
-    </div>
-
-    <!-- Right Profile widgets -->
+    <!-- User Profile Header preview -->
     <div class="top-nav-right">
-      <button class="nav-action-btn" aria-label="Messages" onclick="alert('Inbox details are up to date.');">
-        <i class="fa-solid fa-envelope"></i>
+      <button class="nav-action-btn" aria-label="Notifications" onclick="window.location.href='notifications.html';">
+        <i class="fa-regular fa-bell"></i>
         <span class="btn-badge"></span>
       </button>
-      <button class="nav-action-btn" aria-label="Notifications" onclick="alert('All warning thresholds are healthy.');">
-        <i class="fa-solid fa-bell"></i>
-        <span class="btn-badge"></span>
-      </button>
-      <button class="nav-action-btn" id="theme-toggle-btn" aria-label="Toggle Theme"
-        onclick="document.body.classList.toggle('dark-mode'); alert('Premium Dark Mode interface toggled.');">
-        <i class="fa-solid fa-moon"></i>
-      </button>
-      <button class="nav-action-btn" aria-label="Language" onclick="alert('Default dialect: English (US)');">
-        <i class="fa-solid fa-globe"></i>
-      </button>
-
-      <div class="profile-avatar-wrapper" onclick="alert('Profile Settings console is active.');">
+      
+      <div class="profile-avatar-wrapper">
         <span class="fm-meta-details-text" style="text-align: right; margin-right: 2px;">
           <strong style="font-size: 0.88rem; display: block; color: var(--neutral-dark);">Sudhakar</strong>
           <span style="font-size: 0.72rem; color: var(--neutral-gray);">Owner</span>
@@ -288,65 +267,120 @@
 
       </div>
 
-      <!-- Live Collection Progress & Worker Productivity Section -->
-      <section style="background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(16px); border-radius: 18px; border: 1px solid #E2E8F0; padding: 24px; margin-bottom: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.03);">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+      <!-- Live Operations & Real-Time Productivity Section (4 Equal-Height Cards) -->
+      <section class="dashboard-operations-section">
+        <div class="operations-section-header">
           <div>
-            <h3 style="margin: 0; font-size: 1.2rem; font-weight: 800; color: #0F172A; display: flex; align-items: center; gap: 8px;">
-              <i class="fa-solid fa-chart-pie" style="color: #2563EB;"></i> Today's Egg Collection Progress & Worker Productivity
+            <h3>
+              <i class="fa-solid fa-chart-pie" style="color: #2563EB;"></i> Today's Farm Operations & Real-Time Productivity
             </h3>
-            <p style="margin: 4px 0 0 0; font-size: 0.82rem; color: #64748B;">Real-time automated polling updates worker response activity and collection metrics live.</p>
+            <p>Real-time automated polling updates station telemetry, worker productivity, and live collection feed.</p>
           </div>
-          <a href="egg-tracking.html?collectionQueue=true" style="background: #EFF6FF; color: #2563EB; border: 1px solid #BFDBFE; padding: 8px 14px; border-radius: 10px; font-weight: 700; font-size: 0.82rem; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
-            <i class="fa-solid fa-list-check"></i> Open Full Queue <i class="fa-solid fa-chevron-right" style="font-size: 0.7rem;"></i>
+          <a href="egg-tracking.html?collectionQueue=true" style="background: #EFF6FF; color: #2563EB; border: 1px solid #BFDBFE; padding: 6px 12px; border-radius: 8px; font-weight: 700; font-size: 0.78rem; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+            <i class="fa-solid fa-list-check"></i> Open Full Queue <i class="fa-solid fa-chevron-right" style="font-size: 0.68rem;"></i>
           </a>
         </div>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
+        <div class="operations-grid">
           <!-- Card 1: Circular Gauge & Progress Bar -->
-          <div style="background: linear-gradient(135deg, #F8FAFC, #F1F5F9); border: 1px solid #CBD5E1; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
-            <div style="display: flex; align-items: center; gap: 16px;">
-              <div style="position: relative; width: 70px; height: 70px; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle, #2563EB 60%, transparent 61%); border-radius: 50%; color: white; font-weight: 800; font-size: 1.1rem;" id="dash-circular-gauge">
-                <span id="dash-prog-pct">0%</span>
+          <div class="operations-card">
+            <div class="operations-card-header">
+              <span class="operations-card-title"><i class="fa-solid fa-chart-pie" style="color: #2563EB;"></i> Egg Collection</span>
+              <span class="operations-badge badge-blue"><i class="fa-solid fa-bolt"></i> Live Polling</span>
+            </div>
+            <div style="display: flex; flex-direction: column; justify-content: space-between; flex: 1;">
+              <div style="display: flex; align-items: center; gap: 12px; margin-top: 4px; margin-bottom: 10px;">
+                <div style="position: relative; width: 54px; height: 54px; min-width: 54px; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle, #2563EB 60%, transparent 61%); border-radius: 50%; color: white; font-weight: 800; font-size: 0.92rem;" id="dash-circular-gauge">
+                  <span id="dash-prog-pct">0%</span>
+                </div>
+                <div>
+                  <span style="font-size: 0.68rem; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px;">Overall Completion</span>
+                  <div style="font-size: 1.15rem; font-weight: 800; color: #0F172A; line-height: 1.15;" id="dash-prog-status">0 / 0 Completed</div>
+                  <span style="font-size: 0.68rem; color: #059669; font-weight: 600;">Automated Queue</span>
+                </div>
               </div>
+
               <div>
-                <span style="font-size: 0.78rem; font-weight: 700; color: #64748B; text-transform: uppercase;">Overall Completion</span>
-                <div style="font-size: 1.4rem; font-weight: 800; color: #0F172A;" id="dash-prog-status">0 / 0 Completed</div>
-                <div style="font-size: 0.75rem; color: #059669; font-weight: 700; margin-top: 2px;"><i class="fa-solid fa-bolt"></i> Live Real-Time Polling</div>
-              </div>
-            </div>
-
-            <div style="margin-top: 16px;">
-              <div style="width: 100%; height: 8px; background: #E2E8F0; border-radius: 4px; overflow: hidden;">
-                <div id="dash-prog-bar-fill" style="width: 0%; height: 100%; background: linear-gradient(90deg, #2563EB, #10B981); transition: width 0.4s ease;"></div>
-              </div>
-              <div style="display: flex; justify-content: space-between; margin-top: 10px; font-size: 0.78rem; font-weight: 700;">
-                <span style="color: #2563EB;">Pending: <strong id="dash-cnt-pending">0</strong></span>
-                <span style="color: #D97706;">Rescheduled: <strong id="dash-cnt-rescheduled">0</strong></span>
-                <span style="color: #E11D48;">Escalated: <strong id="dash-cnt-escalated">0</strong></span>
+                <div style="width: 100%; height: 6px; background: #E2E8F0; border-radius: 3px; overflow: hidden; margin-bottom: 6px;">
+                  <div id="dash-prog-bar-fill" style="width: 0%; height: 100%; background: linear-gradient(90deg, #2563EB, #10B981); transition: width 0.4s ease;"></div>
+                </div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.72rem; font-weight: 700;">
+                  <span style="color: #2563EB;">Pending: <strong id="dash-cnt-pending">0</strong></span>
+                  <span style="color: #D97706;">Resched: <strong id="dash-cnt-rescheduled">0</strong></span>
+                  <span style="color: #E11D48;">Escalated: <strong id="dash-cnt-escalated">0</strong></span>
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- Card 2: Worker Productivity Leaderboard -->
-          <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 20px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-              <span style="font-size: 0.85rem; font-weight: 800; color: #0F172A;"><i class="fa-solid fa-trophy" style="color: #D97706;"></i> Worker Leaderboard</span>
-              <span style="font-size: 0.72rem; background: #FEF3C7; color: #92400E; padding: 2px 8px; border-radius: 10px; font-weight: 700;" id="dash-best-worker-badge">Top: WORKER</span>
+          <!-- Card 2: Station Weather -->
+          <div class="operations-card">
+            <div class="operations-card-header">
+              <span class="operations-card-title"><i class="fa-solid fa-cloud-sun" style="color: #EA580C;"></i> Station Weather</span>
+              <span class="operations-badge badge-amber"><i class="fa-solid fa-satellite-dish"></i> Sensor</span>
             </div>
-            <div id="dash-worker-leaderboard-container" style="display: flex; flex-direction: column; gap: 8px;">
-              <div style="font-size: 0.8rem; color: #94A3B8; text-align: center; padding: 10px;">Loading worker performance...</div>
+            <div style="display: flex; flex-direction: column; justify-content: space-between; flex: 1;">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 4px; margin-bottom: 8px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <span style="font-size: 2rem; line-height: 1;">☀️</span>
+                  <div>
+                    <strong style="font-size: 1.35rem; font-family: var(--font-display); color: var(--primary-green-dark); display: block; line-height: 1.1;">24°C</strong>
+                    <span style="font-size: 0.72rem; color: #64748B; font-weight: 600;">Sunny Skies</span>
+                  </div>
+                </div>
+                <span style="font-size: 0.68rem; color: #059669; background: #ECFDF5; padding: 2px 7px; border-radius: 6px; font-weight: 700; border: 1px solid #A7F3D0;">Optimal</span>
+              </div>
+              <div class="weather-compact-grid">
+                <div class="weather-compact-item">
+                  <i class="fa-solid fa-droplet" style="color: #0284C7;"></i>
+                  <span class="weather-compact-lbl">Humidity</span>
+                  <strong class="weather-compact-val">72%</strong>
+                </div>
+                <div class="weather-compact-item">
+                  <i class="fa-solid fa-wind" style="color: #10B981;"></i>
+                  <span class="weather-compact-lbl">Wind</span>
+                  <strong class="weather-compact-val">12 km/h</strong>
+                </div>
+                <div class="weather-compact-item">
+                  <i class="fa-solid fa-sun" style="color: #F59E0B;"></i>
+                  <span class="weather-compact-lbl">Sunrise</span>
+                  <strong class="weather-compact-val">05:42 AM</strong>
+                </div>
+              </div>
             </div>
           </div>
 
-          <!-- Card 3: Live Activity Stream Feed -->
-          <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 20px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-              <span style="font-size: 0.85rem; font-weight: 800; color: #0F172A;"><i class="fa-solid fa-stream" style="color: #059669;"></i> Live Activity Feed</span>
-              <span style="font-size: 0.72rem; color: #64748B;">Instant Log</span>
+          <!-- Card 3: Worker Productivity Leaderboard -->
+          <div class="operations-card">
+            <div class="operations-card-header">
+              <span class="operations-card-title"><i class="fa-solid fa-users-gear" style="color: #7C3AED;"></i> Worker Performance</span>
+              <span class="operations-badge badge-amber" id="dash-best-worker-badge">Top: WORKER</span>
             </div>
-            <div id="dash-live-activity-container" style="display: flex; flex-direction: column; gap: 8px;">
-              <div style="font-size: 0.8rem; color: #94A3B8; text-align: center; padding: 10px;">Loading live collection stream...</div>
+            <div style="display: flex; flex-direction: column; justify-content: space-between; flex: 1;">
+              <div id="dash-worker-leaderboard-container" style="display: flex; flex-direction: column; gap: 6px;">
+                <div style="font-size: 0.75rem; color: #94A3B8; text-align: center; padding: 8px;">Loading worker performance...</div>
+              </div>
+              <div style="margin-top: 8px; border-top: 1px solid #F1F5F9; padding-top: 6px; display: flex; justify-content: space-between; align-items: center;">
+                <div class="family-activity-list" id="dashboard-workers-summary" style="gap: 0; flex: 1;">
+                  <!-- Filled dynamically by app.js -->
+                </div>
+                <a href="invite-member.html" style="font-size: 0.72rem; color: #2563EB; text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; white-space: nowrap;">
+                  Manage <i class="fa-solid fa-arrow-right" style="font-size: 0.65rem;"></i>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 4: Live Activity Stream Feed -->
+          <div class="operations-card">
+            <div class="operations-card-header">
+              <span class="operations-card-title"><i class="fa-solid fa-stream" style="color: #059669;"></i> Live Activity Feed</span>
+              <span class="operations-badge badge-green"><i class="fa-solid fa-circle" style="font-size: 6px;"></i> Active</span>
+            </div>
+            <div style="display: flex; flex-direction: column; justify-content: flex-start; flex: 1; overflow: hidden;">
+              <div id="dash-live-activity-container" style="display: flex; flex-direction: column; gap: 6px; overflow-y: auto; max-height: 145px;">
+                <div style="font-size: 0.75rem; color: #94A3B8; text-align: center; padding: 12px;">Loading live collection stream...</div>
+              </div>
             </div>
           </div>
         </div>
@@ -395,14 +429,14 @@
         </div>
       </section>
 
-      <!-- Main Dash Content Segment (2 columns split) -->
+      <!-- Main Dashboard Grid (Row 1: Analytics & Health Aligned; Row 2: Chicken Deck 6-card Preview) -->
       <div class="dashboard-main-grid stagger-load stagger-delay-4">
 
-        <!-- Left Column: Charts and Interactive Cards -->
-        <div class="grid-primary-column">
+        <!-- Row 1: Analytics Engine & Farm Health Score (Equal Height) -->
+        <div class="dashboard-analytics-row">
 
-          <!-- Analytics Chart Core Case -->
-          <div class="dashboard-card">
+          <!-- Left: Analytics Engine -->
+          <div class="dashboard-card analytics-card">
             <div class="dashboard-card-header">
               <h3><i class="fa-solid fa-chart-simple"></i> Analytics Engine</h3>
 
@@ -495,19 +529,19 @@
                   <rect x="395" y="30" width="24" height="30" rx="3" fill="var(--primary-green-light)" />
                 </g>
 
-                <text x="75" y="180" fill="#90A4AE" font-size="9" font-family="Poppins">Feb</text>
-                <text x="155" y="180" fill="#90A4AE" font-size="9" font-family="Poppins">Mar</text>
-                <text x="235" y="180" fill="#90A4AE" font-size="9" font-family="Poppins">Apr</text>
-                <text x="315" y="180" fill="#90A4AE" font-size="9" font-family="Poppins">May</text>
-                <text x="395" y="180" fill="#90A4AE" font-size="9" font-family="Poppins">Jun</text>
+                <text x="80" y="180" fill="#90A4AE" font-size="9" font-family="Poppins">Feb</text>
+                <text x="160" y="180" fill="#90A4AE" font-size="9" font-family="Poppins">Mar</text>
+                <text x="240" y="180" fill="#90A4AE" font-size="9" font-family="Poppins">Apr</text>
+                <text x="320" y="180" fill="#90A4AE" font-size="9" font-family="Poppins">May</text>
+                <text x="400" y="180" fill="#90A4AE" font-size="9" font-family="Poppins">Jun</text>
 
-                <text x="15" y="103" fill="#90A4AE" font-size="9" font-family="Poppins">$8k</text>
-                <text x="15" y="63" fill="#90A4AE" font-size="9" font-family="Poppins">$12k</text>
-                <text x="15" y="33" fill="#90A4AE" font-size="9" font-family="Poppins">$16k</text>
+                <text x="15" y="123" fill="#90A4AE" font-size="9" font-family="Poppins">$5k</text>
+                <text x="15" y="73" fill="#90A4AE" font-size="9" font-family="Poppins">$10k</text>
+                <text x="15" y="23" fill="#90A4AE" font-size="9" font-family="Poppins">$15k</text>
               </svg>
             </div>
 
-            <!-- Tab 3: Feed Consumption Drop Lines -->
+            <!-- Tab 3: Feed Consumption Line Area -->
             <div class="chart-pane" id="tab-feed">
               <svg viewBox="0 0 500 200" class="svg-interactive-chart">
                 <line x1="40" y1="20" x2="480" y2="20" stroke="#ECEFF1" stroke-width="1" />
@@ -515,18 +549,20 @@
                 <line x1="40" y1="120" x2="480" y2="120" stroke="#ECEFF1" stroke-width="1" />
                 <line x1="40" y1="160" x2="480" y2="160" stroke="#E0E0E0" stroke-width="1.5" />
 
-                <!-- Curved flow -->
-                <path d="M40,30 C120,80 160,110 240,40 C320,-30 360,140 460,50" fill="none" stroke="#FF9800"
-                  stroke-width="3" stroke-linecap="round" />
+                <!-- Smooth path dynamic draw -->
+                <path d="M40,160 L40,130 L140,110 L240,85 L360,95 L460,60 L460,160 Z"
+                  fill="rgba(245, 124, 0, 0.12)" />
+                <path d="M40,130 L140,110 L240,85 L360,95 L460,60" fill="none" stroke="#F57C00" stroke-width="3"
+                  stroke-linecap="round" />
 
-                <circle cx="40" cy="30" r="4.5" fill="var(--neutral-white)" stroke="#FF9800" stroke-width="2" />
-                <circle cx="120" cy="65" r="4.5" fill="var(--neutral-white)" stroke="#FF9800" stroke-width="2" />
-                <circle cx="240" cy="40" r="4.5" fill="var(--neutral-white)" stroke="#FF9800" stroke-width="2" />
-                <circle cx="360" cy="115" r="4.5" fill="var(--neutral-white)" stroke="#FF9800" stroke-width="2" />
-                <circle cx="460" cy="50" r="4.5" fill="var(--neutral-white)" stroke="#FF9800" stroke-width="2" />
+                <circle cx="40" cy="130" r="4.5" fill="var(--neutral-white)" stroke="#F57C00" stroke-width="2" />
+                <circle cx="140" cy="110" r="4.5" fill="var(--neutral-white)" stroke="#F57C00" stroke-width="2" />
+                <circle cx="240" cy="85" r="4.5" fill="var(--neutral-white)" stroke="#F57C00" stroke-width="2" />
+                <circle cx="360" cy="95" r="4.5" fill="var(--neutral-white)" stroke="#F57C00" stroke-width="2" />
+                <circle cx="460" cy="60" r="4.5" fill="var(--neutral-white)" stroke="#F57C00" stroke-width="2" />
 
                 <text x="35" y="180" fill="#90A4AE" font-size="9" font-family="Poppins">Wk 1</text>
-                <text x="115" y="180" fill="#90A4AE" font-size="9" font-family="Poppins">Wk 2</text>
+                <text x="135" y="180" fill="#90A4AE" font-size="9" font-family="Poppins">Wk 2</text>
                 <text x="235" y="180" fill="#90A4AE" font-size="9" font-family="Poppins">Wk 3</text>
                 <text x="355" y="180" fill="#90A4AE" font-size="9" font-family="Poppins">Wk 4</text>
                 <text x="450" y="180" fill="#90A4AE" font-size="9" font-family="Poppins">Wk 5</text>
@@ -539,142 +575,11 @@
 
           </div>
 
-          <!-- Chicken Status Card Grid -->
-          <div class="dashboard-card" style="margin-bottom: 0;">
-            <div class="dashboard-card-header">
-              <h3><i class="fa-solid fa-list-check"></i> Chicken Registry Monitor</h3>
-              <span id="search-filter-badge"
-                style="font-size: 0.78rem; font-weight: 600; color: var(--primary-green); background: rgba(76, 175, 80, 0.1); padding: 4px 8px; border-radius: 12px; display: none;">Filtering
-                active</span>
-            </div>
-
-            <!-- List Cards Grid -->
-            <div class="chicken-cards-layout" id="chicken-deck">
-
-              <!-- Card 1 -->
-              <div class="chicken-card-perspective" data-id="C028">
-                <div class="chicken-card-inner">
-                  <div class="chicken-card-front">
-                    <div class="chicken-photo-placeholder">🐔</div>
-                    <div class="chicken-details-grid">
-                      <div class="chk-badge-row">
-                        <span class="chk-id">ID: C028</span>
-                        <span class="chk-status-pill laying">Laying</span>
-                      </div>
-                      <div class="chk-specs">
-                        <span><strong>Breed:</strong> Peruvidai</span>
-                        <span><strong>Age:</strong> 8 Months</span>
-                        <span><strong>Health:</strong> Excellent</span>
-                      </div>
-                      <div class="btn-chk-flip">Flip Details <i class="fa-solid fa-arrow-rotate-left"></i></div>
-                    </div>
-                  </div>
-                  <div class="chicken-card-back">
-                    <h4>ID: C028 Details</h4>
-                    <p>Laid 14 eggs over last 14 days. Current feeds conversion ratio: 1.83. Vaccination cycle fully
-                      completed last Monday.</p>
-                    <div class="btn-chk-flip" style="color: var(--dark-brown);">Click Card to Flip <i
-                        class="fa-solid fa-arrow-rotate-left"></i></div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Card 2 -->
-              <div class="chicken-card-perspective" data-id="C031">
-                <div class="chicken-card-inner">
-                  <div class="chicken-card-front">
-                    <div class="chicken-photo-placeholder">🐤</div>
-                    <div class="chicken-details-grid">
-                      <div class="chk-badge-row">
-                        <span class="chk-id">ID: C031</span>
-                        <span class="chk-status-pill brooder">Brooding</span>
-                      </div>
-                      <div class="chk-specs">
-                        <span><strong>Breed:</strong> Cross</span>
-                        <span><strong>Age:</strong> 12 Months</span>
-                        <span><strong>Health:</strong> Good</span>
-                      </div>
-                      <div class="btn-chk-flip">Flip Details <i class="fa-solid fa-arrow-rotate-left"></i></div>
-                    </div>
-                  </div>
-                  <div class="chicken-card-back">
-                    <h4>ID: C031 Details</h4>
-                    <p>Aggressively nesting in Cabin 4. Set to hatch next cohort cycle in 5 days. Monitor ambient
-                      bristle temp hourly.</p>
-                    <div class="btn-chk-flip" style="color: var(--dark-brown);">Click Card to Flip <i
-                        class="fa-solid fa-arrow-rotate-left"></i></div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Card 3 -->
-              <div class="chicken-card-perspective" data-id="C035">
-                <div class="chicken-card-inner">
-                  <div class="chicken-card-front">
-                    <div class="chicken-photo-placeholder">🐔</div>
-                    <div class="chicken-details-grid">
-                      <div class="chk-badge-row">
-                        <span class="chk-id">ID: C035</span>
-                        <span class="chk-status-pill laying">Laying</span>
-                      </div>
-                      <div class="chk-specs">
-                        <span><strong>Breed:</strong> Siruvidai</span>
-                        <span><strong>Age:</strong> 6 Months</span>
-                        <span><strong>Health:</strong> Excellent</span>
-                      </div>
-                      <div class="btn-chk-flip">Flip Details <i class="fa-solid fa-arrow-rotate-left"></i></div>
-                    </div>
-                  </div>
-                  <div class="chicken-card-back">
-                    <h4>ID: C035 Details</h4>
-                    <p>Extremely high egg generator. Record: 25 eggs in 28 days. Feed efficiency: A+. Active throughout
-                      grass fields.</p>
-                    <div class="btn-chk-flip" style="color: var(--dark-brown);">Click Card to Flip <i
-                        class="fa-solid fa-arrow-rotate-left"></i></div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Card 4 -->
-              <div class="chicken-card-perspective" data-id="C040">
-                <div class="chicken-card-inner">
-                  <div class="chicken-card-front">
-                    <div class="chicken-photo-placeholder"></div>
-                    <div class="chicken-details-grid">
-                      <div class="chk-badge-row">
-                        <span class="chk-id">ID: C040</span>
-                        <span class="chk-status-pill molt">Molting</span>
-                      </div>
-                      <div class="chk-specs">
-                        <span><strong>Breed:</strong> Broiler</span>
-                        <span><strong>Age:</strong> 10 Months</span>
-                        <span><strong>Health:</strong> Normal</span>
-                      </div>
-                      <div class="btn-chk-flip">Flip Details <i class="fa-solid fa-arrow-rotate-left"></i></div>
-                    </div>
-                  </div>
-                  <div class="chicken-card-back">
-                    <h4>ID: C040 Details</h4>
-                    <p>Molting cycle started. Temporary drop in feathers. Health is monitored, extra protein feed dosage
-                      applied.</p>
-                    <div class="btn-chk-flip" style="color: var(--dark-brown);">Click Card to Flip <i
-                        class="fa-solid fa-arrow-rotate-left"></i></div>
-                  </div>
-                </div>
-              </div>
-
-            </div>
-          </div>
-
-        </div>
-
-        <!-- Right Column Sidebar Widgets -->
-        <div class="grid-secondary-column">
-
-          <!-- Farm Health Card -->
-          <div class="dashboard-card">
+          <!-- Right: Farm Health Score (Aligned at same vertical height) -->
+          <div class="dashboard-card health-score-card">
             <div class="dashboard-card-header">
               <h3><i class="fa-solid fa-heart-pulse"></i> Farm Health Score</h3>
+              <span class="operations-badge badge-green"><i class="fa-solid fa-shield-halved"></i> Biosecurity</span>
             </div>
             <div class="health-score-container">
               <div class="circular-score-wrapper">
@@ -692,125 +597,207 @@
                 <h5>Overall: Excellent Health</h5>
                 <p>Suggestion: Schedule batch H009 vaccination within the next 3 days to avoid alerts.</p>
               </div>
+
+              <div class="health-metrics-mini-row">
+                <div class="health-mini-stat">
+                  <span class="stat-lbl">Mortality Rate</span>
+                  <strong class="stat-val" style="color: #059669;">0.2%</strong>
+                </div>
+                <div class="health-mini-stat">
+                  <span class="stat-lbl">Vaccination</span>
+                  <strong class="stat-val" style="color: #2563EB;">100%</strong>
+                </div>
+                <div class="health-mini-stat">
+                  <span class="stat-lbl">Air Hygiene</span>
+                  <strong class="stat-val" style="color: #059669;">Optimal</strong>
+                </div>
+              </div>
             </div>
           </div>
 
-          <!-- Activity History Timeline -->
-          <div class="dashboard-card">
-            <div class="dashboard-card-header">
-              <h3><i class="fa-solid fa-clock-rotate-left"></i> Live Activity</h3>
+        </div>
+
+        <!-- Row 2: Chicken Registry Monitor (Latest 6 Preview) -->
+        <div class="dashboard-card chicken-registry-card">
+          <div class="dashboard-card-header">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <h3><i class="fa-solid fa-list-check"></i> Chicken Registry Monitor</h3>
+              <span class="operations-badge badge-blue">Latest 6 Registered</span>
+              <span id="search-filter-badge"
+                style="font-size: 0.72rem; font-weight: 600; color: var(--primary-green); background: rgba(76, 175, 80, 0.1); padding: 2px 8px; border-radius: 12px; display: none;">Filtering
+                active</span>
             </div>
-
-            <div class="timeline-logs" id="timeline-list-panel">
-
-              <!-- Log 1 -->
-              <div class="timeline-item">
-                <div class="timeline-dot"></div>
-                <div class="timeline-content">
-                  <span class="timeline-body"><strong>Farm Worker</strong> added Chicken <strong>C028</strong></span>
-                  <span class="timeline-time">2 minutes ago</span>
-                </div>
-              </div>
-
-              <!-- Log 2 -->
-              <div class="timeline-item">
-                <div class="timeline-dot"></div>
-                <div class="timeline-content">
-                  <span class="timeline-body">Hen <strong>H004</strong> laid 8 eggs (Batch-B)</span>
-                  <span class="timeline-time">15 minutes ago</span>
-                </div>
-              </div>
-
-              <!-- Log 3 -->
-              <div class="timeline-item">
-                <div class="timeline-dot"></div>
-                <div class="timeline-content">
-                  <span class="timeline-body">Rooster <strong>R003</strong> paired with Hen <strong>H009</strong></span>
-                  <span class="timeline-time">1 hour ago</span>
-                </div>
-              </div>
-
-              <!-- Log 4 -->
-              <div class="timeline-item warning-log">
-                <div class="timeline-dot"></div>
-                <div class="timeline-content">
-                  <span class="timeline-body">Alert: Feed Stock levels fell below <strong>20%</strong></span>
-                  <span class="timeline-time">3 hours ago</span>
-                </div>
-              </div>
-
-              <!-- Log 5 -->
-              <div class="timeline-item">
-                <div class="timeline-dot"></div>
-                <div class="timeline-content">
-                  <span class="timeline-body">Sold 100 Class-A cages to Greenfield Co-op</span>
-                  <span class="timeline-time">5 hours ago</span>
-                </div>
-              </div>
-
-            </div>
+            <a href="flock.html" class="btn btn-outline" style="padding: 5px 12px; font-size: 0.76rem; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+              View Full Flock <i class="fa-solid fa-arrow-right"></i>
+            </a>
           </div>
 
-          <!-- Worker Management Statuses -->
-          <div class="dashboard-card">
-            <div class="dashboard-card-header" style="display: flex; justify-content: space-between; align-items: center;">
-              <h3><i class="fa-solid fa-users-gear"></i> Worker Management</h3>
-              <a href="invite-member.html" class="btn btn-outline" style="padding: 4px 10px; font-size: 0.75rem;"><i class="fa-solid fa-arrow-right"></i> Manage</a>
-            </div>
+          <!-- Chicken Cards Grid (3 columns x 2 rows = 6 latest cards) -->
+          <div class="chicken-cards-layout" id="chicken-deck">
 
-            <div class="family-activity-list" id="dashboard-workers-summary">
-              <!-- Primary Owner -->
-              <div class="family-member-row">
-                <div class="fm-profile-group">
-                  <div class="fm-indicator-avatar">
-                    <div class="fm-avatar"
-                      style="background-color: var(--primary-green-light); color: var(--neutral-white);" id="dash-owner-initial">O</div>
-                    <span class="online-pulse-dot"></span>
-                  </div>
-                  <div class="fm-meta-details-text">
-                    <strong id="dash-owner-name">Owner</strong>
-                    <span>Primary Owner</span>
+            <!-- Card 1 -->
+            <div class="chicken-card-perspective" data-id="C028">
+              <div class="chicken-card-inner">
+                <div class="chicken-card-front">
+                  <div class="chicken-photo-placeholder">🐔</div>
+                  <div class="chicken-details-grid">
+                    <div class="chk-badge-row">
+                      <span class="chk-id">ID: C028</span>
+                      <span class="chk-status-pill laying">Laying</span>
+                    </div>
+                    <div class="chk-specs">
+                      <span><strong>Breed:</strong> Peruvidai</span>
+                      <span><strong>Age:</strong> 8 Months</span>
+                      <span><strong>Category:</strong> Country</span>
+                    </div>
+                    <div class="btn-chk-flip">Flip Details <i class="fa-solid fa-arrow-rotate-left"></i></div>
                   </div>
                 </div>
-                <span class="fm-status-badge text-green"><i class="fa-solid fa-circle"
-                    style="font-size: 7px; color: var(--primary-green-light);"></i> Active</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Mini Weather Metrics -->
-          <div class="dashboard-card" style="margin-bottom: 0;">
-            <div class="dashboard-card-header">
-              <h3><i class="fa-solid fa-wind"></i> Station Weather</h3>
-            </div>
-
-            <div class="weather-mini-widget" style="text-align: center;">
-              <span style="font-size: 3rem; display: block; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.05));">☀️</span>
-              <strong
-                style="font-size: 1.6rem; font-family: var(--font-display); color: var(--primary-green-dark);">24°C</strong>
-              <span style="font-size: 0.85rem; color: var(--neutral-gray); display: block; margin-top: 4px;">Sunrise
-                Gold Light Sunny Skies</span>
-
-              <div class="weather-details-grid">
-                <div class="weather-metric-item">
-                  <i class="fa-solid fa-droplet"></i>
-                  <span class="weather-metric-lbl">Humidity</span>
-                  <span class="weather-metric-val">72%</span>
-                </div>
-                <div class="weather-metric-item">
-                  <i class="fa-solid fa-wind"></i>
-                  <span class="weather-metric-lbl">Wind Speed</span>
-                  <span class="weather-metric-val">12 km/h</span>
-                </div>
-                <div class="weather-metric-item">
-                  <i class="fa-solid fa-sun"></i>
-                  <span class="weather-metric-lbl">Sunrise</span>
-                  <span class="weather-metric-val">05:42 AM</span>
+                <div class="chicken-card-back">
+                  <h4>ID: C028 Details</h4>
+                  <p>Laid 14 eggs over last 14 days. Feed conversion: 1.83. Vaccination completed.</p>
+                  <div class="btn-chk-flip" style="color: var(--dark-brown);">Click to Flip <i
+                      class="fa-solid fa-arrow-rotate-left"></i></div>
                 </div>
               </div>
             </div>
-          </div>
 
+            <!-- Card 2 -->
+            <div class="chicken-card-perspective" data-id="C031">
+              <div class="chicken-card-inner">
+                <div class="chicken-card-front">
+                  <div class="chicken-photo-placeholder">🐤</div>
+                  <div class="chicken-details-grid">
+                    <div class="chk-badge-row">
+                      <span class="chk-id">ID: C031</span>
+                      <span class="chk-status-pill brooder">Brooding</span>
+                    </div>
+                    <div class="chk-specs">
+                      <span><strong>Breed:</strong> Cross</span>
+                      <span><strong>Age:</strong> 12 Months</span>
+                      <span><strong>Category:</strong> Brooder</span>
+                    </div>
+                    <div class="btn-chk-flip">Flip Details <i class="fa-solid fa-arrow-rotate-left"></i></div>
+                  </div>
+                </div>
+                <div class="chicken-card-back">
+                  <h4>ID: C031 Details</h4>
+                  <p>Aggressively nesting in Cabin 4. Set to hatch next cohort cycle in 5 days.</p>
+                  <div class="btn-chk-flip" style="color: var(--dark-brown);">Click to Flip <i
+                      class="fa-solid fa-arrow-rotate-left"></i></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 3 -->
+            <div class="chicken-card-perspective" data-id="C035">
+              <div class="chicken-card-inner">
+                <div class="chicken-card-front">
+                  <div class="chicken-photo-placeholder">🐔</div>
+                  <div class="chicken-details-grid">
+                    <div class="chk-badge-row">
+                      <span class="chk-id">ID: C035</span>
+                      <span class="chk-status-pill laying">Laying</span>
+                    </div>
+                    <div class="chk-specs">
+                      <span><strong>Breed:</strong> Siruvidai</span>
+                      <span><strong>Age:</strong> 6 Months</span>
+                      <span><strong>Category:</strong> Country</span>
+                    </div>
+                    <div class="btn-chk-flip">Flip Details <i class="fa-solid fa-arrow-rotate-left"></i></div>
+                  </div>
+                </div>
+                <div class="chicken-card-back">
+                  <h4>ID: C035 Details</h4>
+                  <p>Extremely high egg generator. Record: 25 eggs in 28 days. Feed efficiency: A+.</p>
+                  <div class="btn-chk-flip" style="color: var(--dark-brown);">Click to Flip <i
+                      class="fa-solid fa-arrow-rotate-left"></i></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 4 -->
+            <div class="chicken-card-perspective" data-id="C040">
+              <div class="chicken-card-inner">
+                <div class="chicken-card-front">
+                  <div class="chicken-photo-placeholder">🐓</div>
+                  <div class="chicken-details-grid">
+                    <div class="chk-badge-row">
+                      <span class="chk-id">ID: C040</span>
+                      <span class="chk-status-pill molt">Molting</span>
+                    </div>
+                    <div class="chk-specs">
+                      <span><strong>Breed:</strong> Broiler</span>
+                      <span><strong>Age:</strong> 10 Months</span>
+                      <span><strong>Category:</strong> Roosters</span>
+                    </div>
+                    <div class="btn-chk-flip">Flip Details <i class="fa-solid fa-arrow-rotate-left"></i></div>
+                  </div>
+                </div>
+                <div class="chicken-card-back">
+                  <h4>ID: C040 Details</h4>
+                  <p>Molting cycle started. Temporary drop in feathers. Extra protein feed dosage applied.</p>
+                  <div class="btn-chk-flip" style="color: var(--dark-brown);">Click to Flip <i
+                      class="fa-solid fa-arrow-rotate-left"></i></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 5 -->
+            <div class="chicken-card-perspective" data-id="C044">
+              <div class="chicken-card-inner">
+                <div class="chicken-card-front">
+                  <div class="chicken-photo-placeholder">🐔</div>
+                  <div class="chicken-details-grid">
+                    <div class="chk-badge-row">
+                      <span class="chk-id">ID: C044</span>
+                      <span class="chk-status-pill healthy">Active</span>
+                    </div>
+                    <div class="chk-specs">
+                      <span><strong>Breed:</strong> Kadaknath</span>
+                      <span><strong>Age:</strong> 9 Months</span>
+                      <span><strong>Category:</strong> Country</span>
+                    </div>
+                    <div class="btn-chk-flip">Flip Details <i class="fa-solid fa-arrow-rotate-left"></i></div>
+                  </div>
+                </div>
+                <div class="chicken-card-back">
+                  <h4>ID: C044 Details</h4>
+                  <p>Black meat breed. High immunity biosecurity index. Regular pasture grazing active.</p>
+                  <div class="btn-chk-flip" style="color: var(--dark-brown);">Click to Flip <i
+                      class="fa-solid fa-arrow-rotate-left"></i></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 6 -->
+            <div class="chicken-card-perspective" data-id="C048">
+              <div class="chicken-card-inner">
+                <div class="chicken-card-front">
+                  <div class="chicken-photo-placeholder">🐥</div>
+                  <div class="chicken-details-grid">
+                    <div class="chk-badge-row">
+                      <span class="chk-id">ID: C048</span>
+                      <span class="chk-status-pill healthy">Growing</span>
+                    </div>
+                    <div class="chk-specs">
+                      <span><strong>Breed:</strong> Aseel</span>
+                      <span><strong>Age:</strong> 35 Days</span>
+                      <span><strong>Category:</strong> Chick</span>
+                    </div>
+                    <div class="btn-chk-flip">Flip Details <i class="fa-solid fa-arrow-rotate-left"></i></div>
+                  </div>
+                </div>
+                <div class="chicken-card-back">
+                  <h4>ID: C048 Details</h4>
+                  <p>High vitality chick. Brooder temperature controlled at 32°C. Growth curve on track.</p>
+                  <div class="btn-chk-flip" style="color: var(--dark-brown);">Click to Flip <i
+                      class="fa-solid fa-arrow-rotate-left"></i></div>
+                </div>
+              </div>
+            </div>
+
+          </div>
         </div>
 
       </div>
@@ -846,6 +833,7 @@
   </div>
 
   <!-- Shared App Logic -->
+  <script type="module" src="phone-utils.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 

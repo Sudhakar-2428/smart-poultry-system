@@ -1,0 +1,30 @@
+-- Migration to create sale approval requests table for Phase 5
+
+CREATE TABLE IF NOT EXISTS sale_approval_requests (
+    id BIGINT AUTO_INCREMENT NOT NULL,
+    request_code VARCHAR(50) NOT NULL,
+    farm_id BIGINT NOT NULL,
+    customer_id BIGINT NULL,
+    customer_name VARCHAR(150) NULL,
+    product_type VARCHAR(50) NOT NULL,
+    department VARCHAR(50) NOT NULL,
+    requested_quantity INT NOT NULL,
+    eligible_quantity INT NOT NULL,
+    protected_quantity INT NOT NULL,
+    reason TEXT NULL,
+    source_details TEXT NULL,
+    items_json TEXT NULL,
+    status VARCHAR(30) NOT NULL,
+    requested_by VARCHAR(100) NOT NULL,
+    requested_at DATETIME(6) NOT NULL,
+    decided_by VARCHAR(100) NULL,
+    decided_at DATETIME(6) NULL,
+    decision_reason TEXT NULL,
+    sales_order_id BIGINT NULL,
+    expires_at DATETIME(6) NULL,
+    created_at DATETIME(6) NOT NULL,
+    updated_at DATETIME(6) NULL,
+    CONSTRAINT pk_sale_approval_requests PRIMARY KEY (id),
+    CONSTRAINT uq_sale_approval_request_code UNIQUE (request_code),
+    CONSTRAINT fk_sale_approval_requests_farm FOREIGN KEY (farm_id) REFERENCES farms (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -41,4 +41,6 @@ public class LedgerTransactionRequest {
     private String description;
     
     private String remarks;
+
+    private Long farmId;
 }

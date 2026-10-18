@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
   <link rel="stylesheet" href="style.css">
+  <script src="theme-manager.js"></script>
+  <script src="i18n.js"></script>
   <style>
     /* Styling extension for premium Feed cards, schedules & warning blocks */
     .feed-deck {
@@ -159,19 +161,20 @@
       <a href="index.html" class="logo">
         <div class="logo-icon" style="width:36px; height:36px;">
           <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M20 80 L80 80 L70 30 L30 30 Z" fill="url(#feedGrad)"/>
-            <circle cx="50" cy="45" r="10" fill="#81C784"/>
+            <path d="M50 15C50 15 53 23 57 23C61 23 65 18 65 18C65 18 64 26 69 29C74 32 79 31 79 31C79 31 73 37 73 43C73 49 76 56 70 63C64 70 52 72 45 72C35 72 25 65 22 55C19 45 22 35 29 27C36 19 45 15 50 15Z" fill="url(#poultryGradientFeed)"/>
+            <path d="M52 10C52 10 50 5 47 7C44 9 45 14 45 14L41 12C39 13.5 40 18 40 18L35 17C34 19 36 22 38 23L50 20V10Z" fill="#E65100"/>
+            <circle cx="42" cy="35" r="3.5" fill="#1B5E20"/>
             <defs>
-              <linearGradient id="feedGrad" x1="20" y1="20" x2="80" y2="80" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#A1887F"/>
-                <stop offset="100%" stop-color="#5D4037"/>
+              <linearGradient id="poultryGradientFeed" x1="20" y1="20" x2="80" y2="80" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FBC02D"/>
+                <stop offset="100%" stop-color="#E65100"/>
               </linearGradient>
             </defs>
           </svg>
         </div>
         <span class="logo-text" style="font-size:1.2rem;">Smart<span class="highlight">Poultry</span></span>
       </a>
-      <div class="farm-badge-pill"><i class="fa-solid fa-tractor"></i><span>Greenfield Hatchery</span></div>
+      <div class="farm-badge-pill"><i class="fa-solid fa-tractor"></i><span id="active-farm-display-name">Greenfield Hatchery</span></div>
       <div class="weather-date-pill">
         <span id="nav-weather-info"><i class="fa-solid fa-cloud-sun"></i> 24°C Sunny</span>
         <span>•</span>
@@ -179,7 +182,10 @@
       </div>
     </div>
     <div class="top-nav-right">
-      <button class="nav-action-btn"><i class="fa-regular fa-bell"></i></button>
+      <button class="nav-action-btn" aria-label="Notifications" onclick="window.location.href='notifications.html';">
+        <i class="fa-regular fa-bell"></i>
+        <span class="btn-badge"></span>
+      </button>
       <div class="profile-avatar-wrapper">
         <span class="fm-meta-details-text" style="text-align: right; margin-right: 2px;">
           <strong style="font-size: 0.88rem; display: block; color: var(--neutral-dark);">Sudhakar</strong>
@@ -205,6 +211,17 @@
         <li><a href="finance.html"><i class="fa-solid fa-coins"></i> <span class="sidebar-label">Finance Ledgers</span></a></li>
         <li><a href="reports.html"><i class="fa-solid fa-file-invoice"></i> <span class="sidebar-label">Reports & Analytics</span></a></li>
         <li><a href="settings.html"><i class="fa-solid fa-gears"></i> <span class="sidebar-label">Farm Settings</span></a></li>
+      </ul>
+
+      <div class="sidebar-toggle-btn">
+        <a class="sidebar-toggle-link" id="sidebar-collapse-toggle">
+          <i class="fa-solid fa-chevron-left" id="sidebar-toggle-icon"></i>
+          <span class="sidebar-label">Collapse Menu</span>
+        </a>
+      </div>
+
+      <ul class="sidebar-menu" style="margin-top: 10px; border-top: 1px solid rgba(0,0,0,0.06); padding-top: 10px;">
+        <li><a href="login.html" id="sidebar-logout-link"><i class="fa-solid fa-right-from-bracket color-red"></i> <span class="sidebar-label" style="color: #D32F2F;">Logout</span></a></li>
       </ul>
     </aside>
 
@@ -549,10 +566,11 @@
         
         <div class="floating-label-group">
           <select id="alc-category" required style="width: 100%;">
-            <option value="Chicks">Chicks</option>
-            <option value="Growing Chickens">Growing Chickens</option>
-            <option value="Adult Hens">Adult Hens</option>
-            <option value="Adult Roosters">Adult Roosters</option>
+            <option value="Chicks">Chicks (Starter)</option>
+            <option value="Growing Chickens">Growing Chickens (Grower)</option>
+            <option value="Adult Hens">Adult Hens (Layer)</option>
+            <option value="Adult Roosters">Adult Roosters (Rooster)</option>
+            <option value="Breeding Stock">Breeding Stock (Breeder)</option>
           </select>
           <label for="alc-category">Bird Category *</label>
         </div>
@@ -600,8 +618,16 @@
   <script type="module">
 import { Api } from './api.js';
 import { AuthService } from './authService.js';
+import { LifecycleService } from './lifecycleService.js';
+import { masterDataService } from './masterDataService.js';
 
 document.addEventListener("DOMContentLoaded", () => {
+  LifecycleService.fetchRules().catch(() => {});
+  const farmId = localStorage.getItem('poultry_active_farm_id') || '1';
+  masterDataService.syncFeedTypes(farmId);
+  window.addEventListener('smartpoultry:masterdata-updated', () => {
+    masterDataService.syncFeedTypes(farmId);
+  });
   let feedsData = [];
   let consumptionData = [];
   let purchasesData = [];
@@ -686,9 +712,9 @@ document.addEventListener("DOMContentLoaded", () => {
       // Seed default suppliers if none exist
       if (suppliersData.length === 0) {
         const defaults = [
-          { supplierCode: "SUP-001", supplierName: "Cargill Agro Feed", contactPerson: "John Cargill", phoneNumber: "555-0199", email: "j.cargill@agro.com", address: "Minnesota, US", status: "ACTIVE", remarks: "Primary layer developer vendor" },
-          { supplierCode: "SUP-002", supplierName: "Purina Milling Ltd", contactPerson: "Stacy Purina", phoneNumber: "555-0122", email: "orders@purinamilling.com", address: "St. Louis, MO", status: "ACTIVE", remarks: "Starter feed specialist" },
-          { supplierCode: "SUP-003", supplierName: "Tyson Feeds", contactPerson: "Rob Tyson", phoneNumber: "555-0133", email: "rob.tyson@tyson.com", address: "Springdale, AR", status: "ACTIVE", remarks: "Broiler grow coordinator" }
+          { supplierCode: "SUP-001", supplierName: "Cargill Agro Feed", contactPerson: "John Cargill", phoneNumber: "9876500001", email: "j.cargill@agro.com", address: "Minnesota, US", status: "ACTIVE", remarks: "Primary layer developer vendor" },
+          { supplierCode: "SUP-002", supplierName: "Purina Milling Ltd", contactPerson: "Stacy Purina", phoneNumber: "9876500002", email: "orders@purinamilling.com", address: "St. Louis, MO", status: "ACTIVE", remarks: "Starter feed specialist" },
+          { supplierCode: "SUP-003", supplierName: "Tyson Feeds", contactPerson: "Rob Tyson", phoneNumber: "9876500003", email: "rob.tyson@tyson.com", address: "Springdale, AR", status: "ACTIVE", remarks: "Broiler grow coordinator" }
         ];
         for (const defaultSupp of defaults) {
           await Api.post("feed-suppliers", defaultSupp).catch(() => null);
@@ -913,10 +939,8 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     document.getElementById("alc-birds").value = "50";
-    document.getElementById("alc-qty").value = "0.035";
     document.getElementById("alc-date").value = getTodayStr();
-    
-    recalculateAllocationTotal();
+    updateAllocationDose();
 
     setTimeout(() => {
       drwAlc.classList.add("open");
@@ -949,17 +973,27 @@ document.addEventListener("DOMContentLoaded", () => {
   const alcCategory = document.getElementById("alc-category");
   const recDose = document.getElementById("lbl-rec-dose");
 
-  alcCategory.addEventListener("change", () => {
-     const cat = alcCategory.value;
-     let dose = 35;
-     let kg = 0.035;
-     if (cat === "Growing Chickens") { dose = 85; kg = 0.085; }
-     else if (cat === "Adult Hens") { dose = 115; kg = 0.115; }
-     else if (cat === "Adult Roosters") { dose = 130; kg = 0.130; }
-     recDose.textContent = `${dose} grams`;
-     alcQty.value = kg;
-     recalculateAllocationTotal();
-  });
+  function updateAllocationDose() {
+    const cat = alcCategory.value;
+    let dose = 15;
+    if (cat === "Chicks") {
+      dose = LifecycleService.getFeedStarterGrams();
+    } else if (cat === "Growing Chickens") {
+      dose = LifecycleService.getFeedGrowerGrams();
+    } else if (cat === "Adult Hens") {
+      dose = LifecycleService.getFeedLayerGrams();
+    } else if (cat === "Adult Roosters") {
+      dose = LifecycleService.getFeedRoosterGrams();
+    } else if (cat === "Breeding Stock") {
+      dose = LifecycleService.getFeedBreederGrams();
+    }
+    const kg = (dose / 1000).toFixed(3);
+    if (recDose) recDose.textContent = `${dose} grams (${kg} kg)`;
+    if (alcQty) alcQty.value = kg;
+    recalculateAllocationTotal();
+  }
+
+  alcCategory.addEventListener("change", updateAllocationDose);
 
   function recalculateAllocationTotal() {
     const birds = parseInt(alcBirds.value) || 0;

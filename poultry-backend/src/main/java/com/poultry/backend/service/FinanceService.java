@@ -31,6 +31,7 @@ public interface FinanceService {
     LedgerTransactionResponse createManualTransaction(LedgerTransactionRequest request);
     LedgerTransactionResponse getLedgerTransactionById(Long id);
     Page<LedgerTransactionResponse> searchLedgerTransactions(
+            Long farmId,
             TransactionType transactionType,
             ReferenceType referenceType,
             Long ledgerAccountId,
@@ -44,14 +45,47 @@ public interface FinanceService {
             Pageable pageable
     );
 
+    default Page<LedgerTransactionResponse> searchLedgerTransactions(
+            TransactionType transactionType,
+            ReferenceType referenceType,
+            Long ledgerAccountId,
+            Long incomeCategoryId,
+            Long expenseCategoryId,
+            PaymentMethod paymentMethod,
+            LocalDate startDate,
+            LocalDate endDate,
+            Double minAmount,
+            Double maxAmount,
+            Pageable pageable
+    ) {
+        return searchLedgerTransactions(null, transactionType, referenceType, ledgerAccountId, incomeCategoryId, expenseCategoryId, paymentMethod, startDate, endDate, minAmount, maxAmount, pageable);
+    }
+
     // --- Reporting Service Interfaces ---
-    Double getTotalIncome();
-    Double getTotalExpense();
-    Double getNetProfit();
-    Double getMonthlyIncome(int year, int month);
-    Double getMonthlyExpense(int year, int month);
-    Double getCashFlow(LocalDate startDate, LocalDate endDate);
-    Map<String, Double> getAccountBalances();
-    Map<String, Double> getExpenseByCategory();
-    Map<String, Double> getIncomeByCategory();
+    Double getTotalIncome(Long farmId);
+    default Double getTotalIncome() { return getTotalIncome(null); }
+
+    Double getTotalExpense(Long farmId);
+    default Double getTotalExpense() { return getTotalExpense(null); }
+
+    Double getNetProfit(Long farmId);
+    default Double getNetProfit() { return getNetProfit(null); }
+
+    Double getMonthlyIncome(int year, int month, Long farmId);
+    default Double getMonthlyIncome(int year, int month) { return getMonthlyIncome(year, month, null); }
+
+    Double getMonthlyExpense(int year, int month, Long farmId);
+    default Double getMonthlyExpense(int year, int month) { return getMonthlyExpense(year, month, null); }
+
+    Double getCashFlow(LocalDate startDate, LocalDate endDate, Long farmId);
+    default Double getCashFlow(LocalDate startDate, LocalDate endDate) { return getCashFlow(startDate, endDate, null); }
+
+    Map<String, Double> getAccountBalances(Long farmId);
+    default Map<String, Double> getAccountBalances() { return getAccountBalances(null); }
+
+    Map<String, Double> getExpenseByCategory(Long farmId);
+    default Map<String, Double> getExpenseByCategory() { return getExpenseByCategory(null); }
+
+    Map<String, Double> getIncomeByCategory(Long farmId);
+    default Map<String, Double> getIncomeByCategory() { return getIncomeByCategory(null); }
 }

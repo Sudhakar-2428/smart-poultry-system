@@ -23,7 +23,7 @@ public class WorkerUpdateRequest {
     @Size(max = 100, message = "Email cannot exceed 100 characters")
     private String email;
 
-    @Pattern(regexp = "^\\+?[0-9\\-\\s()]{7,20}$", message = "Phone number format is invalid")
+    @Pattern(regexp = "^$|^[0-9]{10}$", message = "Enter a valid 10-digit Indian mobile number.")
     private String phoneNumber;
 
     private FarmRole role;

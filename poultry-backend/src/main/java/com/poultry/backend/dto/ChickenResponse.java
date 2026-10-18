@@ -16,6 +16,7 @@ import java.util.List;
 @AllArgsConstructor
 public class ChickenResponse {
     private Long id;
+    private Long farmId;
     private String chickenCode;
     private String name;
     private Breed breed;
@@ -57,8 +58,11 @@ public class ChickenResponse {
     private Long hatchResultId;
     private LocalDate saleDate;
     private LocalDate deathDate;
+    private SaleEligibility saleEligibility;
+    private String saleEligibilityReason;
     private String photoUrl;
     private String remarks;
+    private com.poultry.backend.entity.HenLifecycleStage lifecycleStage;
     private Integer vaccinationCount;
     private List<ChickenTimelineEventDTO> timeline;
     private LocalDateTime createdAt;

@@ -19,7 +19,7 @@ import java.util.List;
 
 @Slf4j
 @RestController
-@RequestMapping({"/api/v2/farms/{farmId}/workers", "/api/v1/farms/{farmId}/workers"})
+@RequestMapping({"/api/v1/farms/{farmId}/workers", "/api/v2/farms/{farmId}/workers", "/farms/{farmId}/workers"})
 @RequiredArgsConstructor
 @SecurityRequirement(name = "bearerAuth")
 @Tag(name = "Worker Management", description = "Endpoints for managing farm workers")
@@ -66,11 +66,12 @@ public class WorkerController {
     @Operation(summary = "Update worker details", description = "Update full name, phone number, email, role, or membership status of a worker")
     public ResponseEntity<ApiResponse<WorkerResponse>> updateWorker(
             @PathVariable Long farmId,
-            @PathVariable Long workerId,
+            @PathVariable String workerId,
             @Valid @RequestBody WorkerUpdateRequest request,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        log.info("REST request to update worker ID: {} in farm ID: {} by user: {}", workerId, farmId, userDetails.getUsername());
-        WorkerResponse responseData = workerService.updateWorker(farmId, workerId, request, userDetails.getUsername());
+        Long parsedWorkerId = parseWorkerId(workerId);
+        log.info("REST request to update worker ID: {} (raw: {}) in farm ID: {} by user: {}", parsedWorkerId, workerId, farmId, userDetails.getUsername());
+        WorkerResponse responseData = workerService.updateWorker(farmId, parsedWorkerId, request, userDetails.getUsername());
         ApiResponse<WorkerResponse> response = ApiResponse.success(responseData, "Worker updated successfully");
         return ResponseEntity.ok(response);
     }
@@ -79,11 +80,27 @@ public class WorkerController {
     @Operation(summary = "Delete or remove worker", description = "Remove a worker's farm membership and authentication references safely")
     public ResponseEntity<ApiResponse<Void>> deleteWorker(
             @PathVariable Long farmId,
-            @PathVariable Long workerId,
+            @PathVariable String workerId,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        log.info("REST request to delete worker ID: {} from farm ID: {} by user: {}", workerId, farmId, userDetails.getUsername());
-        workerService.deleteWorker(farmId, workerId, userDetails.getUsername());
+        Long parsedWorkerId = parseWorkerId(workerId);
+        log.info("REST request to delete worker ID: {} (raw: {}) from farm ID: {} by user: {}", parsedWorkerId, workerId, farmId, userDetails.getUsername());
+        workerService.deleteWorker(farmId, parsedWorkerId, userDetails.getUsername());
         ApiResponse<Void> response = ApiResponse.success(null, "Worker removed successfully");
         return ResponseEntity.ok(response);
+    }
+
+    private Long parseWorkerId(String workerId) {
+        if (workerId == null || workerId.isBlank()) {
+            throw new com.poultry.backend.exception.ValidationException("Worker ID is required.");
+        }
+        String clean = workerId.trim();
+        while (clean.toUpperCase().startsWith("WRK-")) {
+            clean = clean.substring(4);
+        }
+        try {
+            return Long.parseLong(clean);
+        } catch (NumberFormatException e) {
+            throw new com.poultry.backend.exception.ValidationException("Invalid worker ID: " + workerId);
+        }
     }
 }

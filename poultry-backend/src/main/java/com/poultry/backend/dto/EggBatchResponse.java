@@ -2,6 +2,7 @@ package com.poultry.backend.dto;
 
 import com.poultry.backend.entity.EggBatchStatus;
 import com.poultry.backend.entity.EggPurpose;
+import com.poultry.backend.entity.SaleEligibility;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -30,6 +31,8 @@ public class EggBatchResponse {
     private Long daysRemaining;
     private Long batchAge;
     private Double hatchPercentage;
+    private SaleEligibility saleEligibility;
+    private String saleEligibilityReason;
     private String remarks;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

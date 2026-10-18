@@ -39,18 +39,21 @@ public class SecurityConfig {
     private final JwtAuthenticationEntryPoint unauthorizedHandler;
     private final JwtAccessDeniedHandler accessDeniedHandler;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final com.poultry.backend.security.OAuth2AuthenticationSuccessHandler oAuth2AuthenticationSuccessHandler;
+    private final com.poultry.backend.security.OAuth2AuthenticationFailureHandler oAuth2AuthenticationFailureHandler;
+    private final com.poultry.backend.security.CustomOAuth2AuthorizationRequestResolver customOAuth2AuthorizationRequestResolver;
 
     // CORS properties passed from application.yml
-    @Value("${app.cors.allowed-origins:http://localhost:8000,http://127.0.0.1:8000,http://localhost:3000,http://localhost:5173,https://smart-poultry-system.vercel.app}")
+    @Value("${app.cors.allowed-origins:http://localhost:8000,http://127.0.0.1:8000,http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,https://smart-poultry-system.vercel.app}")
     private String allowedOriginsRaw;
 
     @Value("${app.cors.allowed-methods:GET,POST,PUT,DELETE,PATCH,OPTIONS}")
     private String allowedMethods;
 
-    @Value("${app.cors.allowed-headers:Authorization,Content-Type,Accept,Origin,X-Requested-With,Access-Control-Request-Method,Access-Control-Request-Headers}")
+    @Value("${app.cors.allowed-headers:Authorization,Content-Type,Accept,Origin,X-Requested-With,Access-Control-Request-Method,Access-Control-Request-Headers,X-Farm-Id}")
     private String allowedHeaders;
 
-    @Value("${app.cors.exposed-headers:Authorization,Link,X-Total-Count}")
+    @Value("${app.cors.exposed-headers:Authorization,Link,X-Total-Count,X-Farm-Id}")
     private String exposedHeaders;
 
     @Value("${app.cors.allow-credentials:true}")
@@ -112,6 +115,8 @@ public class SecurityConfig {
                     .filter(s -> !s.isEmpty())
                     .collect(Collectors.toList());
             configuration.setAllowedHeaders(headers);
+            configuration.addAllowedHeader("X-Farm-Id");
+            configuration.addAllowedHeader("x-farm-id");
         }
 
         // Exposed Headers
@@ -162,12 +167,26 @@ public class SecurityConfig {
                         "/api/v1/auth/register/worker",
                         "/auth/verify-email",
                         "/api/v1/auth/verify-email",
+                        "/auth/forgot-password",
+                        "/api/v1/auth/forgot-password",
+                        "/auth/reset-password",
+                        "/api/v1/auth/reset-password",
                         "/auth/join-farm",
                         "/api/v1/auth/join-farm",
                         "/auth/join-farm-temp",
                         "/api/v1/auth/join-farm-temp",
                         "/auth/logout",
                         "/api/v1/auth/logout",
+                        "/auth/worker/**",
+                        "/api/v1/auth/worker/**",
+                        "/auth/google",
+                        "/api/v1/auth/google",
+                        "/auth/google/**",
+                        "/api/v1/auth/google/**",
+                        "/auth/oauth2/**",
+                        "/api/v1/auth/oauth2/**",
+                        "/oauth2/**",
+                        "/login/oauth2/**",
                         "/weather/**",
                         "/api/weather/**",
                         "/api/v1/weather/**",
@@ -187,6 +206,14 @@ public class SecurityConfig {
                 ).permitAll()
                 // Require authentication for all other resources
                 .anyRequest().authenticated()
+            )
+            // OAuth2 Login for Google
+            .oauth2Login(oauth2 -> oauth2
+                .authorizationEndpoint(auth -> auth
+                    .authorizationRequestResolver(customOAuth2AuthorizationRequestResolver)
+                )
+                .successHandler(oAuth2AuthenticationSuccessHandler)
+                .failureHandler(oAuth2AuthenticationFailureHandler)
             );
 
         // Map the Custom Provider

@@ -28,6 +28,9 @@ public class Chicken {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "farm_id")
+    private Long farmId;
+
     @NotBlank(message = "Chicken code is required")
     @Column(name = "chicken_code", nullable = false, length = 50)
     private String chickenCode;
@@ -123,6 +126,14 @@ public class Chicken {
     @Column(columnDefinition = "TEXT")
     private String remarks;
 
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sale_eligibility", length = 50)
+    private SaleEligibility saleEligibility = SaleEligibility.AVAILABLE_FOR_SALE;
+
+    @Column(name = "sale_eligibility_reason", columnDefinition = "TEXT")
+    private String saleEligibilityReason;
+
     @Column(name = "sale_date")
     private LocalDate saleDate;
 
@@ -169,6 +180,10 @@ public class Chicken {
 
     @Column(name = "transfer_reason", columnDefinition = "TEXT")
     private String transferReason;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lifecycle_stage", length = 50)
+    private HenLifecycleStage lifecycleStage;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

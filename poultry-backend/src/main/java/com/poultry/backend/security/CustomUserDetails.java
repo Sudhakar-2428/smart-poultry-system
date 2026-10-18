@@ -15,15 +15,24 @@ public class CustomUserDetails implements UserDetails {
 
     private final User user;
     private final String currentFarmRole;
+    private final Long currentFarmId;
 
     public CustomUserDetails(User user) {
         this.user = user;
         this.currentFarmRole = null;
+        this.currentFarmId = null;
     }
 
     public CustomUserDetails(User user, String currentFarmRole) {
         this.user = user;
         this.currentFarmRole = currentFarmRole;
+        this.currentFarmId = null;
+    }
+
+    public CustomUserDetails(User user, String currentFarmRole, Long currentFarmId) {
+        this.user = user;
+        this.currentFarmRole = currentFarmRole;
+        this.currentFarmId = currentFarmId;
     }
 
     @Override
@@ -36,6 +45,11 @@ public class CustomUserDetails implements UserDetails {
         }
         if (currentFarmRole != null && !currentFarmRole.trim().isEmpty()) {
             authorities.add(new SimpleGrantedAuthority("ROLE_" + currentFarmRole));
+            if ("FARM_OPERATIONS_MANAGER".equalsIgnoreCase(currentFarmRole)) {
+                // Broad operational farm permissions across poultry, production, health, feed, sales
+                authorities.add(new SimpleGrantedAuthority("ROLE_MANAGER"));
+                authorities.add(new SimpleGrantedAuthority("ROLE_WORKER"));
+            }
         } else {
             // Default to PRIMARY_OWNER and MANAGER authorities for users without explicitly restricted farm roles
             authorities.add(new SimpleGrantedAuthority("ROLE_PRIMARY_OWNER"));

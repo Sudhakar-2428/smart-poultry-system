@@ -18,6 +18,8 @@ public class CustomerResponse {
     private String customerCode;
     private String customerName;
     private String phoneNumber;
+    private String areaOrVillage;
+    private Long farmId;
     private String email;
     private String address;
     private CustomerType customerType;

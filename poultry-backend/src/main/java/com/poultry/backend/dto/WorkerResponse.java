@@ -22,6 +22,8 @@ public class WorkerResponse {
     private String phoneNumber;
     private FarmRole role;
     private MembershipStatus status;
+    private Boolean canManageMasterData;
+    private Boolean canManageLifecycleSettings;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

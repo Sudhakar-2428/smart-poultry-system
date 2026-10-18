@@ -64,7 +64,7 @@ public class HealthRecordModuleIntegrationTest {
         User admin = User.builder()
                 .fullName("Vet Admin")
                 .email("vet.admin@example.com")
-                .phoneNumber("+15559990000")
+                .phoneNumber("9555999000")
                 .password(passwordEncoder.encode("Password123!"))
                 .role(Role.USER)
                 .isActive(true)

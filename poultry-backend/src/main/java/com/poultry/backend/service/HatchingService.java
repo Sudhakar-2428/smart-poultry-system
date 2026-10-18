@@ -62,4 +62,6 @@ public interface HatchingService {
     java.util.List<NaturalHatchingDTOs.EligibleHenHatchingResponse> getEligibleHensForNaturalHatching();
     NaturalHatchingDTOs.EligibleHenHatchingResponse getEligibleHatchingInfoForHen(Long henId);
     IncubatorResponse startNaturalHatchingWorkflow(NaturalHatchingDTOs.StartNaturalHatchingRequest request);
+    void checkAndAutoCompleteOverdueBatches();
+    java.util.List<ChickenSummaryResponse> getChicksForBatch(Long batchId);
 }

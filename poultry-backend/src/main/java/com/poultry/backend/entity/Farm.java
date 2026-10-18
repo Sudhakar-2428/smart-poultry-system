@@ -70,8 +70,14 @@ public class Farm {
     @Column(name = "longitude")
     private Double longitude;
 
+    @Column(name = "location_accuracy_meters")
+    private Double locationAccuracyMeters;
+
     @Column(name = "location_last_updated")
     private LocalDateTime locationLastUpdated;
+
+    @Column(name = "location_source", length = 50)
+    private String locationSource;
 
     @Builder.Default
     @OneToMany(mappedBy = "farm", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -90,11 +96,17 @@ public class Farm {
     @PrePersist
     protected void onCreate() {
         if (this.farmUniqueId == null || this.farmUniqueId.isBlank()) {
-            this.farmUniqueId = UUID.randomUUID().toString();
+            this.farmUniqueId = generateFarmUniqueId();
         }
         if (this.joinCode == null || this.joinCode.isBlank()) {
             this.joinCode = generateRandomCode();
         }
+    }
+
+    private String generateFarmUniqueId() {
+        java.security.SecureRandom random = new java.security.SecureRandom();
+        int randomNum = 10000 + random.nextInt(90000);
+        return "FARM-" + randomNum;
     }
 
     private String generateRandomCode() {

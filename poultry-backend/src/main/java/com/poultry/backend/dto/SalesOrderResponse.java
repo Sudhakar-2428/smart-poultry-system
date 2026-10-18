@@ -34,6 +34,7 @@ public class SalesOrderResponse {
     private Double balanceAmount;
     private SalesOrderStatus status;
     private String remarks;
+    private Long farmId;
     private List<SalesOrderItemResponse> items;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

@@ -113,4 +113,15 @@ public class EggBatchController {
 
         return ResponseEntity.ok(ApiResponse.success(results, "Egg batches query processed successfully"));
     }
+
+    @PatchMapping("/{id}/eligibility")
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SALES_MANAGER', 'MANAGER', 'ADMIN', 'SUPER_ADMIN')")
+    @Operation(summary = "Update egg batch sale eligibility", description = "Set eligibility (AVAILABLE_FOR_SALE, NOT_FOR_SALE / Protected, APPROVAL_REQUIRED, RESERVED)")
+    public ResponseEntity<ApiResponse<EggBatchResponse>> updateSaleEligibility(
+            @PathVariable Long id,
+            @RequestParam com.poultry.backend.entity.SaleEligibility eligibility,
+            @RequestParam(required = false) String reason) {
+        EggBatchResponse response = eggService.updateSaleEligibility(id, eligibility, reason);
+        return ResponseEntity.ok(ApiResponse.success(response, "Egg batch sale eligibility updated successfully"));
+    }
 }

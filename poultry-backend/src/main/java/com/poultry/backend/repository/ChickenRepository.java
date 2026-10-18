@@ -17,10 +17,16 @@ import java.util.Optional;
 @Repository
 public interface ChickenRepository extends JpaRepository<Chicken, Long>, JpaSpecificationExecutor<Chicken> {
     Optional<Chicken> findByChickenCode(String chickenCode);
+    Optional<Chicken> findByChickenCodeAndFarmId(String chickenCode, Long farmId);
+    Optional<Chicken> findByIdAndFarmId(Long id, Long farmId);
+    List<Chicken> findByFarmId(Long farmId);
     boolean existsByChickenCode(String chickenCode);
     List<Chicken> findByChickenCodeStartingWith(String prefix);
     List<Chicken> findByHatchResultId(Long hatchResultId);
+    List<Chicken> findByHatchResultIdAndFarmId(Long hatchResultId, Long farmId);
     long countByStatus(ChickenStatus status);
+    long countByFarmIdAndStatus(Long farmId, ChickenStatus status);
+    long countByFarmId(Long farmId);
     long countByStatusAndCategoryNot(ChickenStatus status, ChickenCategory category);
     long countByCategoryNot(ChickenCategory category);
     long countByHealthStatus(HealthStatus healthStatus);

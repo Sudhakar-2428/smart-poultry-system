@@ -12,9 +12,11 @@ public interface FarmService {
     List<FarmResponse> getMyFarms(String currentUserEmail);
     String regenerateJoinCode(String farmUniqueId, String currentUserEmail);
     FarmResponse updateFarmLocation(Long farmId, FarmLocationUpdateRequest request, String currentUserEmail);
-    
+    FarmResponse updateFarmLocation(Long farmId, UpdateFarmLocationRequest request, String currentUserEmail);
+
     FarmProfileResponse getFarmProfile(Long farmId, String currentUserEmail);
     FarmProfileResponse updateFarmProfile(Long farmId, FarmProfileUpdateRequest request, String currentUserEmail);
+    FarmProfileResponse updateFarmLocationProfile(Long farmId, UpdateFarmLocationRequest request, String currentUserEmail);
     FarmProfileResponse uploadFarmLogo(Long farmId, MultipartFile file, String currentUserEmail);
     FarmProfileResponse deleteFarmLogo(Long farmId, String currentUserEmail);
 }

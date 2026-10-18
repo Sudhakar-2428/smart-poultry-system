@@ -6,6 +6,7 @@ import com.poultry.backend.entity.ChickenStatus;
 import com.poultry.backend.entity.Gender;
 import com.poultry.backend.entity.ChickenOrigin;
 import com.poultry.backend.entity.HealthStatus;
+import com.poultry.backend.entity.SaleEligibility;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -19,6 +20,7 @@ import java.time.LocalDate;
 @AllArgsConstructor
 public class ChickenSummaryResponse {
     private Long id;
+    private Long farmId;
     private String chickenCode;
     private String name;
     private Breed breed;
@@ -33,9 +35,12 @@ public class ChickenSummaryResponse {
     private ChickenOrigin origin;
     private LocalDate saleDate;
     private LocalDate deathDate;
+    private SaleEligibility saleEligibility;
+    private String saleEligibilityReason;
     private String photoUrl;
     private String legBandNumber;
     private String wingTagNumber;
     private String remarks;
+    private com.poultry.backend.entity.HenLifecycleStage lifecycleStage;
 }
 

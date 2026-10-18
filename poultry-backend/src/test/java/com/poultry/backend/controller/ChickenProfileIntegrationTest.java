@@ -65,7 +65,7 @@ public class ChickenProfileIntegrationTest {
         User admin = User.builder()
                 .fullName("Profile Admin")
                 .email("profile.admin@example.com")
-                .phoneNumber("+15557778888")
+                .phoneNumber("9555777888")
                 .password(passwordEncoder.encode("Password123!"))
                 .role(Role.USER)
                 .isActive(true)

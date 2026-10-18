@@ -37,4 +37,5 @@ public interface EggService {
             LocalDate endDate,
             Pageable pageable
     );
+    EggBatchResponse updateSaleEligibility(Long id, com.poultry.backend.entity.SaleEligibility eligibility, String reason);
 }

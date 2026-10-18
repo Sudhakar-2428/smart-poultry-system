@@ -101,6 +101,14 @@ public class EggBatch {
     @Column(columnDefinition = "TEXT")
     private String remarks;
 
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sale_eligibility", length = 50)
+    private SaleEligibility saleEligibility = SaleEligibility.AVAILABLE_FOR_SALE;
+
+    @Column(name = "sale_eligibility_reason", columnDefinition = "TEXT")
+    private String saleEligibilityReason;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

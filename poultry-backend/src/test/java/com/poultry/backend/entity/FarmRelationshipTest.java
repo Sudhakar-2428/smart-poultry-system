@@ -35,7 +35,7 @@ public class FarmRelationshipTest {
         User user = User.builder()
                 .fullName("John Doe")
                 .email("john.doe@example.com")
-                .phoneNumber("1234567890")
+                .phoneNumber("9876543210")
                 .password("securePassword")
                 .role(Role.USER)
                 .isActive(true)

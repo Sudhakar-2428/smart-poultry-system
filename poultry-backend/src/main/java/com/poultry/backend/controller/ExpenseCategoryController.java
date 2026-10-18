@@ -28,8 +28,8 @@ public class ExpenseCategoryController {
     private final FinanceService financeService;
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Create expense category", description = "Registers a new category for tagging expenses. Requires ADMIN.")
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT')")
+    @Operation(summary = "Create expense category", description = "Registers a new category for tagging expenses.")
     public ResponseEntity<ApiResponse<ExpenseCategoryResponse>> createExpenseCategory(@Valid @RequestBody ExpenseCategoryRequest request) {
         log.info("REST request to create expense category. Code: {}", request.getCategoryCode());
         ExpenseCategoryResponse response = financeService.createExpenseCategory(request);
@@ -37,8 +37,8 @@ public class ExpenseCategoryController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    @Operation(summary = "Get list of expense categories", description = "Retrieves all expense categories. Requires ADMIN or MANAGER.")
+    @PreAuthorize("hasAnyRole('PRIMARY_OWNER', 'CO_OWNER', 'FARM_MANAGER', 'SUPER_ADMIN', 'ADMIN', 'MANAGER', 'USER', 'ACCOUNTANT')")
+    @Operation(summary = "Get list of expense categories", description = "Retrieves all expense categories.")
     public ResponseEntity<ApiResponse<List<ExpenseCategoryResponse>>> getAllExpenseCategories() {
         log.info("REST request to get all expense categories");
         List<ExpenseCategoryResponse> response = financeService.getAllExpenseCategories();

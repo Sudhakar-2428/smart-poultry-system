@@ -18,3 +18,8 @@ tmp/
 .*tmp*
 .._*
 .vite/
+
+# Temporary & Test Artifacts
+scratch/
+test_*.png
+**/test_*.png
